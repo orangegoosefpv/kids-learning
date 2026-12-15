@@ -359,6 +359,7 @@
       if (el) el.classList.toggle('hidden', m !== name);
     });
     mode = name;
+    if (name !== 'fly' && global.KidsFS) KidsFS.exit($('#flight-panel-fly'));
     const screen = $('#screen-flight');
     if (screen) {
       screen.classList.toggle('flight-playing', name === 'fly' || name === 'countdown');
@@ -737,18 +738,69 @@
     });
   }
 
+  /** Current canvas view (CSS px) + backing-store scale + world zoom. Updated by sizeCanvas(). */
+  let view = { w: 640, h: 400, dpr: 1 };
+  let camZoom = CAM_ZOOM;
+  const REF_VIEW_AREA = 720 * 446;   // the old fixed canvas — keeps the visible world area about the same
+  const MAX_BACKING_PIXELS = 4.2e6;  // cap canvas backing store so big screens stay smooth
+
+  function isFlightFs() {
+    const p = $('#flight-panel-fly');
+    return !!(global.KidsFS && p && KidsFS.isActive(p));
+  }
+
+  /** Make the arena fill its frame: width = frame width, height = what fits on screen (or the whole screen in fullscreen). */
+  function layoutArena() {
+    const canvas = $('#flight-fly-canvas');
+    const wrap = canvas && canvas.parentElement;
+    if (!canvas || !wrap) return null;
+    if (isFlightFs()) {
+      wrap.style.height = '';
+    } else {
+      const panel = $('#flight-panel-fly');
+      const hud = panel ? panel.querySelector('.flight-hud') : null;
+      const ctl = $('#flight-controls');
+      const vh = (global.visualViewport && global.visualViewport.height) || global.innerHeight || 700;
+      const reserved = (hud ? hud.offsetHeight + 10 : 56) + (ctl ? ctl.offsetHeight + 12 : 150) + 34;
+      const ww = wrap.clientWidth || 640;
+      const hh = Math.max(220, Math.min(Math.round(ww * 0.62), Math.round(vh - reserved)));
+      wrap.style.height = hh + 'px';
+    }
+    return sizeCanvas(canvas);
+  }
+
   function sizeCanvas(canvas) {
     const wrap = canvas.parentElement;
-    const w = Math.max(280, Math.min(wrap ? wrap.clientWidth : 640, 720));
-    const h = Math.max(220, Math.round(w * 0.62));
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    const w = Math.max(200, Math.round(wrap ? wrap.clientWidth : 640));
+    const h = Math.max(160, Math.round(wrap ? wrap.clientHeight : Math.round(w * 0.62)));
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (w * h * dpr * dpr > MAX_BACKING_PIXELS) dpr = Math.max(1, Math.sqrt(MAX_BACKING_PIXELS / (w * h)));
+    const bw = Math.round(w * dpr), bh = Math.round(h * dpr);
+    if (canvas.width !== bw) canvas.width = bw;
+    if (canvas.height !== bh) canvas.height = bh;
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // Bigger screen => bigger sprites, not (much) more world, so difficulty stays the same.
+    camZoom = CAM_ZOOM * Math.min(2.4, Math.max(1, Math.sqrt((w * h) / REF_VIEW_AREA)));
+    view = { w, h, dpr };
     return { w, h, ctx, dpr };
+  }
+
+  let arenaRO = null;
+  function watchArena() {
+    if (arenaRO) return;
+    const onResize = () => { if (mode === 'fly') layoutArena(); };
+    global.addEventListener('resize', onResize);
+    global.addEventListener('orientationchange', () => setTimeout(onResize, 120));
+    if (global.visualViewport) global.visualViewport.addEventListener('resize', onResize);
+    if (global.KidsFS) KidsFS.onChange(() => { onResize(); setTimeout(onResize, 120); });
+    const wrap = $('.flight-arena-wrap');
+    if (global.ResizeObserver && wrap) {
+      arenaRO = new ResizeObserver(() => { if (mode === 'fly') sizeCanvas($('#flight-fly-canvas')); });
+      arenaRO.observe(wrap);
+    } else arenaRO = true;
   }
 
   function beginCountdown() {
@@ -880,7 +932,8 @@
     showPanel('fly');
     const canvas = $('#flight-fly-canvas');
     if (!canvas) return;
-    sizeCanvas(canvas);
+    watchArena();
+    layoutArena();
     if (!plane) prepareArena();
     sessionLeft = global.PlayClock ? PlayClock.left() : SESSION_SECONDS;
     warnedLow = false;
@@ -1198,9 +1251,9 @@
     if (mode !== 'fly' || !plane || flightDone) return;
     const canvas = $('#flight-fly-canvas');
     if (!canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = canvas.width / dpr;
-    const h = canvas.height / dpr;
+    const dpr = view.dpr || 1;
+    const w = view.w;
+    const h = view.h;
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -1752,7 +1805,7 @@
     // Zoomed-out camera: scale world so more arena fits on screen
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    ctx.scale(CAM_ZOOM, CAM_ZOOM);
+    ctx.scale(camZoom, camZoom);
     ctx.translate(-cam.x, -cam.y);
 
     ctx.fillStyle = 'rgba(255,255,255,0.06)';
@@ -2400,6 +2453,15 @@
     thrusting = false;
   }
 
+  function bindFullscreenBtn() {
+    const b = $('#flight-fs');
+    if (!b || !global.KidsFS) return;
+    KidsFS.bindButton(b, () => $('#flight-panel-fly'), () => {
+      const c = $('#flight-fly-canvas');
+      try { b.blur(); if (c) { c.setAttribute('tabindex', '-1'); c.focus({ preventScroll: true }); } } catch (err) { /* */ }
+    });
+  }
+
   function bindPad() {
     const root = $('#flight-dpad');
     if (!root) return;
@@ -2438,6 +2500,7 @@
 
   function bindUi() {
     if (bound) return;
+    bindFullscreenBtn();
     bound = true;
     $('#flight-start-flight')?.addEventListener('click', () => {
       if (isLocked()) {
@@ -2496,6 +2559,7 @@
     flightDone = true;
     const screen = $('#screen-flight');
     if (screen) screen.classList.remove('flight-playing');
+    if (global.KidsFS) KidsFS.exit($('#flight-panel-fly'));
   }
 
   function notifyGateAnswer(subject) {

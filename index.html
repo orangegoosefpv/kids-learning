@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" />
-  <link rel="stylesheet" href="css/styles.css?v=20261215-tron1" />
-  <link rel="stylesheet" href="css/tron.css?v=20261215-tron1" />
+  <link rel="stylesheet" href="css/styles.css?v=20261215-fs1" />
+  <link rel="stylesheet" href="css/tron.css?v=20261215-fs1" />
 </head>
 <body>
   <div class="tron-bg" aria-hidden="true"><i class="tron-floor"></i><i class="tron-horizon"></i></div>
@@ -490,6 +490,7 @@
           <span class="flight-hud-pill">🌟 <strong id="flight-stars-got">0</strong></span>
           <span id="flight-weapon-hud" class="flight-weapon-hud flight-hud-pill" title="Active weapon">🔫 Normal</span>
           <span id="flight-flavor" class="flight-flavor flight-hud-pill">Blast those soft targets!</span>
+          <button type="button" class="kl-fs-btn" id="flight-fs" title="Fullscreen" aria-label="Fullscreen"></button>
         </div>
         <div class="flight-canvas-wrap flight-arena-wrap">
           <canvas id="flight-fly-canvas" width="640" height="400" aria-label="Top-down flight arena"></canvas>
@@ -582,7 +583,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
-  <script src="js/storage.js?v=20261215-tron1"></script>
+  <script src="js/storage.js?v=20261215-fs1"></script>
   <script src="js/tracker.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/typing.js"></script>
@@ -592,9 +593,10 @@
   <script src="js/science.js"></script>
   <script src="js/stem.js"></script>
   <script src="js/chess.js"></script>
-  <script src="js/playclock.js?v=20261215-tron1"></script>
-  <script src="js/flight.js?v=20261215-tron1"></script>
-  <script src="js/blocks.js?v=20261215-tron1"></script>
-  <script src="js/app.js?v=20261215-tron1"></script>
+  <script src="js/fullscreen.js?v=20261215-fs1"></script>
+  <script src="js/playclock.js?v=20261215-fs1"></script>
+  <script src="js/flight.js?v=20261215-fs1"></script>
+  <script src="js/blocks.js?v=20261215-fs1"></script>
+  <script src="js/app.js?v=20261215-fs1"></script>
 </body>
 </html>

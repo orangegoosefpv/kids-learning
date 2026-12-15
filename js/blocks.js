@@ -768,6 +768,11 @@
     row.appendChild(hbtn('🔨 <span>Craft</span>', 'Craft (C)', function () { togglePanel('craft'); }, 'bq-btn-craft'));
     row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals'); }, 'bq-btn-goals'));
     UI.muteBtn = hbtn('🔊', 'Sound on/off (M)', toggleMute); row.appendChild(UI.muteBtn);
+    if (global.KidsFS) {
+      UI.fsBtn = el('button', 'bq-btn bq-fs');
+      KidsFS.bindButton(UI.fsBtn, root, function () { try { UI.fsBtn.blur(); canvas.focus({ preventScroll: true }); } catch (e) {} });
+      row.appendChild(UI.fsBtn);
+    }
     row.appendChild(hbtn('✖ <span>Exit</span>', 'Back to home', function () { exitGame(); }, 'bq-btn-exit'));
     right.appendChild(row);
     top.appendChild(left); top.appendChild(mid); top.appendChild(right);
@@ -901,6 +906,7 @@
   function showLock() {
     if (!G || !UI) return;
     G.paused = true; G.mining = null; ptr.down = false; keys = {}; btn.left = btn.right = btn.jump = btn.act = btn.down = false;
+    if (global.KidsFS) KidsFS.exit(UI.root);
     UI.panel = null; UI.panelWrap.innerHTML = ''; UI.panelWrap.classList.remove('show'); UI.help.classList.remove('show');
     renderLock(); UI.lock.classList.add('show');
     saveNow();
@@ -1347,6 +1353,9 @@
     root.classList.toggle('bq-is-touch', !!touchy);
     document.body.classList.toggle('blocks-touch', !!touchy);
     UI.laySig = ''; if (touchy) layoutTouch();
+    // Phones/tablets already run the stage full-viewport; only offer the button there if real fullscreen exists (hides the browser bars).
+    if (UI.fsBtn && touchy && global.KidsFS && !KidsFS.canNative(root)) UI.fsBtn.style.display = 'none';
+    if (global.KidsFS) { UI.offFs = KidsFS.onChange(function () { if (!UI) return; UI.laySig = ''; resize(); setTimeout(function () { if (UI) { UI.laySig = ''; resize(); } }, 150); }); }
     if (touchy && global.visualViewport) global.visualViewport.addEventListener('resize', resize);
     UI.hotbar.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.bq-slot'); if (b) { selectSlot(+b.getAttribute('data-i')); } });
     UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
@@ -1379,6 +1388,9 @@
     global.removeEventListener('resize', resize);
     if (global.visualViewport) global.visualViewport.removeEventListener('resize', resize);
     document.body.classList.remove('blocks-touch');
+    if (UI && UI.offFs) { UI.offFs(); UI.offFs = null; }
+    if (UI && UI.fsBtn && global.KidsFS) KidsFS.unbindButton(UI.fsBtn);
+    if (UI && UI.root && global.KidsFS) KidsFS.exit(UI.root);
     if (UI && UI.root) { UI.root.style.width = ''; UI.root.style.height = ''; }
     global.removeEventListener('pagehide', saveNow);
     document.removeEventListener('visibilitychange', onVis);

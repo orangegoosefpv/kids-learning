@@ -483,3 +483,66 @@ code { background: rgba(0,229,255,.12); color: var(--tr-cyan); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ====================== Fullscreen (both games) ====================== */
+.kl-fs-btn {
+  display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-width: 44px; min-height: 40px; padding: 4px 10px; cursor: pointer; font: inherit; line-height: 1;
+  color: var(--tr-cyan); background: rgba(2, 10, 22, .92);
+  border: 2px solid var(--tr-cyan); border-radius: 12px;
+  box-shadow: 0 0 12px rgba(0, 229, 255, .55), inset 0 0 8px rgba(0, 229, 255, .18);
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.kl-fs-btn:hover, .kl-fs-btn:focus-visible { background: rgba(0, 229, 255, .22); box-shadow: 0 0 18px rgba(0, 229, 255, .9); outline: none; }
+.kl-fs-btn:active { transform: translateY(1px); }
+.kl-fs-btn .kl-fs-i { width: 1.4em; height: 1.4em; display: block; filter: drop-shadow(0 0 4px currentColor); }
+.kl-fs-btn .kl-fs-i-exit { display: none; }
+.kl-fs-btn.on .kl-fs-i-enter { display: none; }
+.kl-fs-btn.on .kl-fs-i-exit { display: block; }
+.kl-fs-btn.on { color: var(--tr-orange); border-color: var(--tr-orange); box-shadow: 0 0 12px rgba(255, 138, 31, .6), inset 0 0 8px rgba(255, 138, 31, .2); }
+.flight-hud > .kl-fs-btn { margin-left: auto; font-size: 1rem; }
+.bq-btn.bq-fs { padding: 0 9px; min-width: 0; min-height: 0; font-size: inherit; pointer-events: auto; }
+.bq-btn.bq-fs .kl-fs-i { width: 1.25em; height: 1.25em; }
+body.kl-pseudo-fs-on { overflow: hidden; overscroll-behavior: none; }
+
+/* Space Fox Flyer: arena fills its frame (canvas is sized by JS to the frame) */
+.flight-canvas-wrap.flight-arena-wrap { display: block; min-height: 220px; }
+.flight-canvas-wrap.flight-arena-wrap canvas { position: absolute; left: 0; top: 0; max-width: none; }
+#screen-flight.flight-playing { max-width: 1400px; animation: none; }
+
+/* Fullscreen / pseudo-fullscreen: HUD on top, arena fills the rest, touch controls overlaid in the corners */
+#flight-panel-fly.kl-fs {
+  display: flex; flex-direction: column; position: relative; box-sizing: border-box;
+  width: 100%; height: 100%; padding: 6px; margin: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 0%, #06182e, #02050d 70%);
+}
+#flight-panel-fly.kl-fs.hidden { display: none; }
+#flight-panel-fly.kl-pseudo-fs { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 3000; }
+#flight-panel-fly.kl-fs .flight-hud { flex: 0 0 auto; margin: 0 0 6px; padding: 4px 8px; gap: 4px 6px; font-size: .85rem; border-radius: 12px; }
+#flight-panel-fly.kl-fs .flight-hud-pill { padding: 2px 9px; }
+#flight-panel-fly.kl-fs #flight-flavor, #flight-panel-fly.kl-fs .flight-keys-hint { display: none; }
+#flight-panel-fly.kl-fs .flight-canvas-wrap { flex: 1 1 auto; min-height: 0; height: auto; border-radius: 10px; }
+#flight-panel-fly.kl-fs .flight-controls {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; flex-wrap: nowrap; gap: 0;
+  justify-content: space-between; align-items: flex-end; pointer-events: none;
+  padding: 0 calc(14px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px));
+}
+#flight-panel-fly.kl-fs .flight-controls > * { pointer-events: auto; }
+#flight-panel-fly.kl-fs .flight-pad-btn { width: 58px; height: 58px; opacity: .82; }
+#flight-panel-fly.kl-fs .flight-fire-btn { min-width: 96px; min-height: 96px; opacity: .88; }
+@media (max-height: 460px) {
+  #flight-panel-fly.kl-fs .flight-pad-btn { width: 48px; height: 48px; font-size: 1.2rem; }
+  #flight-panel-fly.kl-fs .flight-fire-btn { min-width: 78px; min-height: 78px; font-size: 1rem; }
+  #flight-panel-fly.kl-fs .flight-hud { font-size: .78rem; }
+}
+/* mouse + keyboard players don't need the on-screen pad in fullscreen */
+@media (hover: hover) and (pointer: fine) { #flight-panel-fly.kl-fs .flight-controls { display: none; } }
+
+/* Block Quest: stage fills the screen */
+.blocks-stage.kl-fs { max-width: none; width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border-radius: 0; border: 0; box-shadow: none; margin: 0; }
+.blocks-stage.kl-pseudo-fs { position: fixed; left: 0; top: 0; z-index: 3000; }
+@media (min-width: 1100px) and (min-height: 700px) {
+  #flight-panel-fly.kl-fs .flight-hud { font-size: clamp(.95rem, 1.25vw, 1.3rem); padding: 6px 10px; }
+  #flight-panel-fly.kl-fs .flight-hud-pill { padding: 3px 12px; }
+  #flight-panel-fly.kl-fs .kl-fs-btn { min-width: 48px; min-height: 44px; }
+}
