@@ -29,10 +29,10 @@
       name: 'Meadow Skies',
       emoji: '🌿',
       tip: 'Soft hills · blast floaty drones!',
-      skyTop: '#87CEEB',
-      skyBot: '#c8f0a8',
+      skyTop: '#06203d',
+      skyBot: '#0d4a5c',
       ground: '#5cb85c',
-      accent: '#ffd93d',
+      accent: '#00e5ff',
       arena: 2000,
       enemies: 8,
       asteroids: 5,
@@ -67,10 +67,10 @@
       name: 'Sky Islands',
       emoji: '🏝️',
       tip: 'Island hop · blast balloon drones!',
-      skyTop: '#6ec6ff',
-      skyBot: '#ffeaa7',
+      skyTop: '#101a4d',
+      skyBot: '#4a1262',
       ground: '#74b9ff',
-      accent: '#fd79a8',
+      accent: '#ff2bd6',
       arena: 2100,
       enemies: 9,
       asteroids: 6,
@@ -419,7 +419,7 @@
     const msg = $('#flight-lock-msg');
     if (msg) {
       msg.textContent = locked
-        ? `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Wrong answers must be fixed — only correct counts! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`
+        ? `Get ${QUESTIONS_TO_UNLOCK} right to play again!`
         : '';
     }
     const progEl = $('#flight-lock-progress');
@@ -443,8 +443,8 @@
     grid.innerHTML = WORLDS.map(w => {
       const open = unlocked.has(w.id) && !locked;
       const hint = locked
-        ? 'Get 10 correct to fly again!'
-        : (unlocked.has(w.id) ? w.tip : 'Finish a flight to unlock!');
+        ? '🔒'
+        : (unlocked.has(w.id) ? '' : '🔒');
       return `<button type="button" class="btn btn-xl flight-world-btn ${open ? '' : 'locked'}" data-world="${w.id}" ${open ? '' : 'disabled'} aria-label="${w.name}">
         <span class="emoji">${w.emoji}</span>
         <span class="label">${w.name}</span>
@@ -460,10 +460,8 @@
       });
     });
     const tip = locked
-      ? `Play time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct (Science / Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!`
-      : (isPrek()
-        ? 'Pick a world, visit the hangar shop, then blast soft targets!'
-        : 'Top-down flyer · hangar shop · map upgrade pads · 15 minutes of play time shared with Block Quest!');
+      ? `⏰ Get ${QUESTIONS_TO_UNLOCK} right to play again!`
+      : '';
     setPrompt(tip);
     const badge = $('#flight-grade-tip');
     if (badge) {
@@ -471,7 +469,7 @@
       badge.textContent = '📗 Grade 2 favorite — top-down fox flyer with hangar upgrades!';
     }
     const menuPts = $('#flight-menu-points');
-    if (menuPts) menuPts.innerHTML = `🪙 Hangar points: <strong class="flight-points-bal">${progress().points || 0}</strong>`;
+    if (menuPts) menuPts.innerHTML = `🪙 <strong class="flight-points-bal">${progress().points || 0}</strong>`;
   }
 
   function startBuild() {
@@ -1769,6 +1767,18 @@
     ctx.strokeRect(0, 0, arena, arena);
     ctx.globalAlpha = 1;
 
+    // Tron grid lines (cheap: ~2 x arena/100 strokes)
+    ctx.strokeStyle = wd.accent;
+    ctx.globalAlpha = 0.12;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    for (let gl = 100; gl < arena; gl += 100) {
+      ctx.moveTo(gl, 0); ctx.lineTo(gl, arena);
+      ctx.moveTo(0, gl); ctx.lineTo(arena, gl);
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     for (let gx = 100; gx < arena; gx += 100) {
       for (let gy = 100; gy < arena; gy += 100) {
@@ -2317,11 +2327,9 @@
     }
     if (body) {
       body.textContent =
-        `${world().emoji} ${world().name} · ${waveDef(currentWaveIdx).title} · Score ${score} · Hits ${collected.kills} · Stars ${collected.stars}` +
-        ` · 🪙 +${pointsGained} hangar points` +
-        (progressPatch.unlockWorld != null ? ' · New world unlocked!' : '') +
-        (timeup ? ' · Session saved.' : '') +
-        (ko ? ' · Brief invuln on hits — try again!' : '');
+        `${world().emoji} ${world().name} · ⭐ ${score} · 💥 ${collected.kills} · 🌟 ${collected.stars}` +
+        ` · 🪙 +${pointsGained}` +
+        (progressPatch.unlockWorld != null ? ' · 🔓 New world!' : '');
     }
     if (starsEl) starsEl.textContent = '⭐'.repeat(earned) || '💫';
 
@@ -2338,7 +2346,7 @@
       const gateMsg = $('#flight-results-gate-msg');
       if (gateMsg) {
         gateMsg.textContent =
-          `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!`;
+          `Get ${QUESTIONS_TO_UNLOCK} right to play again!`;
       }
       const gateProg = $('#flight-results-gate-progress');
       if (gateProg) gateProg.textContent = `Correct: 0/${QUESTIONS_TO_UNLOCK}`;
@@ -2351,10 +2359,10 @@
 
     setPrompt(
       timeup
-        ? `Play time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest.`
+        ? `⏰ Get ${QUESTIONS_TO_UNLOCK} right to play again!`
         : (ko
-          ? `Hull empty at ${waveDef(currentWaveIdx).title}. Score saved — launch again when ready!`
-          : `Great run! +${pointsGained} points — spend them in the hangar!`)
+          ? '💔 Hull empty — try again!'
+          : `🪙 +${pointsGained}`)
     );
   }
 
@@ -2511,7 +2519,7 @@
         const gateMsg = $('#flight-results-gate-msg');
         if (gateMsg) {
           gateMsg.textContent =
-            `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`;
+            `Get ${QUESTIONS_TO_UNLOCK} right to play again!`;
         }
         const retry = $('#flight-retry');
         if (retry) retry.classList.add('hidden');

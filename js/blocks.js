@@ -891,8 +891,7 @@
   function renderLock() {
     var done = global.PlayClock ? PlayClock.done() : 0, need = global.PlayClock ? PlayClock.QUESTIONS : 10;
     UI.lock.innerHTML = '<div class="bq-lock-card"><div class="bq-lock-emoji">🧠</div><h2>Time for brain training!</h2>' +
-      '<p>Great playing! Your 15 minutes of play time are used up. Your world is saved. 💾</p>' +
-      '<p>Get <b>' + need + ' questions correct</b> in Math, Reading, Spelling or Science to unlock <b>Block Quest</b> and <b>Space Fox Flyer</b>. Wrong answers do not count — try that question again!</p>' +
+      '<p>⏰ World saved 💾 · Get <b>' + need + ' right</b> to keep playing!</p>' +
       '<div class="bq-lock-prog" aria-label="Correct answers toward unlock">Correct: ' + done + '/' + need + '</div>' +
       '<div class="bq-lock-btns"><button type="button" data-subj="science">🔬 Science</button><button type="button" data-subj="math">🔢 Math</button><button type="button" data-subj="reading">📖 Reading</button><button type="button" data-subj="spelling">✏️ Spelling</button></div>' +
       '<button type="button" class="bq-lock-exit">🏠 Home</button></div>';

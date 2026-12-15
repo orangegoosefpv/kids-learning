@@ -118,7 +118,7 @@
     const el = $('#tracker-count');
     if (!el) return;
     const n = KidsStorage.answerLogCount ? KidsStorage.answerLogCount() : 0;
-    el.textContent = '📊 Excel tracker · ' + n + ' answers';
+    el.textContent = '📊 ' + n;
   }
 
 
@@ -230,16 +230,9 @@
     const grade = KidsStorage.gradeLabel(p.grade);
     el.innerHTML = `
       <div class="stat-pill">👤 <span>${escapeHtml(p.name)}</span> · ${escapeHtml(grade)}</div>
-      <div class="stat-pill">⭐ Stars: <span>${p.stars || 0}</span></div>
-      <div class="stat-pill">⌨️ Typing: <span>${p.typing.completed || 0}</span></div>
-      <div class="stat-pill">📖 Reading: <span>${(p.reading && p.reading.completed) || 0}</span></div>
-      <div class="stat-pill">✏️ Spelling: <span>${(p.spelling && p.spelling.completed) || 0}</span></div>
-      <div class="stat-pill">🔬 Science: <span>${(p.science && p.science.completed) || 0}</span></div>
-      <div class="stat-pill">🔢 Math best: <span>${p.math[kidGrade()] || 0}</span></div>
-      <div class="stat-pill">🐵 Monkey Code: <span>${stemDone}/12</span></div>
+      <div class="stat-pill">⭐ <span>${p.stars || 0}</span></div>
       <div class="stat-pill">⏱️ Play time: <span>${window.PlayClock ? ((p.flight && p.flight.flightLocked) ? "🔒 0:00" : PlayClock.format()) : ""}</span></div>
-      <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span> goals</div>
-      <div class="stat-pill">♟️ Chess: <span>${(p.chess && p.chess.completed) || 0}</span></div>
+      <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span></div>
       <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/10' : ''}</div>
     `;
     renderJourneyMap(p);
@@ -784,7 +777,7 @@
     const prob = st.problem;
     const pct = Math.round((st.round / st.total) * 100);
     $('#math-progress-fill').style.width = pct + '%';
-    $('#math-round-label').textContent = `Round ${st.round + 1} / ${st.total} · Score ${st.score} · ${KidsStorage.gradeLabel(kidGrade())}`;
+    $('#math-round-label').textContent = `${st.round + 1} / ${st.total} · ⭐ ${st.score}`;
     $('#math-feedback').textContent = '';
     $('#math-feedback').className = 'feedback';
     const teachEl = $('#math-teach');
@@ -992,11 +985,6 @@
     readingSentenceIdx = 0;
     ReadingGame.start(kidGrade());
     $('#reading-title').textContent = `📖 Reading · ${KidsStorage.gradeLabel(kidGrade())}`;
-    const tip = $('#reading-grade-tip');
-    if (tip) {
-      tip.classList.toggle('hidden', kidGrade() !== 'grade2');
-      tip.textContent = 'Tip: read one sentence at a time · tap 🔊 Hear it if you need help';
-    }
     const speak = $('#reading-speak');
     if (speak) speak.title = kidGrade() === 'grade2' ? 'Read to me' : 'Read aloud';
     renderReading();
@@ -1071,7 +1059,7 @@
     const q = st.question;
     const pct = Math.round((st.round / st.total) * 100);
     $('#reading-progress-fill').style.width = pct + '%';
-    $('#reading-round-label').textContent = `Reading · ${st.round + 1} / ${st.total} · Score ${st.score}`;
+    $('#reading-round-label').textContent = `${st.round + 1} / ${st.total} · ⭐ ${st.score}`;
     $('#reading-feedback').textContent = '';
     $('#reading-feedback').className = 'feedback';
     $('#reading-next-row')?.classList.add('hidden');
@@ -1261,8 +1249,8 @@
       wordEl.textContent = st.word;
       wordEl.classList.remove('hidden-word');
       wordEl.classList.add('model-word');
-      scramEl.textContent = 'Model — type it the right way';
-      $('#spelling-hint').textContent = 'Try again — type it the right way!';
+      scramEl.textContent = '👀 Copy it';
+      $('#spelling-hint').textContent = '🔁 Try again!';
       input.value = '';
       input.disabled = false;
       input.readOnly = false;
@@ -1277,7 +1265,7 @@
     wordEl.classList.remove('hidden-word', 'model-word');
     $('#screen-spelling')?.classList.remove('spelling-correcting');
     scramEl.textContent = '';
-    $('#spelling-hint').textContent = 'Look carefully… then type it!';
+    $('#spelling-hint').textContent = '👀 Look!';
     input.disabled = true;
     input.readOnly = false;
 
@@ -1291,7 +1279,7 @@
       wordEl.textContent = '•'.repeat(st.word.length);
       wordEl.classList.add('hidden-word');
       scramEl.textContent = kidGrade() === 'prek' ? '' : `Letters: ${st.scrambled}`;
-      $('#spelling-hint').textContent = 'Type the word, then press Enter!';
+      $('#spelling-hint').textContent = '⌨️ Type it!';
       input.disabled = false;
       input.readOnly = false;
       input.focus();
@@ -1329,10 +1317,10 @@
       wordEl.textContent = res.correct;
       wordEl.classList.remove('hidden-word');
       wordEl.classList.add('model-word');
-      $('#spelling-scramble').textContent = 'Keep this model while you type';
-      $('#spelling-feedback').textContent = 'Try again — type it the right way!';
+      $('#spelling-scramble').textContent = '👀 Copy it';
+      $('#spelling-feedback').textContent = '🔁 Try again!';
       $('#spelling-feedback').className = 'feedback bad';
-      $('#spelling-hint').textContent = 'Type the correct spelling, then press Enter';
+      $('#spelling-hint').textContent = '⌨️ Type it!';
       input.value = '';
       input.readOnly = false;
       input.disabled = false;
@@ -1409,7 +1397,7 @@
     const item = st.item;
     const pct = Math.round((st.round / st.total) * 100);
     $('#science-progress-fill').style.width = pct + '%';
-    $('#science-round-label').textContent = `Explorer ${st.round + 1} / ${st.total} · Score ${st.score}`;
+    $('#science-round-label').textContent = `${st.round + 1} / ${st.total} · ⭐ ${st.score}`;
     $('#science-feedback').textContent = '';
     $('#science-feedback').className = 'feedback';
     $('#science-next-row')?.classList.add('hidden');
@@ -1547,7 +1535,7 @@
     const mapped = emoji && byEmoji[emoji];
     const w = mapped ? mapped.word : word;
     const a = mapped ? mapped.arrow : arrow;
-    return `Monkey is looking ${w} ${a}`;
+    return `🐵 ${a}`;
   }
 
   function updateStemFacing(emoji) {
@@ -1561,7 +1549,7 @@
     const st = StemGame.getState();
     const lv = st.level;
     const el = $('#stem-max');
-    if (el) el.textContent = `${st.program.length} of ${lv.maxCmds} moves in your plan`;
+    if (el) el.textContent = `${st.program.length} / ${lv.maxCmds} moves`;
   }
 
   function updateStemBananas(st) {
@@ -1570,7 +1558,7 @@
     const s = st || StemGame.getState();
     const got = s.bananasCollected != null ? s.bananasCollected : (s.collected ? s.collected.length : 0);
     const total = s.bananasTotal != null ? s.bananasTotal : 0;
-    el.textContent = `🍌 ${got} / ${total} bananas`;
+    el.textContent = `🍌 ${got} / ${total}`;
   }
 
   function maybeSpeakStemTip(lv) {
@@ -1591,7 +1579,7 @@
       screen.classList.add('grade-' + kidGrade());
     }
     $('#stem-level-label').textContent = `Level ${lv.id}: ${lv.title}`;
-    $('#stem-tip').textContent = lv.tip;
+    $('#stem-tip').textContent = '';
     updateStemMax();
     updateStemFacing(st.facingEmoji);
     updateStemBananas(st);
@@ -1743,7 +1731,7 @@
     const metaMap = stemCmdMeta();
     list.innerHTML = '';
     if (!st.program.length) {
-      list.innerHTML = '<p class="program-empty">Your plan is empty — tap a move!</p>';
+      list.innerHTML = '<p class="program-empty">👆 Tap a move</p>';
       return;
     }
     const grade = kidGrade();
@@ -2002,9 +1990,7 @@
     $('#chess-feedback').className = 'feedback';
     const pct = Math.round((q.round / q.total) * 100);
     $('#chess-progress-fill').style.width = pct + '%';
-    $('#chess-quiz-label').textContent =
-      (st.mode === 'identify' ? 'Name the piece' : 'How does it move?') +
-      ` · ${q.round + 1} / ${q.total} · Score ${q.score}`;
+    $('#chess-quiz-label').textContent = `${q.round + 1} / ${q.total} · ⭐ ${q.score}`;
 
     const item = q.item;
     $('#chess-quiz-glyph').textContent = item.glyph || '';
@@ -2345,6 +2331,7 @@
     });
 
     $('#stem-run')?.addEventListener('click', () => { KidsAudio.click(); runStem(); });
+    $('#stem-hint')?.addEventListener('click', () => { KidsAudio.click(); hintStem(); });
     $('#stem-startover')?.addEventListener('click', () => {
       KidsAudio.click();
       startOverStem();
@@ -2397,10 +2384,6 @@
       }
     });
     updateTrackerCount();
-    if (window.KidsTracker && !KidsTracker.supportsFSAccess()) {
-      const note = $('#tracker-note');
-      if (note) note.textContent = 'Parents: download a spreadsheet of every answer. Click Download to refresh (in-place update needs a newer browser over http).';
-    }
   }
 
   if (document.readyState === 'loading') {

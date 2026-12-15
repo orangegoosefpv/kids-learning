@@ -3,27 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#02050d" />
   <title>Kids Learning Lab</title>
-  <link rel="stylesheet" href="css/styles.css?v=20261215-mobile1" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" />
+  <link rel="stylesheet" href="css/styles.css?v=20261215-tron1" />
+  <link rel="stylesheet" href="css/tron.css?v=20261215-tron1" />
 </head>
 <body>
-  <div class="bg-blobs" aria-hidden="true">
-    <span></span><span></span><span></span><span></span>
-  </div>
+  <div class="tron-bg" aria-hidden="true"><i class="tron-floor"></i><i class="tron-horizon"></i></div>
 
   <div class="app">
     <header class="topbar">
       <div class="brand">
         <div class="brand-logo" aria-hidden="true">🌈</div>
-        <div>
-          <h1>Kids Learning Lab</h1>
-          <div class="tagline">Type · Read · Spell · Math · Science · Code · Chess · Fly</div>
-        </div>
+        <h1>Kids Learning Lab</h1>
       </div>
       <div class="top-actions">
         <div id="auth-chip" class="auth-chip" aria-live="polite">
-          <button type="button" class="btn btn-sm btn-ghost auth-setup-pending" id="btn-cloud-pending" title="Cloud save setup" hidden>☁️ Cloud save (setup pending)</button>
+          <button type="button" class="btn btn-sm btn-ghost auth-setup-pending" id="btn-cloud-pending" title="Cloud save setup" hidden>☁️ Cloud</button>
           <button type="button" class="btn btn-sm btn-google" id="btn-google-signin" title="Sign in with Google" hidden>
             <span class="google-g" aria-hidden="true">G</span> Sign in with Google
           </button>
@@ -31,12 +31,12 @@
             <img id="auth-photo" class="auth-photo" alt="" width="28" height="28" hidden />
             <span id="auth-initial" class="auth-initial" hidden>P</span>
             <span id="auth-email" class="auth-email" title=""></span>
-            <button type="button" class="btn btn-sm btn-ghost" id="btn-manage-kids" title="Manage kids">👨‍👩‍👧‍👦 Manage kids</button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-manage-kids" title="Manage kids">👨‍👩‍👧‍👦 Kids</button>
             <button type="button" class="btn btn-sm btn-ghost" id="btn-signout" title="Sign out">Sign out</button>
           </div>
         </div>
-        <button type="button" class="btn btn-sm btn-ghost" id="btn-sound" title="Sound on/off">🔊 Sound</button>
-        <button type="button" class="btn btn-sm btn-ghost" id="btn-fullscreen" title="Fullscreen">⛶ Fullscreen</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-sound" title="Sound on/off" aria-label="Sound on/off">🔊</button>
+        <button type="button" class="btn btn-sm btn-ghost" id="btn-fullscreen" title="Fullscreen" aria-label="Fullscreen">⛶</button>
         <div class="stars-display" title="Total stars">⭐ <span class="stars-count">0</span></div>
       </div>
     </header>
@@ -44,69 +44,59 @@
     <!-- HOME -->
     <section id="screen-home" class="screen active" aria-label="Home">
       <div id="profile-row" class="profile-row"></div>
-      <p class="section-sub">Pick a player — activities use that kid’s grade automatically!</p>
       <div class="hub-grid">
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-primary" id="nav-typing">
             <span class="emoji">⌨️</span>
             <span class="label">Typing</span>
-            <span class="hint">Letters → words → sentences</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-secondary" id="nav-math">
             <span class="emoji">🔢</span>
             <span class="label">Math</span>
-            <span class="hint">Matched to your grade</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-read" id="nav-reading">
             <span class="emoji">📖</span>
             <span class="label">Reading</span>
-            <span class="hint">Phonics · passages · questions</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-spell" id="nav-spelling">
             <span class="emoji">✏️</span>
             <span class="label">Spelling</span>
-            <span class="hint">Memorize &amp; type the word</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-science" id="nav-science">
             <span class="emoji">🔬</span>
             <span class="label">Science</span>
-            <span class="hint">Fun facts · explorers</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-success" id="nav-stem">
             <span class="emoji">🐵</span>
             <span class="label">Monkey Code</span>
-            <span class="hint">Bananas + chest · 12 jungle levels</span>
           </button>
         </div>
         <div class="hub-card hub-card-flight" id="hub-flight-wrap">
           <button type="button" class="btn btn-xl btn-flight" id="nav-flight">
             <span class="emoji">✈️</span>
             <span class="label">Space Fox Flyer</span>
-            <span class="hint">Top-down blaster · 15-min play time · Grade 2 fave</span>
           </button>
         </div>
         <div class="hub-card hub-card-blocks">
           <button type="button" class="btn btn-xl btn-blocks" id="nav-blocks">
             <span class="emoji">⛏️</span>
             <span class="label">Block Quest</span>
-            <span class="hint">Dig · build · craft · 15-min play time</span>
           </button>
         </div>
         <div class="hub-card">
           <button type="button" class="btn btn-xl btn-chess" id="nav-chess">
             <span class="emoji">♟️</span>
             <span class="label">Chess</span>
-            <span class="hint">Learn pieces · fun quizzes</span>
           </button>
         </div>
       </div>
@@ -114,11 +104,11 @@
       <div id="journey-map" class="journey-map" aria-label="My learning journey"></div>
       <div id="parent-tracker" class="parent-tracker" aria-label="Parent answer tracker">
         <div class="parent-tracker-row">
-          <span id="tracker-count" class="tracker-count">📊 Excel tracker · 0 answers</span>
-          <button type="button" class="btn btn-sm btn-tracker" id="btn-tracker-download">Download Excel tracker</button>
-          <button type="button" class="btn btn-sm btn-tracker-alt" id="btn-tracker-update">Update Excel file…</button>
+          <span id="tracker-count" class="tracker-count">📊 0</span>
+          <button type="button" class="btn btn-sm btn-tracker" id="btn-tracker-download">⬇️ Excel</button>
+          <button type="button" class="btn btn-sm btn-tracker-alt" id="btn-tracker-update">🔄 Update</button>
         </div>
-        <p id="tracker-note" class="tracker-note">Parents: download a spreadsheet of every answer to review at home.</p>
+        <p id="tracker-note" class="tracker-note"></p>
       </div>
     </section>
 
@@ -133,7 +123,7 @@
         </div>
       </div>
       <div id="typing-levels" class="level-pills"></div>
-      <p id="typing-hint" class="level-info"></p>
+      <p id="typing-hint" class="level-info" hidden></p>
       <div class="card">
         <div id="typing-streak" class="streak-banner"></div>
         <div id="typing-target" class="typing-target" aria-live="polite"></div>
@@ -145,7 +135,6 @@
         </div>
         <div id="typing-feedback" class="feedback"></div>
         <div id="typing-next-row" class="next-row hidden">
-          <p id="typing-enter-hint" class="enter-hint">Press Enter or tap Next</p>
           <button type="button" class="btn btn-lg btn-next" id="typing-next">Next ▶</button>
         </div>
       </div>
@@ -163,27 +152,23 @@
       </div>
 
       <div id="math-course-pick" class="hidden">
-        <p class="section-sub">Choose a level that fits today:</p>
         <div class="hub-grid">
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-warn" data-math-course="prek">
               <span class="emoji">🐣</span>
               <span class="label">Pre-K</span>
-              <span class="hint">Counting &amp; numbers 1–10</span>
             </button>
           </div>
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-secondary" data-math-course="grade2">
               <span class="emoji">📗</span>
               <span class="label">Grade 2</span>
-              <span class="hint">Add · subtract · skip count</span>
             </button>
           </div>
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-primary" data-math-course="grade3">
               <span class="emoji">📘</span>
               <span class="label">Grade 3</span>
-              <span class="hint">Multiply · divide · fractions</span>
             </button>
           </div>
         </div>
@@ -203,7 +188,6 @@
           <div id="math-feedback" class="feedback"></div>
           <div id="math-teach" class="hidden" aria-live="polite"></div>
           <div id="math-next-row" class="next-row hidden">
-            <p id="math-enter-hint" class="enter-hint">Press Enter or tap Next</p>
             <button type="button" class="btn btn-lg btn-next" id="math-next">Next ▶</button>
           </div>
         </div>
@@ -220,7 +204,6 @@
           <button type="button" class="btn btn-home" aria-label="Go home">🏠 Home</button>
         </div>
       </div>
-      <p id="reading-grade-tip" class="reading-grade-tip hidden">Tip: read one sentence at a time · tap 🔊 Hear it if you need help</p>
       <div class="level-info" id="reading-round-label">Round 1</div>
       <div class="progress-track"><div id="reading-progress-fill" class="progress-fill"></div></div>
       <div class="card">
@@ -234,13 +217,11 @@
             <button type="button" class="btn btn-sm" id="reading-sent-next" title="Next sentence">▶</button>
             <span id="reading-sent-pos" class="reading-sent-pos"></span>
           </div>
-          <p class="reading-assist-hint">Tap a sentence to focus · tap a word to hear it</p>
         </div>
         <div id="reading-prompt" class="math-prompt"></div>
         <div id="reading-choices" class="choice-grid"></div>
         <div id="reading-feedback" class="feedback"></div>
         <div id="reading-next-row" class="next-row hidden">
-          <p id="reading-enter-hint" class="enter-hint">Press Enter or tap Next</p>
           <button type="button" class="btn btn-lg btn-next" id="reading-next">Next ▶</button>
         </div>
       </div>
@@ -256,7 +237,7 @@
           <button type="button" class="btn btn-home" aria-label="Go home">🏠 Home</button>
         </div>
       </div>
-      <p id="spelling-hint" class="level-info">Look at the word, then type it!</p>
+      <p id="spelling-hint" class="level-info">👀 Look!</p>
       <div class="card">
         <div id="spelling-emoji" class="spelling-emoji"></div>
         <div id="spelling-word" class="spelling-word" aria-live="polite"></div>
@@ -264,8 +245,7 @@
         <input id="spelling-input" class="typing-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type the word…" aria-label="Type the spelling word" />
         <div id="spelling-feedback" class="feedback"></div>
         <div id="spelling-next-row" class="next-row hidden">
-          <p id="spelling-enter-hint" class="enter-hint">Press Enter or tap Next</p>
-          <button type="button" class="btn btn-lg btn-next" id="spelling-next">Next word ▶</button>
+          <button type="button" class="btn btn-lg btn-next" id="spelling-next">Next ▶</button>
         </div>
       </div>
     </section>
@@ -292,7 +272,6 @@
         <div id="science-choices" class="choice-grid"></div>
         <div id="science-feedback" class="feedback"></div>
         <div id="science-next-row" class="next-row hidden">
-          <p id="science-enter-hint" class="enter-hint">Press Enter or tap Next</p>
           <button type="button" class="btn btn-lg btn-next" id="science-next">Next ▶</button>
         </div>
       </div>
@@ -309,14 +288,12 @@
       </div>
 
       <ol class="stem-coach" aria-label="How to play">
-        <li><span class="coach-num">①</span> Tap moves below</li>
-        <li><span class="coach-num">②</span> Press big <strong>PLAY</strong></li>
-        <li><span class="coach-num">③</span> Monkey gets all 🍌 then the 🧰 chest</li>
+        <li>👆 Moves</li><li>▶ PLAY</li><li>🍌 → 🧰</li>
       </ol>
 
       <div id="stem-levels" class="level-pills"></div>
       <div class="level-info">
-        <strong id="stem-level-label">Level 1</strong> — <span id="stem-tip"></span>
+        <strong id="stem-level-label">Level 1</strong><span id="stem-tip" hidden></span>
         <div style="margin-top:6px;opacity:0.9;" id="stem-max">0 of 6 moves in your plan</div>
         <div id="stem-bananas" class="stem-bananas" aria-live="polite">🍌 0 / 0 bananas</div>
         <div id="stem-facing" class="stem-facing" aria-live="polite">Monkey is looking RIGHT →</div>
@@ -327,26 +304,18 @@
           <div class="grid-wrap stem-jungle-board">
             <div id="stem-grid" class="stem-grid" role="img" aria-label="Jungle grid"></div>
           </div>
-          <ul class="stem-legend" aria-label="Board key">
-            <li><span class="leg-emoji">🐵</span> = monkey</li>
-            <li><span class="leg-emoji">🍌</span> = banana</li>
-            <li><span class="leg-emoji">🧰</span> = chest</li>
-            <li><span class="leg-swatch path"></span> = path</li>
-            <li><span class="leg-swatch wall"></span> = rock / wall</li>
-          </ul>
         </div>
 
         <div class="card stem-plan-card">
-          <h3 class="stem-moves-title">① Pick a move</h3>
+          <h3 class="stem-moves-title">① Moves</h3>
           <div id="stem-palette" class="cmd-palette"></div>
-          <p id="stem-if-tip" class="stem-if-tip" hidden>💡 <strong>❓ Only if open</strong> means: only do the next move when nothing is blocking the way.</p>
 
-          <h3 class="stem-plan-title">② Your plan</h3>
+          <h3 class="stem-plan-title">② Plan</h3>
           <div id="stem-program" class="program-list" aria-live="polite"></div>
 
           <div class="stem-controls">
             <button type="button" class="btn btn-success btn-go" id="stem-run">▶ PLAY</button>
-            <button type="button" class="btn btn-sm btn-startover" id="stem-startover">↺ Start over</button>
+            <button type="button" class="btn btn-sm btn-startover" id="stem-startover">↺ Redo</button>
             <button type="button" class="btn btn-sm btn-hint" id="stem-hint">💡 Hint</button>
           </div>
           <div id="stem-feedback" class="feedback"></div>
@@ -366,27 +335,23 @@
       </div>
 
       <div id="chess-menu" class="chess-menu">
-        <p class="section-sub">Learn how pieces move, then try a quiz!</p>
         <div class="hub-grid chess-menu-grid">
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-chess" id="chess-nav-learn">
               <span class="emoji">📖</span>
               <span class="label">Learn pieces</span>
-              <span class="hint">Tap a piece · see where it goes</span>
             </button>
           </div>
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-secondary" id="chess-nav-identify">
               <span class="emoji">👀</span>
               <span class="label">Name the piece</span>
-              <span class="hint">Which piece is this?</span>
             </button>
           </div>
           <div class="hub-card">
             <button type="button" class="btn btn-xl btn-primary" id="chess-nav-moves">
               <span class="emoji">🎯</span>
               <span class="label">How does it move?</span>
-              <span class="hint">Pick the right answer</span>
             </button>
           </div>
         </div>
@@ -394,7 +359,7 @@
 
       <div id="chess-learn" class="hidden">
         <div id="chess-piece-pills" class="level-pills"></div>
-        <p id="chess-learn-tip" class="level-info"></p>
+        <p id="chess-learn-tip" class="level-info" hidden></p>
         <div class="chess-learn-layout">
           <div class="chess-board-wrap">
             <div id="chess-board-learn" class="chess-board" role="grid" aria-label="Chess board"></div>
@@ -403,7 +368,7 @@
             <div id="chess-learn-glyph" class="chess-big-glyph">♔</div>
             <h3 id="chess-learn-name">King</h3>
             <p id="chess-learn-how" class="chess-how"></p>
-            <p class="enter-hint">Tap a square to place the piece. Green = where it can go.</p>
+            <p class="enter-hint">👆 Tap a square</p>
             <div class="stem-controls" style="margin-top:12px;">
               <button type="button" class="btn btn-sm" id="chess-learn-prev">◀ Prev</button>
               <button type="button" class="btn btn-sm btn-next" id="chess-learn-next">Next ▶</button>
@@ -425,7 +390,6 @@
           <div id="chess-quiz-choices" class="choice-grid"></div>
           <div id="chess-feedback" class="feedback"></div>
           <div id="chess-next-row" class="next-row hidden">
-            <p class="enter-hint">Press Enter or tap Next</p>
             <button type="button" class="btn btn-lg btn-next" id="chess-next">Next ▶</button>
           </div>
           <div style="margin-top:10px;">
@@ -459,17 +423,15 @@
           <button type="button" class="btn btn-home" aria-label="Go home">🏠 Home</button>
         </div>
       </div>
-      <p id="flight-grade-tip" class="reading-grade-tip hidden"></p>
       <p id="flight-prompt" class="level-info" aria-live="polite"></p>
 
       <div id="flight-panel-menu" class="flight-panel">
-        <p class="section-sub">Pick a sky world, visit the hangar shop, then blast soft space targets!</p>
-        <p class="flight-menu-points flight-menu-clock">⏱️ Play time left: <strong id="flight-menu-clock">15:00</strong> <small>(shared with Block Quest)</small></p>
-        <p id="flight-menu-points" class="flight-menu-points">🪙 Hangar points: <strong class="flight-points-bal">0</strong></p>
+        <p class="flight-menu-points flight-menu-clock">⏱️ <strong id="flight-menu-clock">15:00</strong></p>
+        <p id="flight-menu-points" class="flight-menu-points">🪙 <strong class="flight-points-bal">0</strong></p>
         <div id="flight-lock-banner" class="flight-lock-banner hidden" role="status" aria-live="polite">
           <div class="flight-lock-emoji">⏰</div>
           <h3 class="flight-lock-title">Play time&rsquo;s up!</h3>
-          <p id="flight-lock-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!</p>
+          <p id="flight-lock-msg" class="flight-lock-msg">Get 10 right to play again!</p>
           <div id="flight-lock-progress" class="flight-lock-progress" aria-label="Correct answers toward unlock">Correct: 0/10</div>
           <div class="flight-lock-links" id="flight-lock-links">
             <button type="button" class="btn btn-lg btn-primary" data-flight-subject="science">🔬 Science</button>
@@ -485,23 +447,22 @@
         <div class="flight-build-toolbar">
           <button type="button" class="btn btn-sm" id="flight-back-menu">◀ Worlds</button>
           <span id="flight-shop-points" class="flight-shop-points">🪙 Points: <strong class="flight-points-bal">0</strong></span>
-          <span id="flight-build-status" class="flight-build-status">Hangar shop</span>
+          <span id="flight-build-status" class="flight-build-status">🛠️ Hangar</span>
           <button type="button" class="btn btn-lg btn-success" id="flight-start-flight">🚀 Launch!</button>
         </div>
         <div class="flight-hangar">
           <div class="flight-hangar-block">
-            <h3 class="flight-hangar-title">1️⃣ Ships <span class="flight-boost-hint">(buy · equip)</span></h3>
+            <h3 class="flight-hangar-title">🚀 Ships</h3>
             <div id="flight-ships" class="flight-ships" role="listbox" aria-label="Ship skins"></div>
           </div>
           <div class="flight-hangar-block">
-            <h3 class="flight-hangar-title">2️⃣ Weapon upgrades <span class="flight-boost-hint">(permanent)</span></h3>
+            <h3 class="flight-hangar-title">🔫 Weapons</h3>
             <div id="flight-weapon-shop" class="flight-upgrades" aria-label="Weapon upgrades"></div>
           </div>
           <div class="flight-hangar-block">
-            <h3 class="flight-hangar-title">3️⃣ Perks <span class="flight-boost-hint">(buy · equip up to 2)</span></h3>
+            <h3 class="flight-hangar-title">✨ Perks <span class="flight-boost-hint">(max 2)</span></h3>
             <div id="flight-upgrades" class="flight-upgrades"></div>
           </div>
-          <p class="flight-station-hint">🗺️ In flight: fly into glowing pads — Rapid Fire, Spread Shot, Shield Buoy, Missile!</p>
           <div class="flight-hangar-preview card">
             <div id="flight-plane-preview" class="flight-plane-preview" aria-hidden="true">🦊✈️</div>
             <p id="flight-loadout-summary" class="flight-loadout-summary">Fox Jet · ready!</p>
@@ -555,7 +516,7 @@
           <div id="flight-results-stars" class="stars-big">⭐</div>
           <p id="flight-results-body"></p>
           <div id="flight-results-gate" class="flight-results-gate hidden">
-            <p id="flight-results-gate-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!</p>
+            <p id="flight-results-gate-msg" class="flight-lock-msg">Get 10 right to play again!</p>
             <div id="flight-results-gate-progress" class="flight-lock-progress" aria-label="Correct answers toward unlock">Correct: 0/10</div>
             <div class="flight-lock-links">
               <button type="button" class="btn btn-lg btn-primary" data-flight-subject="science">🔬 Science</button>
@@ -591,7 +552,6 @@
     <div class="modal modal-wide">
       <div class="big-emoji">👨‍👩‍👧‍👦</div>
       <h3 id="household-title">Manage kids</h3>
-      <p class="household-hint">Add up to 8 kids. Progress syncs to your Google account when signed in.</p>
       <div id="household-list" class="household-list"></div>
       <div class="household-actions">
         <button type="button" class="btn btn-sm btn-secondary" id="btn-add-kid">➕ Add kid</button>
@@ -609,15 +569,7 @@
     <div class="modal">
       <div class="big-emoji">☁️</div>
       <h3 id="cloud-help-title">Cloud save (setup pending)</h3>
-      <p id="cloud-help-body" style="text-align:left;line-height:1.45;">
-        Google sign-in is optional. The lab works fully in <strong>guest mode</strong> with Zion, Joziah, and Zachariah saved in this browser.
-        <br /><br />
-        To enable household cloud save across devices, a parent sets up Firebase (Google Auth + Firestore) and pastes the web config into
-        <code>js/firebase-config.js</code> with <code>enabled: true</code>. See the README section
-        <em>“Optional: Google sign-in &amp; household cloud save”</em>.
-        <br /><br />
-        Authorized domains: <code>orangegoosefpv.github.io</code> and <code>localhost</code>.
-      </p>
+      <p id="cloud-help-body">Saved on this device. Cloud save is not set up yet.</p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
         <button type="button" class="btn btn-lg btn-primary" id="cloud-help-ok">Got it</button>
       </div>
@@ -630,7 +582,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
-  <script src="js/storage.js?v=20260926-flightlock"></script>
+  <script src="js/storage.js?v=20261215-tron1"></script>
   <script src="js/tracker.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/typing.js"></script>
@@ -640,9 +592,9 @@
   <script src="js/science.js"></script>
   <script src="js/stem.js"></script>
   <script src="js/chess.js"></script>
-  <script src="js/playclock.js?v=20261215-blocks1"></script>
-  <script src="js/flight.js?v=20261215-blocks1"></script>
-  <script src="js/blocks.js?v=20261215-mobile1"></script>
-  <script src="js/app.js?v=20261215-blocks1"></script>
+  <script src="js/playclock.js?v=20261215-tron1"></script>
+  <script src="js/flight.js?v=20261215-tron1"></script>
+  <script src="js/blocks.js?v=20261215-tron1"></script>
+  <script src="js/app.js?v=20261215-tron1"></script>
 </body>
 </html>

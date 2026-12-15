@@ -1,0 +1,108 @@
+Kids Learning Lab — Educator Review Summary
+==========================================
+Date: September 24, 2026
+Status: Working prototype (in active use at home; feedback welcome)
+
+Live link (phone or laptop browser):
+https://orangegoosefpv.github.io/kids-learning/
+
+Purpose
+-------
+A kids-only learning website meant to keep three siblings in short, focused practice
+instead of open-ended YouTube or games. Each child picks their own profile; after that,
+every subject is locked to that child’s grade (no grade shopping).
+
+Who it is built for
+-------------------
+• Zion — Grade 3
+• Joziah — Grade 2 (early reader supports)
+• Zachariah — Pre-K (cannot read yet; auto read-aloud)
+
+Design principles
+-----------------
+• One profile → one grade across Typing, Math, Reading, Spelling, Science, coding, Chess
+• Short rounds with stars / scoreboard; Enter or Next to advance
+• Offline-friendly (static HTML/CSS/JS); also hosted on GitHub Pages for phones
+• Parent Excel answer log (Child, Section, Prompt, Result, Timestamp) from the Home screen
+• Soft sounds; Sound off is respected; Pre-K auto-speaks prompts
+• Not a full curriculum replacement — practice / engagement layer aligned to grade bands
+
+Subjects included
+-----------------
+
+1) Typing
+   Home-row keys → words → short sentences. Shows speed (WPM) and accuracy.
+   Best on a laptop keyboard; usable but less ideal on phone.
+
+2) Math
+   Auto-starts at the child’s grade:
+   • Pre-K: counting / number sense with pictures
+   • Grade 2: addition and subtraction focus
+   • Grade 3: multiplication, division, early fractions
+
+3) Reading
+   • Pre-K: letters, beginning sounds, simple picture–word matches; spoken aloud
+   • Grade 2: brief phonics / word warm-ups (word or sounds shown without label clutter
+     such as “Sight word”), then short chunked passages (one sentence at a time,
+     optional Hear-it and tap-a-word help), then simple comprehension choices
+   • Grade 3: short informational passages + comprehension / vocabulary-in-context
+
+4) Spelling
+   Hear / see a word, then type it. Grade 2 leans on decodable and high-frequency words.
+   Enter / Next advances.
+
+5) Science
+   Short “explorer” facts and light multiple-choice checks (animals, weather, plants,
+   body, magnets, etc.). Tone is curious and concrete, not textbook-dense.
+
+6) Monkey Code (introductory coding)
+   CodeMonkey-inspired (original content, not a copy of that product): kids tap move
+   buttons to guide a monkey to collect all bananas, then reach a treasure chest.
+   Twelve levels move from sequencing → turns → multi-step paths → loops → simple
+   “if path is clear” ideas.
+   • Pre-K: plain-language buttons + spoken tips
+   • Grade 2: kid words with optional tiny code hints
+   • Grade 3: code-like button labels (still tap-only; no typing code required)
+   Stars (1–3) reward shorter plans; Hint gives a tip, not a full solution.
+
+7) Chess (fundamentals only)
+   Learn how pieces move on a mini board; quizzes to identify pieces and how they move.
+   Pre-K starts with fewer pieces. Not full games or openings theory.
+
+Accessibility / early literacy notes
+------------------------------------
+• Zachariah (Pre-K): automatic read-aloud of prompts; speaker button to replay
+• Joziah (Grade 2): on-demand Hear-it for sentences/words; chunked text; softer Spelling
+  and Science wording; Reading warm-ups show the word/sounds/picture without extra
+  instructional labels that competed with the text
+• Fullscreen button for fewer browser chrome distractions (Windows Edge kiosk / Assigned
+  Access is a planned stronger lockdown path, not fully documented as a walkthrough yet)
+
+What educators might notice / limitations
+-----------------------------------------
+• Content banks are still modest (enough for short daily practice, not year-long scope)
+• Coding and Chess are introductory; Math/Reading/Spelling are grade-banded but not yet
+  standards-mapped lesson by lesson
+• Phone works for most subjects; Typing is better on a physical keyboard
+• Progress is saved in the browser for that device/profile; Excel export is the portable
+  parent record
+• Visual style is bright and game-like on purpose (engagement for young kids)
+
+How to try it for review
+------------------------
+1. Open the live link above on a phone or laptop.
+2. Choose a profile (Zion / Joziah / Zachariah) to see that grade’s path.
+3. Sample Reading and Math for that grade, then one Monkey Code level and Chess “learn.”
+4. Optional: from Home, download the Excel tracker after a few answers.
+
+Feedback most useful to us
+--------------------------
+• Grade fit (too easy / too hard / confusing wording)
+• Whether Reading (esp. Grade 2) feels supportive without being distracting
+• Whether Monkey Code teaches sequencing clearly enough for your age band
+• Gaps you’d want before recommending something like this for home practice
+
+Contact
+-------
+Built for home use by Joshua C’s family. This summary was prepared for educator friends
+to review the current prototype at the link above.
