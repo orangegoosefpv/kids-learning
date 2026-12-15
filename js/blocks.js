@@ -377,10 +377,52 @@
       t: G.t, day: G.day, muted: G.muted, helpSeen: G.helpSeen, px: p.x, py: p.y, hp: p.hp, ts: Date.now()
     };
   }
-  function saveNow() {
-    if (!G) return;
-    try { localStorage.setItem(saveKey(), JSON.stringify(serialize())); G.dirty = false; G.lastSave = performance.now(); } catch (e) {}
+  // src: 'manual' (Save button / P / Ctrl+S) shows a "Saved" toast; 'auto' flashes the little 💾; anything else (pagehide, exit…) is silent.
+  function saveNow(src) {
+    if (!G) return false;
+    var ok = true;
+    try { localStorage.setItem(saveKey(), JSON.stringify(serialize())); G.dirty = false; G.lastSave = performance.now(); } catch (e) { ok = false; }
     if (opts.onProgress) { try { opts.onProgress(progressSummary()); } catch (e) {} }
+    if (UI && UI.saveBtn) {
+      if (src === 'manual') {
+        if (ok) toast('💾', 'Saved ✓', '', 'bq-save', 1500); else toast('⚠️', 'Couldn’t save', 'Browser storage is full or blocked.', 'bq-warn');
+        flashSave();
+      } else if (src === 'auto' && ok) flashSave();
+    }
+    return ok;
+  }
+  function flashSave() {
+    var b = UI && UI.saveBtn; if (!b) return;
+    b.classList.remove('bq-saving'); void b.offsetWidth; b.classList.add('bq-saving');
+    clearTimeout(UI.saveFlashT); UI.saveFlashT = setTimeout(function () { if (b) b.classList.remove('bq-saving'); }, 900);
+  }
+  /* ---------- world export / import (JSON file) ---------- */
+  function chestStore() { try { return JSON.parse(localStorage.getItem(saveKey() + '_c') || '{}') || {}; } catch (e) { return {}; } }
+  function exportWorld() {
+    var data = serialize(); data.app = 'BlockQuest'; data.chests = chestStore();
+    return JSON.stringify(data);
+  }
+  function validateWorld(d) {
+    if (!d || typeof d !== 'object' || d.v !== 1 || typeof d.seed !== 'number' || !isFinite(d.seed) || !Array.isArray(d.edits) || d.edits.length % 2) return null;
+    var n = W * H, i, e = d.edits;
+    for (i = 0; i < e.length; i += 2) { if (!Number.isInteger(e[i]) || e[i] < 0 || e[i] >= n || !Number.isInteger(e[i + 1]) || (e[i + 1] !== AIR && !BLOCKS[e[i + 1]])) return null; }
+    var inv = {}; if (d.inv && typeof d.inv === 'object') Object.keys(d.inv).forEach(function (k) { var v = d.inv[k]; if (ITEM_NAME[k] && Number.isFinite(v) && v > 0) inv[k] = Math.min(99999, Math.floor(v)); });
+    var goals = {}; if (d.goals && typeof d.goals === 'object') GOALS.forEach(function (g) { if (d.goals[g.id]) goals[g.id] = d.goals[g.id]; });
+    var num = function (v, lo, hi, def) { return Number.isFinite(v) ? clamp(v, lo, hi) : def; };
+    var chests = {}; if (d.chests && typeof d.chests === 'object') Object.keys(d.chests).forEach(function (k) { if (/^\d+,\d+$/.test(k) && d.chests[k] && typeof d.chests[k] === 'object') chests[k] = d.chests[k]; });
+    return { clean: {
+      v: 1, seed: d.seed, edits: e.slice(), inv: inv, pick: clamp(d.pick | 0, 0, PICK_SPEED.length - 1), sword: clamp(d.sword | 0, 0, SWORD_DMG.length - 1), sel: clamp(d.sel | 0, 0, 8),
+      flags: d.flags && typeof d.flags === 'object' ? d.flags : {}, stats: d.stats && typeof d.stats === 'object' ? d.stats : {}, goals: goals,
+      t: num(d.t, 0, 1, 0.02), day: clamp(d.day | 0, 1, 99999), muted: !!d.muted, helpSeen: true,
+      px: num(d.px, 2, W - 2, W / 2), py: num(d.py, 2, H - 2, 20), hp: clamp(d.hp | 0, 1, 10), ts: Date.now()
+    }, chests: chests };
+  }
+  function applyWorld(v) {
+    try { localStorage.setItem(saveKey(), JSON.stringify(v.clean)); localStorage.setItem(saveKey() + '_c', JSON.stringify(v.chests)); } catch (e) { toast('⚠️', 'Couldn’t load that world', 'Browser storage is full or blocked.', 'bq-warn'); return false; }
+    G = loadGame(); G.helpSeen = true; closePanel(); UI.hbSig = ''; UI.craftSig = ''; UI.goalSig = '';
+    if (UI.muteBtn) UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
+    G.camX = G.player.x - 12; G.camY = G.player.y - 8; G.warned1 = !!(global.PlayClock && PlayClock.left() <= PlayClock.WARN_AT);
+    toast('📂', 'World loaded ✓', ''); saveNow(); return true;
   }
   function progressSummary() { return { goals: Object.keys(G.goals).length, total: GOALS.length }; }
   function loadGame() {
@@ -669,12 +711,20 @@
   /* ---------- input ---------- */
   var ptr = { down: false, x: 0, y: 0, mode: 'mine', has: false };
   var jumpLatch = false;
+  var inputMode = 'none'; // 'key' while the keyboard was used last (shows the target cursor); 'ptr' for mouse/touch
+  var kbPlaceEdge = false; // E/K/Z was just pressed (eat apples once per press)
+  function digHeld() { return !!(keys.f || keys.j || keys.x); }
+  function placeHeld() { return !!(keys.e || keys.k || keys.z); }
+  function upHeld() { return !!(keys.w || keys.ArrowUp); }
+  function downHeld() { return !!(keys.s || keys.ArrowDown); }
+  function aimHeld() { return digHeld() || placeHeld(); }
   var btn = { left: false, right: false, jump: false, act: false, down: false };
   var stk = { dx: 0, jump: false }; // joystick output (KidsStick) mapped to Block Quest controls
   var stickCtl = null;
   var STICK_JUMP = 0.55, STICK_DOWN = 0.55, STICK_WALK_DEAD = 0.2;
   function onStick(s) {
     var was = stk.jump;
+    if (s.active) inputMode = 'ptr';
     if (!s.active || s.mag <= 0) { stk.dx = 0; stk.jump = false; btn.down = false; return; }
     var ax = Math.abs(s.rx);
     stk.dx = ax < STICK_WALK_DEAD ? 0 : (s.rx > 0 ? 1 : -1) * clamp(0.4 + (ax - STICK_WALK_DEAD) / 0.5 * 0.6, 0.4, 1);
@@ -720,6 +770,25 @@
     return { x: tx, y: fy };
   }
 
+  // Keyboard aiming: front (default), up (hold ↑/W with the dig/place key) or down (hold ↓/S).
+  function keyAim() { return aimHeld() && upHeld() ? 'up' : downHeld() ? 'down' : 'front'; }
+  function keyDigTarget(aim) {
+    var p = G.player;
+    if (aim === 'up') return { x: Math.floor(p.x), y: Math.floor(p.y - p.h) - 1 };
+    if (aim === 'down') return frontTarget('down');
+    // keyboard digging goes feet-level first, then head-level, so you tunnel straight ahead instead of climbing the leftover step
+    var face = p.face, fy = Math.floor(p.y - 0.05), tx = Math.floor(p.x + face * (p.w / 2 + 0.45));
+    var list = [[tx, fy], [tx, fy - 1], [tx + face, fy], [tx + face, fy - 1]];
+    for (var j = 0; j < list.length; j++) { var bb = getB(G, list[j][0], list[j][1]); if (bb !== AIR && bb !== WATER) return { x: list[j][0], y: list[j][1] }; }
+    return { x: tx, y: fy };
+  }
+  function keyPlaceTarget(aim) {
+    var p = G.player;
+    if (aim === 'up') return { x: Math.floor(p.x), y: Math.floor(p.y - p.h) - 1 };
+    if (aim === 'down' || (!p.onGround && keys.space)) return { x: Math.floor(p.x), y: Math.floor(p.y - 0.01) + 1 }; // below your feet (jump + place = pillar up)
+    return frontTarget('place');
+  }
+
   function updateActions(dt) {
     var p = G.player;
     if (G.atkCd > 0) G.atkCd -= dt;
@@ -748,30 +817,54 @@
       }
       mining = true;
     }
+    if (digHeld() || placeHeld()) {
+      var aim = keyAim();
+      if (digHeld()) {
+        var kmob = aim === 'front' ? mobNear(p.face, 2.4) : null;
+        if (kmob) { attack(kmob); G.mining = null; }
+        else { var kt = keyDigTarget(aim); doMine(kt.x, kt.y, dt); }
+        mining = true;
+      }
+      if (placeHeld() && G.placeCd <= 0) {
+        if (HOTBAR[G.sel] === 'apple') { if (kbPlaceEdge) { kbPlaceEdge = false; eat(); } }
+        else { var pt = keyPlaceTarget(aim); var done = placeBlock(pt.x, pt.y); if (done) G.placeCd = 0.2; else if (G.placeCd <= 0) G.placeCd = 0.1; }
+      }
+    }
+    if (!placeHeld()) kbPlaceEdge = false;
     if (!mining) G.mining = null;
   }
 
+  var KEY_HELD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'f', 'j', 'x', 'e', 'k', 'z'];
   function onKeyDown(e) {
     if (!G || !UI || !UI.root || !UI.root.getClientRects().length) return;
     var tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
-    if (lockShown()) return;
     var k = e.key, kl = k.length === 1 ? k.toLowerCase() : k;
+    // Ctrl/Cmd+S saves the world (and never opens the browser's "Save page" dialog)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && kl === 's') { e.preventDefault(); e.stopPropagation(); if (!e.repeat) saveNow('manual'); return; }
+    if (lockShown()) return;
     if (kl === 'Escape') { if (UI.panel) closePanel(); else if (UI.help && UI.help.classList.contains('show')) closeHelp(); e.preventDefault(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (kl === 'c') { togglePanel('craft'); e.preventDefault(); return; }
     if (kl === 'g') { togglePanel('goals'); e.preventDefault(); return; }
     if (kl === 'm') { toggleMute(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[1-9]$/.test(k)) { selectSlot(+k - 1); e.preventDefault(); return; }
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'A', 'D', 'W', 'S'].indexOf(k) >= 0) {
-      keys[kl === ' ' ? 'space' : kl] = true; e.preventDefault();
-      if (k === ' ' || kl === 'w' || k === 'ArrowUp') jumpLatch = true;
+    if (kl === 'p') { inputMode = 'key'; if (!e.repeat) saveNow('manual'); e.preventDefault(); return; }
+    if (/^[1-9]$/.test(k)) { inputMode = 'key'; selectSlot(+k - 1); e.preventDefault(); return; }
+    if (k === '[' || k === '{' || kl === 'q') { inputMode = 'key'; if (!e.repeat) selectSlot((G.sel + 8) % 9); e.preventDefault(); return; }
+    if (k === ']' || k === '}' || kl === 'r') { inputMode = 'key'; if (!e.repeat) selectSlot((G.sel + 1) % 9); e.preventDefault(); return; }
+    if (KEY_HELD.indexOf(kl) >= 0) {
+      inputMode = 'key';
+      var kk = kl === ' ' ? 'space' : kl;
+      // ↑/W jumps, unless a dig/place key is held (then it aims upward instead)
+      if (kk === 'space' || ((kk === 'w' || kk === 'ArrowUp') && !aimHeld())) jumpLatch = true;
+      if ((kk === 'e' || kk === 'k' || kk === 'z') && !e.repeat) kbPlaceEdge = true;
+      keys[kk] = true; e.preventDefault();
     }
     if (k === 'Enter' && UI.help && UI.help.classList.contains('show')) { closeHelp(); e.preventDefault(); e.stopPropagation(); }
   }
-  function onKeyUp(e) { var k = e.key, kl = k.length === 1 ? k.toLowerCase() : k; keys[kl === ' ' ? 'space' : kl] = false; }
+  function onKeyUp(e) { var k = e.key, kl = k.length === 1 ? k.toLowerCase() : k; keys[kl === ' ' ? 'space' : kl] = false; if (kl === 'e' || kl === 'k' || kl === 'z') kbPlaceEdge = false; }
   function onBlur() { keys = {}; btn.left = btn.right = btn.jump = btn.act = btn.down = false; ptr.down = false; if (stickCtl) stickCtl.release(); }
-  function onWheel(e) { if (!G || !UI.root.getClientRects().length) return; e.preventDefault(); selectSlot((G.sel + (e.deltaY > 0 ? 1 : 8)) % 9); }
+  function onWheel(e) { if (!G || !UI.root.getClientRects().length) return; e.preventDefault(); inputMode = 'ptr'; selectSlot((G.sel + (e.deltaY > 0 ? 1 : 8)) % 9); }
 
   function selectSlot(i) { G.sel = clamp(i, 0, 8); UI.hbSig = ''; G.dirty = true; }
   function toggleMute() { G.muted = !G.muted; if (UI.muteBtn) UI.muteBtn.textContent = G.muted ? '🔇' : '🔊'; G.dirty = true; if (!G.muted) sfx('pickup'); }
@@ -798,6 +891,7 @@
     var row = el('div', 'bq-row');
     row.appendChild(hbtn('🔨 <span>Craft</span>', 'Craft (C)', function () { togglePanel('craft'); }, 'bq-btn-craft'));
     row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals'); }, 'bq-btn-goals'));
+    UI.saveBtn = hbtn('💾 <span>Save</span>', 'Save world (P)', function () { saveNow('manual'); }, 'bq-btn-save'); row.appendChild(UI.saveBtn);
     UI.muteBtn = hbtn('🔊', 'Sound on/off (M)', toggleMute); row.appendChild(UI.muteBtn);
     if (global.KidsFS) {
       UI.fsBtn = el('button', 'bq-btn bq-fs');
@@ -816,7 +910,7 @@
     var tc = el('div', 'bq-touch');
     function tbtn(cls, label, key, extra) {
       var b = el('button', 'bq-tbtn ' + cls, label); b.type = 'button'; b.setAttribute('aria-label', extra || key);
-      function on(e) { e.preventDefault(); e.stopPropagation(); btn[key] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} if (key === 'jump') jumpLatch = true; }
+      function on(e) { e.preventDefault(); e.stopPropagation(); inputMode = 'ptr'; btn[key] = true; b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) {} if (key === 'jump') jumpLatch = true; }
       function off(e) { e.preventDefault(); btn[key] = false; b.classList.remove('on'); }
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('lostpointercapture', off);
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
@@ -837,9 +931,11 @@
     UI.help = el('div', 'bq-help',
       '<div class="bq-help-card"><h2>⛏️ Block Quest</h2>' +
       '<p class="bq-help-sub">Dig, build, craft, and survive the night!</p>' +
-      '<ul><li><b>Move:</b> A / D or ◀ ▶ · <b>Jump:</b> W / Space</li>' +
-      '<li><b>Mine:</b> hold left-click on a block · <b>Place:</b> right-click</li>' +
-      '<li><b>Hotbar:</b> keys 1–9 or tap · <b>Craft:</b> C · <b>Goals:</b> G</li>' +
+      '<ul class="bq-keys"><li>⌨️ <b>Move</b> ← → · <b>Jump</b> ↑ / Space</li>' +
+      '<li><b>Dig / Fight</b> hold F (or J, X) · <b>Place</b> E (or K, Z)</li>' +
+      '<li><b>Aim</b> hold F or E, then ↑ or ↓ · <b>Pillar up</b> Space + E</li>' +
+      '<li><b>Hotbar</b> 1–9, Q / R · <b>Craft</b> C · <b>Goals</b> G · <b>Save</b> P</li>' +
+      '<li>🖱️ Hold click to dig · right-click to place</li>' +
       '<li>🪵 Chop a tree → 🔨 craft a pickaxe → ⛏️ dig for 💎 diamonds!</li>' +
       '<li>🌙 At night zombies and slimes come out. Craft a ⚔️ sword and place 🔦 torches!</li>' +
       '<li>📱 Touch: drag the glowing stick (left side) to walk, push up to jump. Tap the world to dig. Switch ⛏️ / 🧱 to dig or build.</li></ul>' +
@@ -853,13 +949,13 @@
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     canvas.addEventListener('pointerdown', function (e) {
       if (G.paused) return;
-      e.preventDefault(); ptrPos(e); ptr.down = true;
+      e.preventDefault(); ptrPos(e); ptr.down = true; inputMode = 'ptr';
       ptr.mode = e.pointerType === 'mouse' ? (e.button === 2 ? 'place' : 'mine') : G.touchMode;
       try { canvas.setPointerCapture(e.pointerId); } catch (x) {}
       canvas.focus && canvas.focus({ preventScroll: true });
       ac();
     });
-    canvas.addEventListener('pointermove', function (e) { ptrPos(e); });
+    canvas.addEventListener('pointermove', function (e) { ptrPos(e); if (e.pointerType === 'mouse' || ptr.down) inputMode = 'ptr'; });
     function up(e) { ptr.down = false; }
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     canvas.addEventListener('pointerleave', function (e) { if (e.pointerType === 'mouse') ptr.has = ptr.down; });
@@ -873,7 +969,8 @@
     toast(m === 'mine' ? '⛏️' : '🧱', m === 'mine' ? 'Mine mode: tap blocks to dig' : 'Build mode: tap to place blocks', '');
   }
   function closeHelp() { UI.help.classList.remove('show'); G.helpSeen = true; G.paused = !!UI.panel || lockShown(); G.dirty = true; ac(); if (UI.canvas.focus) UI.canvas.focus({ preventScroll: true }); }
-  function closePanel() { UI.panel = null; UI.panelWrap.innerHTML = ''; UI.panelWrap.classList.remove('show'); G.paused = UI.help.classList.contains('show') || lockShown(); }
+  var pendingWorld = null;
+  function closePanel() { pendingWorld = null; UI.panel = null; UI.panelWrap.innerHTML = ''; UI.panelWrap.classList.remove('show'); G.paused = UI.help.classList.contains('show') || lockShown(); }
   function togglePanel(name) {
     if (UI.help.classList.contains('show') || lockShown()) return;
     if (UI.panel === name) { closePanel(); return; }
@@ -909,12 +1006,40 @@
         var d = !!G.goals[gl.id];
         html += '<div class="bq-goal ' + (d ? 'done' : '') + '"><span class="bq-gi">' + (d ? '✅' : gl.icon) + '</span><div><b>' + gl.title + '</b><small>' + gl.desc + '</small><small class="bq-rw">🎁 ' + rewardLabel(gl.reward) + '</small></div></div>';
       });
-      html += '</div><div class="bq-panel-f"><button type="button" class="bq-newworld">🌍 New world</button><small>Your progress saves automatically.</small></div></div>';
+      html += '</div><div class="bq-panel-f"><button type="button" class="bq-newworld">🌍 New world</button><button type="button" class="bq-wbtn bq-export">⬇️ Download world</button><button type="button" class="bq-wbtn bq-import">⬆️ Load world</button><input type="file" class="bq-file" accept=".json,application/json" hidden><small>💾 Auto-saves</small></div></div>';
     }
     w.innerHTML = html;
     var close = w.querySelector('[data-close]'); if (close) close.addEventListener('click', closePanel);
     w.addEventListener('click', function (e) { if (e.target === w) closePanel(); }, { once: true });
     Array.prototype.forEach.call(w.querySelectorAll('[data-craft]'), function (b) { b.addEventListener('click', function () { craft(b.getAttribute('data-craft')); renderPanel(); }); });
+    var ex = w.querySelector('.bq-export'), im = w.querySelector('.bq-import'), fi = w.querySelector('.bq-file');
+    if (ex) ex.addEventListener('click', function () {
+      saveNow();
+      try {
+        var blob = new Blob([exportWorld()], { type: 'application/json' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'block-quest-world-day' + G.day + '.json';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+        toast('⬇️', 'World downloaded ✓', '');
+      } catch (err) { toast('⚠️', 'Couldn’t download', '', 'bq-warn'); }
+    });
+    if (im && fi) {
+      im.addEventListener('click', function () {
+        if (im.getAttribute('data-sure') === '1' && pendingWorld) { var v = pendingWorld; pendingWorld = null; applyWorld(v); return; }
+        fi.value = ''; fi.click();
+      });
+      fi.addEventListener('change', function () {
+        var f = fi.files && fi.files[0]; if (!f) return;
+        if (f.size > 6e6) { toast('⚠️', 'That file is too big', '', 'bq-warn'); return; }
+        var rd = new FileReader();
+        rd.onload = function () {
+          var v = null; try { v = validateWorld(JSON.parse(String(rd.result))); } catch (err) { v = null; }
+          if (!v) { toast('⚠️', 'That isn’t a Block Quest world', '', 'bq-warn'); return; }
+          pendingWorld = v; im.setAttribute('data-sure', '1'); im.textContent = '⚠️ Replace this world? Press again';
+        };
+        rd.readAsText(f);
+      });
+    }
     var nw = w.querySelector('.bq-newworld');
     if (nw) nw.addEventListener('click', function () {
       if (nw.getAttribute('data-sure') !== '1') { nw.setAttribute('data-sure', '1'); nw.textContent = '⚠️ Tap again to erase this world'; return; }
@@ -1094,7 +1219,7 @@
     }
     // movement
     var left = keys.a || keys.ArrowLeft || btn.left, right = keys.d || keys.ArrowRight || btn.right;
-    var jump = keys.w || keys.ArrowUp || keys.space || btn.jump || jumpLatch || stk.jump;
+    var jump = (upHeld() && !aimHeld()) || keys.space || btn.jump || jumpLatch || stk.jump;
     var dir = (right ? 1 : 0) - (left ? 1 : 0);
     if (!dir && stk.dx) dir = stk.dx; // joystick: analog walking speed
     var dirS = dir > 0 ? 1 : dir < 0 ? -1 : 0;
@@ -1138,7 +1263,7 @@
     // goals + autosave
     G.goalTimer -= dt;
     if (G.goalTimer <= 0) { G.goalTimer = 0.6; checkGoals(); }
-    if (G.dirty && performance.now() - G.lastSave > 5000) saveNow();
+    if (G.dirty && performance.now() - G.lastSave > 5000) saveNow('auto');
   }
 
   /* ---------- drawing ---------- */
@@ -1305,7 +1430,8 @@
       c.stroke();
       c.fillStyle = 'rgba(0,0,0,' + (0.08 * (st + 1)) + ')'; c.fillRect(mx, my, T, T);
     }
-    if (ptr.has && !G.paused && (ptr.mode === 'mine' || !ptr.down || true)) {
+    if (inputMode === 'key' && !G.paused) drawKeyCursor(c, T, cx, cy);
+    if (ptr.has && !G.paused && inputMode !== 'key') {
       var at = aimTile(), okR = inReach(at.x, at.y);
       if (at.x >= 0 && at.x < W && at.y >= 0 && at.y < H && (!('ontouchstart' in global) || ptr.down)) {
         c.strokeStyle = okR ? 'rgba(255,255,255,0.9)' : 'rgba(255,90,90,0.7)'; c.lineWidth = 2; c.strokeRect(at.x * T - cx + 1, at.y * T - cy + 1, T - 2, T - 2);
@@ -1355,6 +1481,39 @@
     if (G.hurtFlash > 0) { c.fillStyle = 'rgba(255,0,0,' + clamp(G.hurtFlash, 0, 0.35) * 0.9 + ')'; c.fillRect(0, 0, w, h); }
   }
 
+  // Tron-cyan target outline for keyboard play: shows what F (dig / fight) and E (place) will act on.
+  function keyCursorInfo() {
+    var aim = keyAim(), p = G.player;
+    var mob = aim === 'front' ? mobNear(p.face, 2.4) : null;
+    var dig = keyDigTarget(aim), place = null, key = HOTBAR[G.sel];
+    if (key !== 'apple' && have(key)) place = keyPlaceTarget(aim);
+    return { aim: aim, mob: mob, dig: dig, place: place };
+  }
+  function drawKeyCursor(c, T, cx, cy) {
+    var info = keyCursorInfo(), t = performance.now() / 1000, pulse = 0.65 + 0.35 * Math.sin(t * 6);
+    c.save();
+    if (info.place && (aimHeld() ? placeHeld() : true)) {
+      var pb = getB(G, info.place.x, info.place.y);
+      if ((pb === AIR || pb === WATER) && inReach(info.place.x, info.place.y) && !(info.dig && info.dig.x === info.place.x && info.dig.y === info.place.y)) {
+        c.strokeStyle = 'rgba(255,138,31,0.85)'; c.lineWidth = 2; c.setLineDash([5, 4]);
+        c.strokeRect(info.place.x * T - cx + 2, info.place.y * T - cy + 2, T - 4, T - 4); c.setLineDash([]);
+      }
+    }
+    if (info.mob) {
+      var m = info.mob; c.strokeStyle = 'rgba(255,60,90,' + pulse + ')'; c.shadowColor = '#ff2bd6'; c.shadowBlur = 10; c.lineWidth = 3;
+      c.strokeRect((m.x - m.w / 2) * T - cx - 2, (m.y - m.h) * T - cy - 2, m.w * T + 4, m.h * T + 4);
+    } else {
+      var d = info.dig, solid = getB(G, d.x, d.y) !== AIR && getB(G, d.x, d.y) !== WATER, ok = inReach(d.x, d.y);
+      var x = d.x * T - cx, y = d.y * T - cy;
+      c.shadowColor = '#00e5ff'; c.shadowBlur = solid ? 12 : 4;
+      c.strokeStyle = ok ? 'rgba(0,229,255,' + (solid ? pulse : 0.35) + ')' : 'rgba(255,90,90,0.7)'; c.lineWidth = solid ? 3 : 2;
+      c.strokeRect(x + 1.5, y + 1.5, T - 3, T - 3);
+      if (solid) { c.shadowBlur = 0; c.fillStyle = 'rgba(0,229,255,0.12)'; c.fillRect(x + 2, y + 2, T - 4, T - 4); }
+      if (info.aim !== 'front') { c.shadowBlur = 0; c.fillStyle = '#00e5ff'; c.font = 'bold ' + Math.round(T * 0.5) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(info.aim === 'up' ? '▲' : '▼', x + T / 2, y + T / 2); }
+    }
+    c.restore();
+  }
+
   /* ---------- loop ---------- */
   var lastT = 0;
   function frame(ts) {
@@ -1396,12 +1555,13 @@
     UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
     if (global.PlayClock && PlayClock.isLocked()) showLock();
     else if (!G.helpSeen) { UI.help.classList.add('show'); G.paused = true; }
-    keys = {}; ptr.down = false; ptr.has = false;
+    keys = {}; ptr.down = false; ptr.has = false; inputMode = 'none'; kbPlaceEdge = false;
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('keyup', onKeyUp, true);
     global.addEventListener('blur', onBlur);
     global.addEventListener('resize', resize);
-    global.addEventListener('pagehide', saveNow);
+    global.addEventListener('pagehide', onLeave);
+    global.addEventListener('beforeunload', onLeave);
     document.addEventListener('visibilitychange', onVis);
     // scroll the stage into view (no scrolling past hub chrome)
     resize();
@@ -1413,6 +1573,7 @@
     if (opts.onProgress) { try { opts.onProgress(progressSummary()); } catch (e) {} }
   }
   function onVis() { if (document.hidden) saveNow(); }
+  function onLeave() { saveNow(); }
   function stop(quiet) {
     if (raf) cancelAnimationFrame(raf); raf = 0;
     if (global.PlayClock) PlayClock.flush();
@@ -1427,7 +1588,8 @@
     if (UI && UI.fsBtn && global.KidsFS) KidsFS.unbindButton(UI.fsBtn);
     if (UI && UI.root && global.KidsFS) KidsFS.exit(UI.root);
     if (UI && UI.root) { UI.root.style.width = ''; UI.root.style.height = ''; }
-    global.removeEventListener('pagehide', saveNow);
+    global.removeEventListener('pagehide', onLeave);
+    global.removeEventListener('beforeunload', onLeave);
     document.removeEventListener('visibilitychange', onVis);
     playingClass(false);
     keys = {}; ptr.down = false;
@@ -1445,6 +1607,9 @@
     setTime: function (t) { if (G) G.t = t; },
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     saveNow: saveNow,
+    inputMode: function () { return inputMode; },
+    keyInfo: function () { return keyCursorInfo(); },
+    exportWorld: exportWorld,
     tilePx: function (tx, ty) { var T = UI.T, r = UI.canvas.getBoundingClientRect(); return { x: r.left + (tx - G.camX) * T * (r.width / UI.canvas.width) + T / 2, y: r.top + (ty - G.camY) * T * (r.height / UI.canvas.height) + T / 2 }; },
     spawnMob: function (type, dx) { spawnMob(type, G.player.x + (dx || 3), G.player.y); return G.mobs[G.mobs.length - 1]; },
     give: function (k, n) { addItem(k, n); },

@@ -595,3 +595,15 @@ html.kl-touch #flight-panel-fly.kl-fs .flight-controls { padding: 0 calc(14px + 
 }
 
 #flight-panel-fly { position: relative; } /* anchor for the joystick overlay (fullscreen rules above/below override it) */
+
+/* ---------- Block Quest: save button, keyboard cursor help, world file buttons ---------- */
+.bq-btn-save { color: var(--tr-cyan); border-color: var(--tr-cyan); box-shadow: 0 0 12px rgba(0,229,255,.55), inset 0 0 10px rgba(0,229,255,.15); }
+.bq-btn-save.bq-saving { animation: bq-savepulse .9s ease-out; }
+@keyframes bq-savepulse { 0% { background: rgba(57,255,136,.6); border-color: var(--tr-green); box-shadow: 0 0 22px rgba(57,255,136,.95); transform: scale(1.12); } 100% { transform: scale(1); } }
+.bq-toast.bq-save { border-color: var(--tr-green); box-shadow: 0 0 14px rgba(57,255,136,.65); }
+.bq-is-touch .bq-toast.bq-save { border-color: var(--tr-green); }
+.bq-wbtn { font-family: inherit; font-weight: 900; border-radius: 12px; cursor: pointer; padding: 6px 12px; font-size: 14px; background: rgba(0,229,255,.16); color: #fff; border: 2px solid var(--tr-cyan); box-shadow: 0 0 14px rgba(0,229,255,.5); }
+.bq-panel-f { flex-wrap: wrap; justify-content: flex-start; }
+.bq-panel-f small { margin-left: auto; color: var(--tr-muted); }
+.bq-keys li { line-height: 1.5; }
+
