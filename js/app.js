@@ -2132,8 +2132,11 @@
     if (window.FlightGame && FlightGame.stop) FlightGame.stop();
     showScreen('screen-blocks');
     if (!window.BlocksGame) return;
+    const kid = (state.profiles && state.profiles[state.activeProfile | 0]) || {};
     BlocksGame.start({
       saveKey: blocksSaveKey(),
+      playerName: kid.name || 'Player',
+      playerAvatar: kid.avatar || '',
       grade: kidGrade(),
       onStars: (n) => {
         KidsStorage.addStars(state, n);

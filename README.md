@@ -26,7 +26,7 @@ Progress is saved in the browser (`localStorage`) per player profile. An optiona
 | **Spelling** | Memorize beat, then type; wrong → show model & **re-type** before Next; stars on first-try only; **Joziah** decodable / HF words |
 | **Science** | Fun fact cards + light questions (animals, weather, plants, body, magnets) |
 | **Monkey Code** | Jungle coding path (CodeMonkey-inspired): 🐵 collect all 🍌 then 🧰 — 12 levels teaching sequencing → turns → loops → conditionals; grade-aware labels; PLAY + stars |
-| **Block Quest** | 2D block-building adventure: dig, build, craft tools, fight night monsters, find diamonds · saves a world per kid |
+| **Block Quest** | 2D block-building adventure: dig, build, craft tools, fight night monsters, find diamonds · saves a world per kid · 👥 Play together (up to 4, host + 4-digit code) |
 | **Chess** | Fundamentals only: learn how pieces move on a mini board · quizzes to name pieces and how they move (♔♕♖♗♘♙) |
 | **Excel tracker** | Parent control on Home: download a lightweight `.xlsx` log (Child · Section · Question/Prompt · Result · Timestamp). Optional “Update Excel file…” when the browser supports File System Access |
 
@@ -91,7 +91,7 @@ kids-learning/
   js/science.js
   js/stem.js          Monkey Code engine (bananas + chest, grade-aware)
   js/chess.js         Piece lessons + quizzes
-  js/blocks.js        Block Quest (canvas game, per-kid world saves)
+  js/blocks.js        Block Quest (canvas game, per-kid world saves, Play together multiplayer)
   js/playclock.js     Shared 15-min play clock for Space Fox Flyer + Block Quest
   js/app.js           UI glue
 ```
@@ -162,6 +162,27 @@ service cloud.firestore {
 - First successful sign-in with an empty cloud household **seeds** from the current guest profiles (one-time migrate).
 - Sign-out returns to the guest snapshot; guest data is **not** deleted.
 - Saves are debounced (~800ms) while signed in.
+
+## Block Quest: Play together (multiplayer)
+
+1. One kid opens Block Quest and taps **👥 Together → 🏠 Host**. A big 4-digit code appears (digits 1–9).
+2. Each other kid (own device + own profile) taps **👥 Together → 🔑 Join**, types the code on the keypad and taps **Join ▶**.
+3. Everyone plays in the **host's world**. Up to 4 players. **⏹ End game** (host) or **🚪 Leave** (others) goes back to solo.
+
+How it works: PeerJS (WebRTC data channels) over the free public PeerJS broker, loaded from unpkg (jsDelivr fallback) only when
+the lobby is used, pinned to peerjs@1.5.5 with an SRI hash, plus Google STUN servers. No accounts, no server, nothing stored online.
+The host is in charge: it runs the monsters and day/night, checks every dig / place / hit from the others, and saves the shared world.
+
+- **Synced:** player positions, facing, tool and digging cracks; name tags with profile name/avatar in 4 colors; block digging and
+  placing; zombies and slimes (host simulates, they chase the nearest player, ~12 updates/s); hits/kills; monster damage; day/night; 👋 ❤️ ⭐ emotes.
+- **Your own:** hearts and backpack (inventory, tools, goals, stats). A joiner's backpack comes with them and goes home with them;
+  their **solo world is never changed**. Goals finished in a friend's world put the treasure straight into the backpack (no chest).
+  Treasure chests in the host world belong to the host.
+- **Play clock:** each kid's own 15-minute clock keeps counting. A joiner who runs out gets the brain-training lock and leaves; the
+  others keep playing. If the host runs out, everyone goes back to their own world.
+- **Limits:** needs internet for connection setup. Strict school/corporate networks can block WebRTC (no TURN relay).
+  If the host closes the app or leaves, everyone goes back to their own world.
+- **Testing:** the query `?peerhost=localhost:9000` (localhost only) points the game at a local `npx peer --port 9000` server.
 
 ## Feedback pedagogy (educator review)
 

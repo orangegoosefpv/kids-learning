@@ -607,3 +607,51 @@ html.kl-touch #flight-panel-fly.kl-fs .flight-controls { padding: 0 calc(14px + 
 .bq-panel-f small { margin-left: auto; color: var(--tr-muted); }
 .bq-keys li { line-height: 1.5; }
 
+
+/* ---------- Block Quest: Play together (multiplayer lobby) ---------- */
+.bq-btn-mp { color: var(--tr-orange); border-color: var(--tr-orange); box-shadow: 0 0 12px rgba(255,138,31,.55), inset 0 0 10px rgba(255,138,31,.15); }
+.bq-btn-mp.bq-mp-on { background: rgba(255,138,31,.22); }
+.bq-help-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.bq-help-btns .bq-go, .bq-help-btns .bq-gomp { flex: 1 1 180px; width: auto; }
+.bq-gomp { font-family: inherit; font-weight: 900; border-radius: 12px; cursor: pointer; padding: 8px 16px; font-size: 20px; color: #fff; background: rgba(255,138,31,.18); border: 2px solid var(--tr-orange); box-shadow: 0 0 16px rgba(255,138,31,.5); }
+.bq-panel.bq-mp { width: min(92vw, 460px); text-align: center; }
+.bq-mp-lbl { font-weight: 900; color: var(--tr-cyan); text-transform: uppercase; letter-spacing: .08em; font-size: 14px; margin: 2px 0 6px; }
+.bq-mp-sub { color: var(--tr-muted); font-size: 13px; margin: 6px 0; }
+.bq-mp-code { display: flex; justify-content: center; gap: 8px; margin: 2px 0 6px; }
+.bq-mp-code span { display: inline-flex; align-items: center; justify-content: center; width: clamp(46px, 13vw, 64px); height: clamp(56px, 15vw, 76px); font-size: clamp(34px, 10vw, 52px); font-weight: 900; color: #fff; border: 3px solid var(--tr-orange); border-radius: 12px; background: rgba(255,138,31,.12); box-shadow: 0 0 18px rgba(255,138,31,.6); text-shadow: 0 0 12px rgba(255,138,31,.9); font-family: ui-monospace, Menlo, Consolas, monospace; }
+.bq-mp-list { list-style: none; margin: 6px auto; padding: 0; display: grid; gap: 5px; max-width: 340px; text-align: left; }
+.bq-mp-list li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border: 2px solid var(--pc); border-radius: 10px; background: rgba(0,0,0,.35); box-shadow: 0 0 8px var(--pc); }
+.bq-mp-list li i { width: 14px; height: 14px; border-radius: 4px; background: var(--pc); box-shadow: 0 0 8px var(--pc); flex: none; }
+.bq-mp-list li b { color: #fff; }
+.bq-mp-list li span { color: var(--tr-muted); font-size: 12px; }
+.bq-mp-btns { display: flex; gap: 8px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+.bq-mp-btns .bq-go { width: auto; flex: 1 1 140px; }
+.bq-mp-stop, .bq-mp-back, .bq-mp-emo button, .bq-mp-pad button, .bq-mp-big button { font-family: inherit; font-weight: 900; border-radius: 12px; cursor: pointer; color: #fff; background: rgba(0,229,255,.12); border: 2px solid var(--tr-cyan); box-shadow: 0 0 12px rgba(0,229,255,.45); }
+.bq-mp-stop { padding: 8px 16px; font-size: 18px; border-color: var(--tr-magenta); background: rgba(255,43,214,.14); box-shadow: 0 0 12px rgba(255,43,214,.5); flex: 1 1 120px; }
+.bq-mp-back { padding: 8px 16px; font-size: 16px; }
+.bq-mp-big { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0; }
+.bq-mp-big button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 16px 8px; font-size: 22px; min-height: 110px; justify-content: center; }
+.bq-mp-big button span { font-size: 40px; }
+.bq-mp-big button:first-child { border-color: var(--tr-orange); background: rgba(255,138,31,.14); box-shadow: 0 0 14px rgba(255,138,31,.55); }
+.bq-mp-big button:last-child { border-color: var(--tr-green); background: rgba(57,255,136,.12); box-shadow: 0 0 14px rgba(57,255,136,.5); }
+.bq-mp-joinrow { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.bq-mp-in { width: min(100%, 260px); box-sizing: border-box; text-align: center; font-size: 38px; font-weight: 900; letter-spacing: .3em; padding: 6px 0 6px .3em; border-radius: 12px; border: 3px solid var(--tr-green); background: rgba(0,0,0,.5); color: #fff; box-shadow: 0 0 14px rgba(57,255,136,.5); font-family: ui-monospace, Menlo, Consolas, monospace; outline: none; }
+.bq-mp-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: min(100%, 260px); }
+.bq-mp-pad button { font-size: 24px; height: 48px; }
+.bq-mp-pad .bq-mp-joingo { grid-column: span 2; border-color: var(--tr-green); background: rgba(57,255,136,.2); box-shadow: 0 0 14px rgba(57,255,136,.55); font-size: 20px; }
+.bq-mp-emo { display: flex; gap: 8px; justify-content: center; margin-top: 8px; }
+.bq-mp-emo button { font-size: 24px; width: 54px; height: 46px; }
+.bq-mp-msg { font-size: 20px; font-weight: 800; margin: 14px 0; color: #fff; }
+.bq-mp-err { color: #ffd0d0; background: rgba(255,60,60,.16); border: 2px solid #ff5a5a; border-radius: 10px; padding: 6px 10px; margin: 4px 0 8px; font-weight: 800; }
+@media (max-height: 520px) and (orientation: landscape) {
+  .bq-panel.bq-mp { width: min(96vw, 640px); padding: 8px 12px; }
+  .bq-mp-joinrow { flex-direction: row; justify-content: center; align-items: center; gap: 14px; }
+  .bq-mp-pad button { height: 38px; font-size: 20px; }
+  .bq-mp-in { width: 200px; font-size: 32px; }
+  .bq-mp-big button { min-height: 80px; padding: 8px; }
+  .bq-mp-big button span { font-size: 30px; }
+  .bq-mp-code span { height: 52px; width: 46px; font-size: 34px; }
+  .bq-panel.bq-mp .bq-panel-h { margin-bottom: 2px; }
+}
+/* 7 HUD buttons (with 👥) must stay on one line on mid-size screens (e.g. 768-wide tablets) */
+@media (max-width: 900px) { #blocks-stage:not(.bq-compact) .bq-row { gap: 4px; } #blocks-stage:not(.bq-compact) .bq-row .bq-btn { padding-left: 7px; padding-right: 7px; } }
