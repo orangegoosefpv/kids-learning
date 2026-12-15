@@ -26,6 +26,7 @@ Progress is saved in the browser (`localStorage`) per player profile. An optiona
 | **Spelling** | Memorize beat, then type; wrong → show model & **re-type** before Next; stars on first-try only; **Joziah** decodable / HF words |
 | **Science** | Fun fact cards + light questions (animals, weather, plants, body, magnets) |
 | **Monkey Code** | Jungle coding path (CodeMonkey-inspired): 🐵 collect all 🍌 then 🧰 — 12 levels teaching sequencing → turns → loops → conditionals; grade-aware labels; PLAY + stars |
+| **Block Quest** | 2D block-building adventure: dig, build, craft tools, fight night monsters, find diamonds · saves a world per kid |
 | **Chess** | Fundamentals only: learn how pieces move on a mini board · quizzes to name pieces and how they move (♔♕♖♗♘♙) |
 | **Excel tracker** | Parent control on Home: download a lightweight `.xlsx` log (Child · Section · Question/Prompt · Result · Timestamp). Optional “Update Excel file…” when the browser supports File System Access |
 
@@ -90,6 +91,8 @@ kids-learning/
   js/science.js
   js/stem.js          Monkey Code engine (bananas + chest, grade-aware)
   js/chess.js         Piece lessons + quizzes
+  js/blocks.js        Block Quest (canvas game, per-kid world saves)
+  js/playclock.js     Shared 15-min play clock for Space Fox Flyer + Block Quest
   js/app.js           UI glue
 ```
 
@@ -176,3 +179,4 @@ service cloud.firestore {
 - Fullscreen API may require a user gesture; some embedded WebViews block it.
 - Guest progress is per-browser; clearing site data resets stars and the answer log. Signed-in households sync via Firestore (still keep a local cache).
 - Chess is fundamentals only (no full games).
+- Space Fox Flyer and Block Quest share one 15-minute play clock per kid. At 0:00 both lock until 10 questions are answered correctly (Math / Reading / Spelling / Science); then the clock resets to 15:00.

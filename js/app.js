@@ -83,6 +83,7 @@
     if (fp.questionsTowardUnlock >= 10) {
       fp.flightLocked = false;
       fp.questionsTowardUnlock = 0;
+      fp.playSecondsLeft = (window.PlayClock && PlayClock.TOTAL) || 900; // 10 correct unlocks both games and resets the clock to 15:00
       unlocked = true;
     }
     p.flight = fp;
@@ -90,6 +91,7 @@
     updateChrome();
     refreshHubStats();
     if (window.FlightGame && FlightGame.refreshLockUi) FlightGame.refreshLockUi();
+    if (window.BlocksGame && BlocksGame.refreshLockUi) BlocksGame.refreshLockUi();
     return { questionsTowardUnlock: fp.questionsTowardUnlock, unlocked: unlocked, locked: fp.flightLocked, counted: true };
   }
 
@@ -163,6 +165,7 @@
   function showScreen(id) {
     if (id === 'screen-home') cancelReadAloud();
     if (id !== 'screen-flight' && window.FlightGame && FlightGame.stop) FlightGame.stop();
+    if (id !== 'screen-blocks' && window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
     $$('.screen').forEach(s => s.classList.remove('active'));
     const el = $('#' + id);
     if (el) el.classList.add('active');
@@ -234,6 +237,8 @@
       <div class="stat-pill">🔬 Science: <span>${(p.science && p.science.completed) || 0}</span></div>
       <div class="stat-pill">🔢 Math best: <span>${p.math[kidGrade()] || 0}</span></div>
       <div class="stat-pill">🐵 Monkey Code: <span>${stemDone}/12</span></div>
+      <div class="stat-pill">⏱️ Play time: <span>${window.PlayClock ? ((p.flight && p.flight.flightLocked) ? "🔒 0:00" : PlayClock.format()) : ""}</span></div>
+      <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span> goals</div>
       <div class="stat-pill">♟️ Chess: <span>${(p.chess && p.chess.completed) || 0}</span></div>
       <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/10' : ''}</div>
     `;
@@ -2123,6 +2128,48 @@
   }
 
 
+  /* ================= Block Quest ================= */
+  function blocksSaveKey() {
+    const hh = KidsStorage.isHousehold(state) && state.uid ? 'hh' + state.uid : 'guest';
+    return hh + '_' + (state.activeProfile | 0);
+  }
+  function blocksGoalCount() {
+    try {
+      const raw = localStorage.getItem('kidsLearningLab_blocks_v1_' + blocksSaveKey());
+      if (!raw) return 0;
+      const d = JSON.parse(raw);
+      return d && d.goals ? Object.keys(d.goals).length : 0;
+    } catch (e) { return 0; }
+  }
+  function openBlocks() {
+    cancelReadAloud();
+    if (window.FlightGame && FlightGame.stop) FlightGame.stop();
+    showScreen('screen-blocks');
+    if (!window.BlocksGame) return;
+    BlocksGame.start({
+      saveKey: blocksSaveKey(),
+      grade: kidGrade(),
+      onStars: (n) => {
+        KidsStorage.addStars(state, n);
+        updateChrome();
+      },
+      onOpenSubject: (subject) => {
+        const key = String(subject || '').toLowerCase();
+        KidsAudio.click && KidsAudio.click();
+        if (window.BlocksGame && BlocksGame.stop) BlocksGame.stop();
+        if (key === 'math') openMath();
+        else if (key === 'reading') openReading();
+        else if (key === 'spelling') openSpelling();
+        else openScience();
+      },
+      onExit: () => {
+        showScreen('screen-home');
+        refreshHubStats();
+        window.scrollTo(0, 0);
+      }
+    });
+  }
+
   /* ================= Space Fox Flyer ================= */
   function updateFlightHubHighlight() {
     const wrap = $('#hub-flight-wrap');
@@ -2224,6 +2271,8 @@
 
   /* ---- Wire UI ---- */
   function init() {
+    // Shared 15-min play clock (Space Fox Flyer + Block Quest) lives on the active kid's flight progress.
+    if (window.PlayClock) PlayClock.configure({ getFp: () => ensureFlightProgress(profile().flight), save: () => persist() });
     // Persist migrated defaults once (guest key only)
     persist();
     updateChrome();
@@ -2259,11 +2308,13 @@
     $('#nav-stem')?.addEventListener('click', () => { KidsAudio.click(); openStem(); });
     $('#nav-chess')?.addEventListener('click', () => { KidsAudio.click(); openChess(); });
     $('#nav-flight')?.addEventListener('click', () => { KidsAudio.click(); openFlight(); });
+    $('#nav-blocks')?.addEventListener('click', () => { KidsAudio.click(); openBlocks(); });
 
     $$('.btn-home').forEach(b => b.addEventListener('click', () => {
       KidsAudio.click();
       cancelReadAloud();
       if (window.FlightGame && FlightGame.stop) FlightGame.stop();
+      if (window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
       showScreen('screen-home');
       refreshHubStats();
     }));

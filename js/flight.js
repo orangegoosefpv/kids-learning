@@ -1,8 +1,10 @@
 /* Space Fox Flyer — top-down arena shooter
-   Hangar shop · map upgrade stations · points · 2-min timed flights.
+   Hangar shop · map upgrade stations · points · shared 15-min play clock (with Block Quest).
    Waves · player HP · FPV/Shahed drones. Original kid-friendly game. */
 (function (global) {
-  const SESSION_SECONDS = 2 * 60;
+  /** Shared play clock (see playclock.js): 15 min of active play across Space Fox Flyer + Block Quest. */
+  const SESSION_SECONDS = (global.PlayClock && global.PlayClock.TOTAL) || 15 * 60;
+  const WAVE_CYCLE_SECONDS = 120; // waves loop every 2 min of flying
   const QUESTIONS_TO_UNLOCK = 10;
   const GATE_SUBJECTS = ['Math', 'Reading', 'Spelling', 'Science'];
   /** Pull camera OUT so plane, bullets, and enemies are clearly visible. */
@@ -11,7 +13,7 @@
   const PLAYER_MAX_HP = 5;
   const HIT_INVULN = 90; // frames (~1.5s) after a hit
   const WINGMEN_DURATION = 20; // friend-jets perk lifetime (seconds)
-  /** Escalating waves across the 2-minute session (at = elapsed seconds). */
+  /** Escalating waves; the 5-wave sequence loops every WAVE_CYCLE_SECONDS of flying (at = elapsed seconds in cycle). */
   const WAVE_DEFS = [
     { id: 1, at: 0,   title: 'Wave 1', subtitle: 'Easy patrol',   speedMul: 0.42, densMul: 0.65, hp: 1,   shoot: 0,    boss: false, color: '#55efc4' },
     { id: 2, at: 30,  title: 'Wave 2', subtitle: 'Medium swarm',  speedMul: 0.55, densMul: 0.95, hp: 1,   shoot: 0.14, boss: false, color: '#74b9ff' },
@@ -200,6 +202,8 @@
   let flavor = '';
   let bound = false;
   let sessionLeft = SESSION_SECONDS;
+  let waveKey = 0;
+  let warnedLow = false;
   let sessionStartedAt = 0;
   let fireCooldown = 0;
   let countdownTimer = 0;
@@ -397,6 +401,11 @@
   }
 
   function updatePointsUi() {
+    const clk = $('#flight-menu-clock');
+    if (clk && global.PlayClock) {
+      clk.textContent = PlayClock.isLocked() ? '0:00' : PlayClock.format();
+      if (clk.parentElement) clk.parentElement.classList.toggle('flight-timer-low', PlayClock.isLow() || PlayClock.isLocked());
+    }
     const pts = progress().points || 0;
     $$('.flight-points-bal').forEach(el => { el.textContent = String(pts); });
   }
@@ -410,7 +419,7 @@
     const msg = $('#flight-lock-msg');
     if (msg) {
       msg.textContent = locked
-        ? `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock more flight. Wrong answers must be fixed — only correct counts! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`
+        ? `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Wrong answers must be fixed — only correct counts! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`
         : '';
     }
     const progEl = $('#flight-lock-progress');
@@ -451,10 +460,10 @@
       });
     });
     const tip = locked
-      ? `Fly time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct (Science / Math / Reading / Spelling) to unlock more flight. Only correct answers count!`
+      ? `Play time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct (Science / Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!`
       : (isPrek()
         ? 'Pick a world, visit the hangar shop, then blast soft targets!'
-        : 'Top-down flyer · hangar shop · map upgrade pads · 2 minutes!');
+        : 'Top-down flyer · hangar shop · map upgrade pads · 15 minutes of play time shared with Block Quest!');
     setPrompt(tip);
     const badge = $('#flight-grade-tip');
     if (badge) {
@@ -827,6 +836,7 @@
     activeWeapon = 'normal';
     stationCooldown = {};
     currentWaveIdx = 0;
+    waveKey = 0;
     spawnClock = 0;
     const w0 = waveDef(0);
     waveBannerTitle = w0.title;
@@ -874,7 +884,9 @@
     if (!canvas) return;
     sizeCanvas(canvas);
     if (!plane) prepareArena();
-    sessionLeft = SESSION_SECONDS;
+    sessionLeft = global.PlayClock ? PlayClock.left() : SESSION_SECONDS;
+    warnedLow = false;
+    tickFly._prev = 0;
     sessionStartedAt = performance.now();
     lastTs = performance.now();
     summonWingmen();
@@ -1155,7 +1167,7 @@
     const t = $('#flight-timer');
     if (t) {
       t.textContent = formatTime(sessionLeft);
-      t.parentElement && t.parentElement.classList.toggle('flight-timer-low', sessionLeft <= 30);
+      t.parentElement && t.parentElement.classList.toggle('flight-timer-low', sessionLeft <= 60);
     }
     const we = $('#flight-weapon-hud');
     if (we) {
@@ -1197,15 +1209,26 @@
     const dt = Math.min(0.05, (ts - lastTs) / 1000) || 0.016;
     lastTs = ts;
 
-    sessionLeft = Math.max(0, SESSION_SECONDS - (ts - sessionStartedAt) / 1000);
-    if (sessionLeft <= 0) {
+    // Shared play clock: only active flying time counts (menus / hangar / countdown never tick it).
+    const clockDt = Math.min(0.25, Math.max(0, (ts - (tickFly._prev || ts)) / 1000));
+    tickFly._prev = ts;
+    const locked = global.PlayClock ? PlayClock.tick(clockDt) : false;
+    sessionLeft = global.PlayClock ? PlayClock.left() : SESSION_SECONDS;
+    if (locked || sessionLeft <= 0) {
       finishFlight(true, 'timeup');
       return;
     }
+    if (!warnedLow && sessionLeft <= 60) {
+      warnedLow = true;
+      flavor = '⏰ 1 minute of play time left!';
+    }
 
-    const elapsed = SESSION_SECONDS - sessionLeft;
-    const wantWave = waveForElapsed(elapsed);
-    if (wantWave > currentWaveIdx) {
+    const elapsed = (ts - sessionStartedAt) / 1000;
+    const cycle = Math.floor(elapsed / WAVE_CYCLE_SECONDS);
+    const wantWave = waveForElapsed(elapsed - cycle * WAVE_CYCLE_SECONDS);
+    const wantKey = cycle * 10 + wantWave;
+    if (wantKey !== waveKey) {
+      waveKey = wantKey;
       startWave(wantWave, true);
     }
     if (waveBannerT > 0) waveBannerT = Math.max(0, waveBannerT - dt);
@@ -2287,7 +2310,7 @@
     if (emojiEl) emojiEl.textContent = timeup ? '⏰' : (ko ? '🛟' : '🦊');
     if (title) {
       title.textContent = timeup
-        ? "Fly time's up!"
+        ? "Play time's up!"
         : (ko
           ? 'Limp home — hull empty!'
           : (progressPatch.cleared ? 'Flight complete!' : 'Nice flying, pilot!'));
@@ -2315,7 +2338,7 @@
       const gateMsg = $('#flight-results-gate-msg');
       if (gateMsg) {
         gateMsg.textContent =
-          `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock more flight. Only correct answers count!`;
+          `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!`;
       }
       const gateProg = $('#flight-results-gate-progress');
       if (gateProg) gateProg.textContent = `Correct: 0/${QUESTIONS_TO_UNLOCK}`;
@@ -2328,7 +2351,7 @@
 
     setPrompt(
       timeup
-        ? `Fly time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock more flight.`
+        ? `Play time's up! Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest.`
         : (ko
           ? `Hull empty at ${waveDef(currentWaveIdx).title}. Score saved — launch again when ready!`
           : `Great run! +${pointsGained} points — spend them in the hangar!`)
@@ -2488,7 +2511,7 @@
         const gateMsg = $('#flight-results-gate-msg');
         if (gateMsg) {
           gateMsg.textContent =
-            `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock more flight. Only correct answers count! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`;
+            `Get ${QUESTIONS_TO_UNLOCK} questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count! Correct: ${done}/${QUESTIONS_TO_UNLOCK}.`;
         }
         const retry = $('#flight-retry');
         if (retry) retry.classList.add('hidden');

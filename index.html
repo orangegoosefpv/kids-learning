@@ -92,7 +92,14 @@
           <button type="button" class="btn btn-xl btn-flight" id="nav-flight">
             <span class="emoji">✈️</span>
             <span class="label">Space Fox Flyer</span>
-            <span class="hint">Top-down blaster · 2-min flights · Grade 2 fave</span>
+            <span class="hint">Top-down blaster · 15-min play time · Grade 2 fave</span>
+          </button>
+        </div>
+        <div class="hub-card hub-card-blocks">
+          <button type="button" class="btn btn-xl btn-blocks" id="nav-blocks">
+            <span class="emoji">⛏️</span>
+            <span class="label">Block Quest</span>
+            <span class="hint">Dig · build · craft · 15-min play time</span>
           </button>
         </div>
         <div class="hub-card">
@@ -430,6 +437,18 @@
   </div>
 
 
+    <!-- BLOCK QUEST -->
+    <section id="screen-blocks" class="screen" aria-label="Block Quest">
+      <div class="panel-header">
+        <h2>⛏️ Block Quest</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="stars-display">⭐ <span class="stars-count">0</span></div>
+          <button type="button" class="btn btn-home" aria-label="Go home">🏠 Home</button>
+        </div>
+      </div>
+      <div id="blocks-stage" class="blocks-stage"></div>
+    </section>
+
     <!-- SPACE FOX FLYER -->
     <section id="screen-flight" class="screen" aria-label="Space Fox Flyer">
       <div class="panel-header">
@@ -445,11 +464,12 @@
 
       <div id="flight-panel-menu" class="flight-panel">
         <p class="section-sub">Pick a sky world, visit the hangar shop, then blast soft space targets!</p>
+        <p class="flight-menu-points flight-menu-clock">⏱️ Play time left: <strong id="flight-menu-clock">15:00</strong> <small>(shared with Block Quest)</small></p>
         <p id="flight-menu-points" class="flight-menu-points">🪙 Hangar points: <strong class="flight-points-bal">0</strong></p>
         <div id="flight-lock-banner" class="flight-lock-banner hidden" role="status" aria-live="polite">
           <div class="flight-lock-emoji">⏰</div>
-          <h3 class="flight-lock-title">Fly time&rsquo;s up!</h3>
-          <p id="flight-lock-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock more flight. Only correct answers count!</p>
+          <h3 class="flight-lock-title">Play time&rsquo;s up!</h3>
+          <p id="flight-lock-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!</p>
           <div id="flight-lock-progress" class="flight-lock-progress" aria-label="Correct answers toward unlock">Correct: 0/10</div>
           <div class="flight-lock-links" id="flight-lock-links">
             <button type="button" class="btn btn-lg btn-primary" data-flight-subject="science">🔬 Science</button>
@@ -498,7 +518,7 @@
 
       <div id="flight-panel-fly" class="flight-panel hidden">
         <div class="flight-hud">
-          <span class="flight-timer-pill flight-hud-pill" title="Play time left">⏱️ <strong id="flight-timer">2:00</strong></span>
+          <span class="flight-timer-pill flight-hud-pill" title="Play time left">⏱️ <strong id="flight-timer">15:00</strong></span>
           <span id="flight-wave-hud" class="flight-wave-hud flight-hud-pill" title="Current wave">Wave 1</span>
           <span class="flight-hp-wrap flight-hud-pill" title="Ship health">
             <span id="flight-hp-label" class="flight-hp-label">❤️ 5/5</span>
@@ -535,7 +555,7 @@
           <div id="flight-results-stars" class="stars-big">⭐</div>
           <p id="flight-results-body"></p>
           <div id="flight-results-gate" class="flight-results-gate hidden">
-            <p id="flight-results-gate-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock more flight. Only correct answers count!</p>
+            <p id="flight-results-gate-msg" class="flight-lock-msg">Get 10 questions correct in Science (or Math / Reading / Spelling) to unlock Space Fox Flyer and Block Quest. Only correct answers count!</p>
             <div id="flight-results-gate-progress" class="flight-lock-progress" aria-label="Correct answers toward unlock">Correct: 0/10</div>
             <div class="flight-lock-links">
               <button type="button" class="btn btn-lg btn-primary" data-flight-subject="science">🔬 Science</button>
@@ -620,7 +640,9 @@
   <script src="js/science.js"></script>
   <script src="js/stem.js"></script>
   <script src="js/chess.js"></script>
-  <script src="js/flight.js?v=20260926-flightlock"></script>
-  <script src="js/app.js?v=20260926-flightlock"></script>
+  <script src="js/playclock.js?v=20261215-blocks1"></script>
+  <script src="js/flight.js?v=20261215-blocks1"></script>
+  <script src="js/blocks.js?v=20261215-blocks1"></script>
+  <script src="js/app.js?v=20261215-blocks1"></script>
 </body>
 </html>
