@@ -456,12 +456,24 @@
   }
 
   /* ---------- goals ---------- */
-  function toast(icon, title, desc, cls) {
+  function isTouchUI() { return !!(UI && UI.root && UI.root.classList.contains('bq-is-touch')); }
+  function toast(icon, title, desc, cls, ms) {
     if (!UI || !UI.toasts) return;
-    var t = el('div', 'bq-toast ' + (cls || ''), '<span class="bq-toast-i">' + icon + '</span><span class="bq-toast-t"><b>' + title + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</span>');
+    var touch = isTouchUI();
+    // never stack duplicates: replace an identical message that is still showing
+    for (var k = UI.toasts.children.length - 1; k >= 0; k--) { var o = UI.toasts.children[k]; if (o.getAttribute('data-k') === title) UI.toasts.removeChild(o); }
+    var t = el('div', 'bq-toast ' + (cls || ''), (icon ? '<span class="bq-toast-i">' + icon + '</span>' : '') + '<span class="bq-toast-t"><b>' + title + '</b>' + (desc ? '<small>' + desc + '</small>' : '') + '</span>');
+    t.setAttribute('data-k', title);
     UI.toasts.appendChild(t);
-    while (UI.toasts.children.length > 4) UI.toasts.removeChild(UI.toasts.firstChild);
-    setTimeout(function () { t.classList.add('bq-out'); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 400); }, cls === 'bq-goal' ? 4600 : 2600);
+    while (UI.toasts.children.length > (touch ? 2 : 4)) UI.toasts.removeChild(UI.toasts.firstChild);
+    var life = ms || (touch ? (cls === 'bq-goal' ? 3400 : 1900) : (cls === 'bq-goal' ? 4600 : 2600));
+    setTimeout(function () { t.classList.add('bq-out'); setTimeout(function () { if (t.parentNode) t.parentNode.removeChild(t); }, 400); }, life);
+  }
+  // Big announcements (night, sunrise, 1-minute warning). On touch they use the compact toast strip so they never cover the play area.
+  function notify(text, ms) {
+    if (isTouchUI()) { toast('', text, '', 'bq-note', ms); return; }
+    UI.banner.textContent = text; UI.banner.classList.add('show');
+    setTimeout(function () { UI.banner.classList.remove('show'); }, ms);
   }
   function rewardLabel(r) { return Object.keys(r).map(function (k) { return r[k] + '× ' + ITEM_NAME[k]; }).join(', '); }
   function spawnChest(goal) {
@@ -709,7 +721,7 @@
   }
 
   function onKeyDown(e) {
-    if (!G || !UI || !UI.root || !UI.root.offsetParent) return;
+    if (!G || !UI || !UI.root || !UI.root.getClientRects().length) return;
     var tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea') return;
     if (lockShown()) return;
@@ -728,7 +740,7 @@
   }
   function onKeyUp(e) { var k = e.key, kl = k.length === 1 ? k.toLowerCase() : k; keys[kl === ' ' ? 'space' : kl] = false; }
   function onBlur() { keys = {}; btn.left = btn.right = btn.jump = btn.act = btn.down = false; ptr.down = false; }
-  function onWheel(e) { if (!G || !UI.root.offsetParent) return; e.preventDefault(); selectSlot((G.sel + (e.deltaY > 0 ? 1 : 8)) % 9); }
+  function onWheel(e) { if (!G || !UI.root.getClientRects().length) return; e.preventDefault(); selectSlot((G.sel + (e.deltaY > 0 ? 1 : 8)) % 9); }
 
   function selectSlot(i) { G.sel = clamp(i, 0, 8); UI.hbSig = ''; G.dirty = true; }
   function toggleMute() { G.muted = !G.muted; if (UI.muteBtn) UI.muteBtn.textContent = G.muted ? '🔇' : '🔊'; G.dirty = true; if (!G.muted) sfx('pickup'); }
@@ -742,7 +754,7 @@
     UI.canvas = canvas; UI.ctx = canvas.getContext('2d');
     UI.dark = mkCanvas(2, 2);
     root.appendChild(canvas);
-    var top = el('div', 'bq-hud bq-top');
+    var top = el('div', 'bq-hud bq-top'); UI.top = top;
     UI.hearts = el('div', 'bq-pill bq-hearts');
     UI.clock = el('div', 'bq-pill bq-clock');
     UI.tools = el('div', 'bq-pill bq-tools');
@@ -754,7 +766,7 @@
     function hbtn(label, title, fn, cls) { var b = el('button', 'bq-btn ' + (cls || ''), label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); canvas.focus && canvas.focus({ preventScroll: true }); }); return b; }
     var row = el('div', 'bq-row');
     row.appendChild(hbtn('🔨 <span>Craft</span>', 'Craft (C)', function () { togglePanel('craft'); }, 'bq-btn-craft'));
-    row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals'); }));
+    row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals'); }, 'bq-btn-goals'));
     UI.muteBtn = hbtn('🔊', 'Sound on/off (M)', toggleMute); row.appendChild(UI.muteBtn);
     row.appendChild(hbtn('✖ <span>Exit</span>', 'Back to home', function () { exitGame(); }, 'bq-btn-exit'));
     right.appendChild(row);
@@ -774,12 +786,11 @@
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       return b;
     }
-    var lcl = el('div', 'bq-tleft'); lcl.appendChild(tbtn('bq-tl', '◀', 'left', 'Move left')); lcl.appendChild(tbtn('bq-tr', '▶', 'right', 'Move right'));
+    var lcl = el('div', 'bq-tleft'); lcl.appendChild(tbtn('bq-tl', '◀', 'left', 'Move left')); lcl.appendChild(tbtn('bq-tdown', '⬇', 'down', 'Dig down')); lcl.appendChild(tbtn('bq-tr', '▶', 'right', 'Move right'));
     var rcl = el('div', 'bq-tright');
     UI.modeBtn = el('button', 'bq-tbtn bq-tmode', '⛏️'); UI.modeBtn.type = 'button'; UI.modeBtn.setAttribute('aria-label', 'Toggle mine / place mode');
     UI.modeBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); setTouchMode(G.touchMode === 'mine' ? 'place' : 'mine'); });
     rcl.appendChild(UI.modeBtn);
-    rcl.appendChild(tbtn('bq-tdown', '⬇', 'down', 'Dig down'));
     rcl.appendChild(tbtn('bq-tact', '⛏️', 'act', 'Mine / place / attack'));
     rcl.appendChild(tbtn('bq-tjump', '⤒', 'jump', 'Jump'));
     UI.actBtn = $('.bq-tact', rcl);
@@ -907,12 +918,12 @@
     if (sig !== UI.hSig) { UI.hSig = sig; var s = ''; for (var i = 0; i < 10; i++) s += '<span class="bq-heart ' + (i < p.hp ? 'full' : 'empty') + '">♥</span>'; UI.hearts.innerHTML = s; }
     var dl = daylight(G.t), isNight = dl < 0.35;
     sig = 'c' + Math.round(G.t * 100) + G.day + (isNight ? 'n' : 'd');
-    if (sig !== UI.cSig) { UI.cSig = sig; UI.clock.innerHTML = (isNight ? '🌙' : (dl < 0.8 ? '🌇' : '☀️')) + ' Day ' + G.day + ' <span class="bq-bar"><i style="width:' + Math.round(G.t * 100) + '%"></i></span>'; }
+    if (sig !== UI.cSig) { UI.cSig = sig; UI.clock.innerHTML = (isNight ? '🌙' : (dl < 0.8 ? '🌇' : '☀️')) + ' <span class="bq-lbl">Day </span>' + G.day + ' <span class="bq-bar"><i style="width:' + Math.round(G.t * 100) + '%"></i></span>'; }
     sig = 't' + G.pick + G.sword;
-    if (sig !== UI.tSig) { UI.tSig = sig; UI.tools.innerHTML = '<span><img src="' + toolIcon('pick', G.pick) + '" alt="">' + TIER_NAME[G.pick] + ' pick</span><span><img src="' + toolIcon('sword', G.sword) + '" alt="">' + TIER_NAME[G.sword] + ' sword</span>'; }
+    if (sig !== UI.tSig) { UI.tSig = sig; UI.tools.innerHTML = '<span title="' + TIER_NAME[G.pick] + ' pick"><img src="' + toolIcon('pick', G.pick) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.pick] + ' pick</i></span><span title="' + TIER_NAME[G.sword] + ' sword"><img src="' + toolIcon('sword', G.sword) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.sword] + ' sword</i></span>'; }
     if (global.PlayClock) {
       var pl = PlayClock.isLocked() ? 0 : PlayClock.left(), ps = 'p' + Math.ceil(pl);
-      if (ps !== UI.pSig) { UI.pSig = ps; UI.playClock.innerHTML = '⏱️ Play time <b>' + PlayClock.format(pl) + '</b>' + (pl > 0 && pl <= PlayClock.WARN_AT ? ' ⚠️' : ''); UI.playClock.classList.toggle('bq-low', pl <= PlayClock.WARN_AT); }
+      if (ps !== UI.pSig) { UI.pSig = ps; UI.playClock.innerHTML = '⏱️ <span class="bq-lbl">Play time</span> <b>' + PlayClock.format(pl) + '</b>' + (pl > 0 && pl <= PlayClock.WARN_AT ? ' ⚠️' : ''); UI.playClock.classList.toggle('bq-low', pl <= PlayClock.WARN_AT); }
     }
     var done = Object.keys(G.goals).length, next = GOALS.filter(function (gl) { return !G.goals[gl.id]; })[0];
     sig = 'g' + done;
@@ -1032,16 +1043,16 @@
       if (PlayClock.tick(dt)) { showLock(); return; }
       if (!G.warned1 && PlayClock.left() <= PlayClock.WARN_AT) {
         G.warned1 = true; sfx('night');
-        UI.banner.textContent = '⏰ 1 minute of play time left!'; UI.banner.classList.add('show'); setTimeout(function () { UI.banner.classList.remove('show'); }, 4200);
+        notify('⏰ 1 minute of play time left!', 4200);
       }
     }
     G.t += dt / DAY_LEN;
     if (G.t >= 1) { G.t -= 1; G.day++; G.dirty = true; }
     var dl = daylight(G.t);
-    if (dl < 0.3 && !G.wasNight) { G.wasNight = true; G.nightDied = false; UI.banner.textContent = '🌙 Night falls — monsters are out! Stay near torches!'; UI.banner.classList.add('show'); setTimeout(function () { UI.banner.classList.remove('show'); }, 4200); sfx('night'); }
+    if (dl < 0.3 && !G.wasNight) { G.wasNight = true; G.nightDied = false; notify(isTouchUI() ? '🌙 Night falls — monsters are out!' : '🌙 Night falls — monsters are out! Stay near torches!', 3600); sfx('night'); }
     if (dl > 0.85 && G.wasNight) {
       G.wasNight = false;
-      UI.banner.textContent = '☀️ Sunrise! Monsters run away.'; UI.banner.classList.add('show'); setTimeout(function () { UI.banner.classList.remove('show'); }, 3200); sfx('dawn');
+      notify('☀️ Sunrise! Monsters run away.', 2800); sfx('dawn');
       if (!G.nightDied) { G.stats.nights++; checkGoals(); }
     }
     // movement
@@ -1092,15 +1103,44 @@
   }
 
   /* ---------- drawing ---------- */
+  // Touch layout: the stage fills the whole visible viewport (visualViewport/dvh), and every control size is derived from it.
+  function layoutTouch() {
+    var root = UI.root, vv = global.visualViewport;
+    var vw = Math.round(vv && vv.width ? vv.width * (vv.scale || 1) : global.innerWidth);
+    var vh = Math.round(vv && vv.height ? vv.height * (vv.scale || 1) : global.innerHeight);
+    if (vw < 200 || vh < 200) return;
+    var sig = vw + 'x' + vh;
+    if (UI.laySig === sig) return;
+    UI.laySig = sig;
+    root.style.width = vw + 'px'; root.style.height = vh + 'px';
+    var land = vw > vh, compact = vw < 760 || vh < 520, narrow = vw < 520;
+    var slot, b;
+    if (land) { slot = clamp(Math.round(vh * 0.085), 28, 48); b = clamp(Math.round(Math.min(vw * 0.085, vh * 0.15)), 44, 68); }
+    else { slot = clamp(Math.floor((vw - 12 - 36 - 14) / 9), 30, 54); b = clamp(Math.round(Math.min(vw * 0.15, vh * 0.1)), 44, 68); }
+    root.style.setProperty('--bq-slot', slot + 'px');
+    root.style.setProperty('--bq-b', b + 'px');
+    root.style.setProperty('--bq-hbh', (slot + 22) + 'px');
+    root.classList.toggle('bq-land', land); root.classList.toggle('bq-port', !land);
+    root.classList.toggle('bq-compact', compact); root.classList.toggle('bq-narrow', narrow);
+    UI.toastSig = '';
+  }
+  function placeToasts() {
+    if (!UI.top || !UI.toasts) return;
+    var rr = UI.root.getBoundingClientRect(), bot = 0, kids = UI.top.querySelectorAll('.bq-pill, .bq-btn');
+    for (var i = 0; i < kids.length; i++) { var b = kids[i].getBoundingClientRect(); if (b.bottom > bot) bot = b.bottom; }
+    var y = Math.round(bot - rr.top + 5);
+    if (UI.toastY !== y) { UI.toastY = y; UI.toasts.style.top = y + 'px'; }
+  }
   function resize() {
     if (!UI || !UI.canvas) return;
+    if (isTouchUI()) { layoutTouch(); UI.frameN = (UI.frameN || 0) + 1; if (UI.frameN % 8 === 1) placeToasts(); }
     var r = UI.root.getBoundingClientRect();
     var w = Math.max(320, Math.round(r.width)), h = Math.max(240, Math.round(r.height));
     if (UI.canvas.width !== w || UI.canvas.height !== h) {
       UI.canvas.width = w; UI.canvas.height = h;
       UI.dark.width = w; UI.dark.height = h;
     }
-    UI.T = clamp(Math.round(h / 13), 24, 64);
+    UI.T = isTouchUI() ? clamp(Math.round(Math.min(h / 13, w / 10)), 24, 64) : clamp(Math.round(h / 13), 24, 64);
   }
   var STAR_PTS = []; (function () { var r = mulberry32(99); for (var i = 0; i < 70; i++) STAR_PTS.push([r(), r() * 0.6, r()]); })();
   function drawSky(c, w, h) {
@@ -1282,7 +1322,7 @@
     if (!G) return;
     raf = requestAnimationFrame(frame);
     var dt = Math.min(0.05, (ts - lastT) / 1000 || 0.016); lastT = ts;
-    if (!UI.root.offsetParent) return;
+    if (!UI.root.getClientRects().length) return;
     resize();
     update(dt);
     render();
@@ -1306,6 +1346,9 @@
     G = loadGame();
     var touchy = ('ontouchstart' in global) || (navigator.maxTouchPoints > 0) || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     root.classList.toggle('bq-is-touch', !!touchy);
+    document.body.classList.toggle('blocks-touch', !!touchy);
+    UI.laySig = ''; if (touchy) layoutTouch();
+    if (touchy && global.visualViewport) global.visualViewport.addEventListener('resize', resize);
     UI.hotbar.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.bq-slot'); if (b) { selectSlot(+b.getAttribute('data-i')); } });
     UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
     if (global.PlayClock && PlayClock.isLocked()) showLock();
@@ -1335,6 +1378,9 @@
     document.removeEventListener('keyup', onKeyUp, true);
     global.removeEventListener('blur', onBlur);
     global.removeEventListener('resize', resize);
+    if (global.visualViewport) global.visualViewport.removeEventListener('resize', resize);
+    document.body.classList.remove('blocks-touch');
+    if (UI && UI.root) { UI.root.style.width = ''; UI.root.style.height = ''; }
     global.removeEventListener('pagehide', saveNow);
     document.removeEventListener('visibilitychange', onVis);
     playingClass(false);

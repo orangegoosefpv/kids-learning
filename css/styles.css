@@ -2624,3 +2624,74 @@ body.blocks-playing .app { display: none; }
 .bq-newworld { background: #ffb36b; padding: 6px 12px; font-size: 14px; }
 @media (max-width: 900px) { .bq-btn span { display: none; } .bq-goalpill span { display: none; } .bq-pill img { width: 18px; height: 18px; } .bq-pill { padding: 3px 7px; gap: 5px; } }
 
+
+
+/* ---- Block Quest: phone / tablet (touch) layout ----
+   The stage fills the whole visible viewport (JS sizes it from visualViewport; 100dvh is the CSS fallback),
+   controls are laid out in two clean clusters, and notifications live in a compact strip under the HUD. */
+#screen-blocks.blocks-playing { animation: none; }
+body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; }
+.blocks-stage.bq-is-touch {
+  position: fixed; left: 0; top: 0; width: 100%; height: 100vh; height: 100dvh; max-width: none; aspect-ratio: auto;
+  margin: 0; border-radius: 0; box-shadow: none; z-index: 60;
+  --bq-slot: 38px; --bq-b: 60px; --bq-hbh: 60px;
+}
+/* hotbar: sized from the stage width so all 9 slots always fit */
+.bq-is-touch .bq-hotbar { bottom: calc(6px + env(safe-area-inset-bottom, 0px)); gap: 3px; padding: 4px; max-width: 100%; box-sizing: border-box; }
+.bq-is-touch .bq-slot { width: var(--bq-slot); height: var(--bq-slot); border-width: 2px; border-radius: 7px; }
+.bq-is-touch .bq-slot .n { font-size: 9px; left: 2px; }
+.bq-is-touch .bq-slot .c { font-size: 11px; right: 2px; }
+.bq-is-touch .bq-slot.sel { transform: none; }
+/* touch controls */
+.bq-is-touch .bq-tleft, .bq-is-touch .bq-tright { display: grid; gap: 8px; align-items: end; }
+.bq-is-touch .bq-tleft { left: calc(10px + env(safe-area-inset-left, 0px)); }
+.bq-is-touch .bq-tright { right: calc(10px + env(safe-area-inset-right, 0px)); }
+.bq-is-touch .bq-tbtn { width: var(--bq-b); height: var(--bq-b); font-size: calc(var(--bq-b) * 0.42); border-width: 3px; background: rgba(8,10,30,0.8); }
+.bq-is-touch .bq-tbtn.on { background: #ffd93d; color: #000; }
+.bq-is-touch .bq-tact { width: calc(var(--bq-b) * 1.2); height: calc(var(--bq-b) * 1.2); background: rgba(190,40,40,0.88); }
+.bq-is-touch .bq-tmode { width: calc(var(--bq-b) * 0.82); height: calc(var(--bq-b) * 0.82); background: rgba(30,90,200,0.9); font-size: calc(var(--bq-b) * 0.36); }
+.bq-is-touch .bq-tmode.place { background: rgba(120,70,20,0.94); }
+.bq-is-touch .bq-tdown { width: var(--bq-b); height: var(--bq-b); }
+.bq-is-touch .bq-tl { grid-area: l; } .bq-is-touch .bq-tr { grid-area: r; } .bq-is-touch .bq-tdown { grid-area: d; }
+.bq-is-touch .bq-tmode { grid-area: m; } .bq-is-touch .bq-tact { grid-area: a; } .bq-is-touch .bq-tjump { grid-area: j; }
+/* portrait: two-row clusters stacked just above the hotbar */
+.bq-is-touch.bq-port .bq-tleft, .bq-is-touch.bq-port .bq-tright { bottom: calc(14px + var(--bq-hbh) + env(safe-area-inset-bottom, 0px)); }
+.bq-is-touch.bq-port .bq-tleft { grid-template-areas: "d d" "l r"; grid-template-columns: repeat(2, var(--bq-b)); justify-items: center; }
+.bq-is-touch.bq-port .bq-tright { grid-template-areas: ". m" "a j"; grid-template-columns: calc(var(--bq-b) * 1.2) var(--bq-b); justify-items: center; }
+/* landscape: one-row clusters in the bottom corners, hotbar stays centred between them */
+.bq-is-touch.bq-land .bq-tleft, .bq-is-touch.bq-land .bq-tright { bottom: calc(6px + env(safe-area-inset-bottom, 0px)); grid-auto-flow: column; }
+.bq-is-touch.bq-land .bq-tleft { grid-template-areas: "l d r"; }
+.bq-is-touch.bq-land .bq-tright { grid-template-areas: "m a j"; }
+/* HUD: compact, wraps instead of overflowing */
+.bq-is-touch .bq-hud { padding: 5px; gap: 4px; flex-wrap: wrap; box-sizing: border-box; }
+.bq-is-touch.bq-compact .bq-hud { display: flex; flex-flow: row wrap; align-items: flex-start; justify-content: flex-start; gap: 4px 5px; padding: 4px 5px; }
+.bq-is-touch.bq-compact .bq-col, .bq-is-touch.bq-compact .bq-row { display: contents; }
+.bq-is-touch.bq-compact .bq-hearts { order: 1; }
+.bq-is-touch.bq-compact .bq-playclock { order: 2; }
+.bq-is-touch.bq-compact .bq-row { display: flex; order: 3; margin-left: auto; gap: 4px; flex-wrap: nowrap; }
+.bq-is-touch.bq-compact .bq-clock { order: 4; }
+.bq-is-touch.bq-compact .bq-goalpill { order: 5; max-width: none; }
+.bq-is-touch.bq-compact .bq-tools { order: 6; }
+.bq-is-touch.bq-compact .bq-res { order: 7; }
+.bq-is-touch.bq-compact .bq-pill { font-size: 11.5px; padding: 2px 7px; gap: 5px; border-width: 2px; border-radius: 10px; }
+.bq-is-touch.bq-compact .bq-pill img { width: 15px; height: 15px; }
+.bq-is-touch.bq-compact .bq-hearts { padding: 1px 6px; gap: 0; }
+.bq-is-touch.bq-compact .bq-heart { font-size: 13px; }
+.bq-is-touch.bq-compact .bq-bar { width: 34px; height: 6px; }
+.bq-is-touch.bq-compact .bq-btn { font-size: 14px; padding: 2px 8px; min-height: 30px; border-width: 2px; box-shadow: 0 2px 0 #1b1b2f; border-radius: 10px; }
+.bq-is-touch.bq-compact .bq-btn-goals { display: none; }
+.bq-is-touch.bq-compact .bq-tools, .bq-is-touch.bq-compact .bq-res { gap: 6px; }
+.bq-is-touch.bq-narrow .bq-lbl { display: none; }
+.bq-is-touch.bq-compact .bq-goalpill span { display: none; }
+.bq-is-touch.bq-land.bq-compact .bq-goalpill span { display: inline; }
+.bq-is-touch.bq-land.bq-compact .bq-hud { padding-right: 8px; }
+/* notifications: one compact strip right under the HUD, never blocks touches, never over controls */
+.bq-is-touch .bq-toasts { left: 50%; transform: translateX(-50%); top: 52px; width: max-content; max-width: calc(100% - 16px); align-items: center; gap: 3px; z-index: 5; }
+.bq-is-touch .bq-toast { padding: 3px 10px; border-width: 2px; border-radius: 10px; gap: 6px; font-size: 12.5px; line-height: 1.2; max-width: 100%; box-sizing: border-box; background: rgba(8,10,30,0.88); }
+.bq-is-touch .bq-toast-i { font-size: 1.25em; }
+.bq-is-touch .bq-toast small { display: none; }
+.bq-is-touch .bq-toast.bq-goal { font-size: 12.5px; }
+.bq-is-touch .bq-toast.bq-goal small { display: block; font-size: 11px; }
+.bq-is-touch .bq-toast.bq-note { border-color: #ffd93d; }
+.bq-is-touch .bq-toast, .bq-is-touch .bq-toasts { pointer-events: none; }
+.bq-is-touch .bq-toast.bq-out { transform: translateY(-6px); }
