@@ -536,7 +536,7 @@ body.kl-pseudo-fs-on { overflow: hidden; overscroll-behavior: none; }
   #flight-panel-fly.kl-fs .flight-hud { font-size: .78rem; }
 }
 /* mouse + keyboard players don't need the on-screen pad in fullscreen */
-@media (hover: hover) and (pointer: fine) { #flight-panel-fly.kl-fs .flight-controls { display: none; } }
+@media (hover: hover) and (pointer: fine) { html:not(.kl-touch) #flight-panel-fly.kl-fs .flight-controls { display: none; } }
 
 /* Block Quest: stage fills the screen */
 .blocks-stage.kl-fs { max-width: none; width: 100vw; height: 100vh; height: 100dvh; aspect-ratio: auto; border-radius: 0; border: 0; box-shadow: none; margin: 0; }
@@ -546,3 +546,52 @@ body.kl-pseudo-fs-on { overflow: hidden; overscroll-behavior: none; }
   #flight-panel-fly.kl-fs .flight-hud-pill { padding: 3px 12px; }
   #flight-panel-fly.kl-fs .kl-fs-btn { min-width: 48px; min-height: 44px; }
 }
+
+/* ===== Touch joystick (KidsStick): phones & tablets only ===== */
+.kl-stick { position: absolute; inset: 0; pointer-events: none; z-index: 6; display: none; contain: layout; }
+.kl-stick-base, .kl-stick-knob { position: absolute; left: 0; top: 0; border-radius: 50%; box-sizing: border-box; will-change: transform; }
+.kl-stick-base {
+  border: 2px solid rgba(0, 229, 255, .8);
+  background: radial-gradient(circle, rgba(0, 229, 255, .05) 0 45%, rgba(0, 229, 255, .22) 100%);
+  box-shadow: 0 0 18px rgba(0, 229, 255, .55), inset 0 0 18px rgba(0, 229, 255, .28);
+}
+.kl-stick-knob {
+  border: 3px solid #bff7ff;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .85), rgba(0, 229, 255, .55) 55%, rgba(0, 150, 200, .5));
+  box-shadow: 0 0 16px rgba(0, 229, 255, .9), 0 0 4px #fff inset;
+}
+.kl-stick.idle { opacity: .55; }
+.kl-stick.on { opacity: 1; }
+.kl-stick.on .kl-stick-base { border-color: var(--tr-cyan, #00e5ff); box-shadow: 0 0 26px rgba(0, 229, 255, .8), inset 0 0 22px rgba(0, 229, 255, .35); }
+@media (prefers-reduced-motion: no-preference) {
+  .kl-stick { transition: opacity .18s ease; }
+  .kl-stick.idle .kl-stick-base { animation: klStickPulse 2.6s ease-in-out infinite; }
+}
+@keyframes klStickPulse { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .kl-stick, .kl-stick * { transition: none !important; animation: none !important; } }
+
+/* Space Fox Flyer: arrows replaced by the stick on touch devices */
+.flight-stick-slot { display: none; }
+html.kl-touch #flight-panel-fly .flight-dpad, html.kl-touch #flight-panel-fly .flight-keys-hint { display: none !important; }
+html.kl-touch #flight-panel-fly .flight-stick-slot {
+  display: block; flex: 0 0 auto; pointer-events: none;
+  width: calc(var(--kl-stick-r, 52px) * 2.5); height: calc(var(--kl-stick-r, 52px) * 2.5);
+}
+html.kl-touch #flight-panel-fly .flight-controls { flex-wrap: nowrap; justify-content: space-between; gap: 0; margin-top: 6px; padding: 0 6px; box-sizing: border-box; }
+html.kl-touch #flight-panel-fly { touch-action: none; }
+html.kl-touch #flight-panel-fly.kl-fs .flight-controls { padding: 0 calc(14px + env(safe-area-inset-right, 0px)) calc(14px + env(safe-area-inset-bottom, 0px)) calc(14px + env(safe-area-inset-left, 0px)); }
+
+/* Block Quest: left slot reserves room for the stick (no arrow buttons) */
+.bq-is-touch .bq-stickslot { display: block; width: calc(var(--kl-stick-r, 52px) * 2.5); height: calc(var(--kl-stick-r, 52px) * 2.5); pointer-events: none; }
+
+/* Landscape phones: the controls float over the bottom of the arena (no page scroll), like fullscreen */
+@media (max-height: 520px) and (orientation: landscape) {
+  html.kl-touch #flight-panel-fly:not(.kl-fs) .flight-controls {
+    position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; margin: 0; pointer-events: none; align-items: flex-end;
+    padding: 0 calc(10px + env(safe-area-inset-right, 0px)) 8px calc(10px + env(safe-area-inset-left, 0px));
+  }
+  html.kl-touch #flight-panel-fly:not(.kl-fs) .flight-controls > *:not(.flight-stick-slot) { pointer-events: auto; }
+  html.kl-touch #flight-panel-fly:not(.kl-fs) .flight-fire-btn { min-width: 84px; min-height: 84px; opacity: .9; }
+}
+
+#flight-panel-fly { position: relative; } /* anchor for the joystick overlay (fullscreen rules above/below override it) */

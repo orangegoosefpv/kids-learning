@@ -670,6 +670,37 @@
   var ptr = { down: false, x: 0, y: 0, mode: 'mine', has: false };
   var jumpLatch = false;
   var btn = { left: false, right: false, jump: false, act: false, down: false };
+  var stk = { dx: 0, jump: false }; // joystick output (KidsStick) mapped to Block Quest controls
+  var stickCtl = null;
+  var STICK_JUMP = 0.55, STICK_DOWN = 0.55, STICK_WALK_DEAD = 0.2;
+  function onStick(s) {
+    var was = stk.jump;
+    if (!s.active || s.mag <= 0) { stk.dx = 0; stk.jump = false; btn.down = false; return; }
+    var ax = Math.abs(s.rx);
+    stk.dx = ax < STICK_WALK_DEAD ? 0 : (s.rx > 0 ? 1 : -1) * clamp(0.4 + (ax - STICK_WALK_DEAD) / 0.5 * 0.6, 0.4, 1);
+    stk.jump = s.ry < -STICK_JUMP;
+    if (stk.jump && !was) jumpLatch = true;
+    btn.down = s.ry > STICK_DOWN && s.ry > ax * 0.8;
+  }
+  function attachStick(root) {
+    if (!global.KidsStick || !KidsStick.isTouch()) return;
+    stickCtl = KidsStick.attach({
+      root: root, onChange: onStick,
+      getRadius: function () { var vv = global.visualViewport; var m = Math.min((vv && vv.width) || global.innerWidth, (vv && vv.height) || global.innerHeight); return clamp(Math.round(m * 0.13), 42, 60); },
+      getIdle: function (rr) {
+        var s = UI && UI.touch && UI.touch.querySelector('.bq-stickslot');
+        if (s && s.getClientRects().length) { var b = s.getBoundingClientRect(); return { x: b.left - rr.left + b.width / 2, y: b.top - rr.top + b.height / 2 }; }
+        return { x: 90, y: rr.height - 150 };
+      },
+      getZone: function (rr) {
+        var hb = UI && UI.hotbar && UI.hotbar.getBoundingClientRect();
+        var land = rr.width > rr.height;
+        var r = rr.width * (land ? 0.4 : 0.48), b = rr.height - 4;
+        if (hb && hb.width) { if (land) r = Math.min(r, hb.left - rr.left - 4); else b = hb.top - rr.top - 4; }
+        return { l: 0, t: rr.height * 0.38, r: r, b: b };
+      }
+    });
+  }
 
   function aimTile() {
     var T = UI.T;
@@ -739,7 +770,7 @@
     if (k === 'Enter' && UI.help && UI.help.classList.contains('show')) { closeHelp(); e.preventDefault(); e.stopPropagation(); }
   }
   function onKeyUp(e) { var k = e.key, kl = k.length === 1 ? k.toLowerCase() : k; keys[kl === ' ' ? 'space' : kl] = false; }
-  function onBlur() { keys = {}; btn.left = btn.right = btn.jump = btn.act = btn.down = false; ptr.down = false; }
+  function onBlur() { keys = {}; btn.left = btn.right = btn.jump = btn.act = btn.down = false; ptr.down = false; if (stickCtl) stickCtl.release(); }
   function onWheel(e) { if (!G || !UI.root.getClientRects().length) return; e.preventDefault(); selectSlot((G.sel + (e.deltaY > 0 ? 1 : 8)) % 9); }
 
   function selectSlot(i) { G.sel = clamp(i, 0, 8); UI.hbSig = ''; G.dirty = true; }
@@ -791,7 +822,8 @@
       b.addEventListener('contextmenu', function (e) { e.preventDefault(); });
       return b;
     }
-    var lcl = el('div', 'bq-tleft'); lcl.appendChild(tbtn('bq-tl', '◀', 'left', 'Move left')); lcl.appendChild(tbtn('bq-tdown', '⬇', 'down', 'Dig down')); lcl.appendChild(tbtn('bq-tr', '▶', 'right', 'Move right'));
+    // left side: an empty slot that reserves room for the floating joystick (drawn by KidsStick); no arrow buttons
+    var lcl = el('div', 'bq-tleft bq-stickslot'); lcl.setAttribute('aria-hidden', 'true');
     var rcl = el('div', 'bq-tright');
     UI.modeBtn = el('button', 'bq-tbtn bq-tmode', '⛏️'); UI.modeBtn.type = 'button'; UI.modeBtn.setAttribute('aria-label', 'Toggle mine / place mode');
     UI.modeBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); setTouchMode(G.touchMode === 'mine' ? 'place' : 'mine'); });
@@ -810,7 +842,7 @@
       '<li><b>Hotbar:</b> keys 1–9 or tap · <b>Craft:</b> C · <b>Goals:</b> G</li>' +
       '<li>🪵 Chop a tree → 🔨 craft a pickaxe → ⛏️ dig for 💎 diamonds!</li>' +
       '<li>🌙 At night zombies and slimes come out. Craft a ⚔️ sword and place 🔦 torches!</li>' +
-      '<li>📱 On a tablet: use the buttons, or tap the world. Switch ⛏️ / 🧱 to dig or build.</li></ul>' +
+      '<li>📱 Touch: drag the glowing stick (left side) to walk, push up to jump. Tap the world to dig. Switch ⛏️ / 🧱 to dig or build.</li></ul>' +
       '<button type="button" class="bq-go">Let’s go! ▶</button></div>');
     UI.help.querySelector('.bq-go').addEventListener('click', closeHelp);
     root.appendChild(UI.help);
@@ -1062,13 +1094,15 @@
     }
     // movement
     var left = keys.a || keys.ArrowLeft || btn.left, right = keys.d || keys.ArrowRight || btn.right;
-    var jump = keys.w || keys.ArrowUp || keys.space || btn.jump || jumpLatch;
+    var jump = keys.w || keys.ArrowUp || keys.space || btn.jump || jumpLatch || stk.jump;
     var dir = (right ? 1 : 0) - (left ? 1 : 0);
+    if (!dir && stk.dx) dir = stk.dx; // joystick: analog walking speed
+    var dirS = dir > 0 ? 1 : dir < 0 ? -1 : 0;
     p.inWater = inWater(G, p);
     var spd = p.inWater ? WALK * 0.6 : WALK;
     if (p.inv > 0) p.inv -= dt;
     if (p.inv <= 0) p.vx = lerp(p.vx, dir * spd, Math.min(1, dt * 14)); else p.vx = lerp(p.vx, dir * spd * 0.6, Math.min(1, dt * 3));
-    if (dir) p.face = dir;
+    if (dir) p.face = dirS;
     if (p.inWater) {
       p.vy += GRAV * 0.25 * dt; p.vy = Math.min(p.vy, 3.5);
       if (jump) p.vy = Math.max(p.vy - 40 * dt, -4.5);
@@ -1078,7 +1112,7 @@
     }
     // auto-hop single blocks while walking
     if (dir && p.onGround && p.hitWall && !p.inWater) {
-      var fx = Math.floor(p.x + dir * (p.w / 2 + 0.15)), fy = Math.floor(p.y - 0.05);
+      var fx = Math.floor(p.x + dirS * (p.w / 2 + 0.15)), fy = Math.floor(p.y - 0.05);
       if (isSolid(G, fx, fy) && !isSolid(G, fx, fy - 1) && !isSolid(G, fx, fy - 2) && !isSolid(G, Math.floor(p.x), fy - 2)) { p.vy = -JUMP_V; sfx('jump'); }
     }
     jumpLatch = false;
@@ -1357,6 +1391,7 @@
     if (UI.fsBtn && touchy && global.KidsFS && !KidsFS.canNative(root)) UI.fsBtn.style.display = 'none';
     if (global.KidsFS) { UI.offFs = KidsFS.onChange(function () { if (!UI) return; UI.laySig = ''; resize(); setTimeout(function () { if (UI) { UI.laySig = ''; resize(); } }, 150); }); }
     if (touchy && global.visualViewport) global.visualViewport.addEventListener('resize', resize);
+    if (touchy) attachStick(root);
     UI.hotbar.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('.bq-slot'); if (b) { selectSlot(+b.getAttribute('data-i')); } });
     UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
     if (global.PlayClock && PlayClock.isLocked()) showLock();
@@ -1396,6 +1431,8 @@
     document.removeEventListener('visibilitychange', onVis);
     playingClass(false);
     keys = {}; ptr.down = false;
+    if (stickCtl) { stickCtl.destroy(); stickCtl = null; }
+    stk.dx = 0; stk.jump = false;
     btn.left = btn.right = btn.jump = btn.act = btn.down = false;
     G = null;
   }

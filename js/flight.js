@@ -191,6 +191,7 @@
   let raf = 0;
   let keys = {};
   let pad = { up: false, down: false, left: false, right: false, fire: false };
+  let stickCtl = null; // KidsStick (touch joystick), attached in bindPad
   let plane = null;
   let bullets = [];
   let entities = [];
@@ -761,7 +762,8 @@
       const hud = panel ? panel.querySelector('.flight-hud') : null;
       const ctl = $('#flight-controls');
       const vh = (global.visualViewport && global.visualViewport.height) || global.innerHeight || 700;
-      const reserved = (hud ? hud.offsetHeight + 10 : 56) + (ctl ? ctl.offsetHeight + 12 : 150) + 34;
+      const ctlFloats = ctl && global.getComputedStyle(ctl).position === 'absolute'; // landscape touch: controls float over the arena
+      const reserved = (hud ? hud.offsetHeight + 10 : 56) + (ctl && !ctlFloats ? ctl.offsetHeight + 12 : (ctl ? 0 : 150)) + 34;
       const ww = wrap.clientWidth || 640;
       const hh = Math.max(220, Math.min(Math.round(ww * 0.62), Math.round(vh - reserved)));
       wrap.style.height = hh + 'px';
@@ -1358,16 +1360,28 @@
     const diff = difficulty();
     const turnL = wantsTurnLeft();
     const turnR = wantsTurnRight();
-    const thrust = wantsThrust();
+    const sk = stickCtl && stickCtl.state;
+    const stickOn = !!(sk && sk.active && sk.mag > 0);
+    const thrust = wantsThrust() || stickOn;
     const brake = wantsBrake() && !thrust; // thrust wins over brake if both held
     thrusting = !!thrust;
+    let stickPush = 1; // how hard the thrust is pushed (1 = keyboard / button)
 
     if (turnL) plane.angle -= plane.turn * (dt * 60);
     if (turnR) plane.angle += plane.turn * (dt * 60);
+    if (stickOn) {
+      // Joystick: ease the nose toward where the stick points (at the ship's normal turn rate),
+      // and push harder the further the stick is moved. Thrust is a little softer while still swinging round.
+      let diff = sk.angle - plane.angle;
+      diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+      const stepA = plane.turn * (dt * 60);
+      plane.angle += Math.abs(diff) <= stepA ? diff : Math.sign(diff) * stepA;
+      stickPush = wantsThrust() ? 1 : sk.mag * (0.4 + 0.6 * Math.max(0, Math.cos(diff)));
+    }
 
     // Accelerate forward along heading — reliable with keyboard + on-screen pad.
     if (thrust) {
-      const accel = plane.thrust * (dt * 60);
+      const accel = plane.thrust * stickPush * (dt * 60);
       plane.vx += Math.cos(plane.angle) * accel;
       plane.vy += Math.sin(plane.angle) * accel;
     }
@@ -2451,6 +2465,7 @@
     pad = { up: false, down: false, left: false, right: false, fire: false };
     fireHeld = false;
     thrusting = false;
+    if (stickCtl) stickCtl.release();
   }
 
   function bindFullscreenBtn() {
@@ -2462,7 +2477,34 @@
     });
   }
 
+  function bindStick() {
+    const panel = $('#flight-panel-fly');
+    if (!panel || stickCtl || !global.KidsStick || !KidsStick.isTouch()) return;
+    stickCtl = KidsStick.attach({
+      root: panel,
+      getRadius: () => {
+        const vv = global.visualViewport;
+        const m = Math.min((vv && vv.width) || global.innerWidth, (vv && vv.height) || global.innerHeight);
+        return Math.max(42, Math.min(60, Math.round(m * 0.13)));
+      },
+      // idle spot = the reserved slot in the controls bar (bottom-left)
+      getIdle: (rr) => {
+        const slot = $('#flight-stick-slot');
+        if (slot && slot.getClientRects().length) { const s = slot.getBoundingClientRect(); return { x: s.left - rr.left + s.width / 2, y: s.top - rr.top + s.height / 2 }; }
+        return { x: 90, y: rr.height - 90 };
+      },
+      // floating zone = lower part of the arena + controls bar, left ~52% of the panel
+      getZone: (rr) => {
+        const wrap = panel.querySelector('.flight-canvas-wrap');
+        const w = wrap ? wrap.getBoundingClientRect() : null;
+        const top = w ? (w.top - rr.top) + w.height * 0.3 : rr.height * 0.4;
+        return { l: 0, t: top, r: rr.width * 0.52, b: rr.height };
+      }
+    });
+  }
+
   function bindPad() {
+    bindStick();
     const root = $('#flight-dpad');
     if (!root) return;
     root.querySelectorAll('[data-dir]').forEach(btn => {
@@ -2549,6 +2591,7 @@
 
   function stop() {
     stopLoop();
+    if (stickCtl) stickCtl.release();
     mode = 'menu';
     keys = {};
     pad = { up: false, down: false, left: false, right: false, fire: false };
@@ -2606,6 +2649,7 @@
     start,
     stop,
     getMode: () => mode,
+    _test: { plane: () => plane, bullets: () => bullets, stick: () => stickCtl && stickCtl.state },
     isLocked,
     questionsDone,
     notifyGateAnswer,
