@@ -1,12 +1,15 @@
 # Kids Learning Lab
 
-A colorful, offline-friendly learning app. **Guest mode** (default, no login) uses three fixed-grade profiles:
+A colorful, offline-friendly learning app. **Guest mode** (default, no login) uses four fixed profiles:
 
 | Player | Grade (locked) |
 |--------|----------------|
 | **Zion** | Grade 3 |
 | **Joziah** | Grade 2 |
 | **Zachariah** | Pre-K |
+| **Dad** | Adult (college level) |
+
+Existing 3-kid saves are migrated automatically: the kids keep their slots, stars, progress and Block Quest worlds, and **Dad** is added as a 4th profile.
 
 Once a player is selected, **every subject** uses that child’s grade only — no grade pickers after profile select.
 
@@ -91,6 +94,7 @@ kids-learning/
   js/science.js
   js/stem.js          Monkey Code engine (bananas + chest, grade-aware)
   js/chess.js         Piece lessons + quizzes
+  js/dad.js           Dad's Daily Reading gate (vocab / American history / quote bank, daily rotation, dwell timers)
   js/blocks.js        Block Quest (canvas game, per-kid world saves, Play together multiplayer)
   js/playclock.js     Shared 15-min play clock for Space Fox Flyer + Block Quest
   js/app.js           UI glue
@@ -155,7 +159,7 @@ service cloud.firestore {
 
 | Mode | Profiles | Progress storage |
 |------|----------|------------------|
-| Guest (no login) | 3 fixed grades; edit names only | `localStorage` key `kidsLearningLab_v1` + answer log key |
+| Guest (no login) | 3 fixed kid grades + Dad (adult); edit names only | `localStorage` key `kidsLearningLab_v1` + answer log key |
 | Signed in | Up to 8 kids; Manage kids CRUD | Firestore `households/{uid}` + local cache `kidsLearningLab_cloud_{uid}` |
 
 - Home is **never** blocked behind auth.
@@ -201,3 +205,4 @@ The host is in charge: it runs the monsters and day/night, checks every dig / pl
 - Guest progress is per-browser; clearing site data resets stars and the answer log. Signed-in households sync via Firestore (still keep a local cache).
 - Chess is fundamentals only (no full games).
 - Space Fox Flyer and Block Quest share one 15-minute play clock per kid. At 0:00 both lock until 10 questions are answered correctly (Math / Reading / Spelling / Science); then the clock resets to 15:00.
+- **Dad's unlock is different:** when his 15 minutes run out, he unlocks play by finishing **Dad's Daily Reading** instead of the 10-question quiz: 5 college-level vocabulary words (part of speech, definition, example), a short American history passage (title + date/era), and an inspirational quote with its attribution. Each card has a **Got it ✓** / **I read it ✓** button that stays disabled for a short reading time (4 s per vocab word, 6 s for the quote, 15–45 s for history depending on length). The content is picked by the date from a built-in bank (179 vocab words, 22 history passages, 39 quotes), so it changes daily and repeats only after weeks (vocab: 35 days, history: 22 days, quotes: 39 days). Progress through the day's reading is saved, so leaving and coming back resumes. Start it from the **📚 Dad's Daily Reading** card on Home or from the **Start reading ▶** button on the Block Quest / Space Fox Flyer lock screens. The kids' quiz answers never unlock Dad. Dad's subjects use Grade 3 content, and his Block Quest world is saved under `kidsLearningLab_blocks_v1_guest_3`.

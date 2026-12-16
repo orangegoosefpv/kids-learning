@@ -11,6 +11,8 @@
 
   function profile() { return KidsStorage.getProfile(state); }
   function kidGrade() { return KidsStorage.getGrade(state); }
+  /** Dad (adult profile) unlocks play time by daily reading instead of the 10-correct quiz. */
+  function isDadGate() { return !!(KidsStorage.isReadingGate && KidsStorage.isReadingGate(state)); }
 
   function persist() {
     KidsStorage.save(state);
@@ -64,6 +66,7 @@
     const name = String(section || '');
     const matched = FLIGHT_GATE_SUBJECTS.some(s => s.toLowerCase() === name.toLowerCase());
     if (!matched) return null;
+    if (isDadGate()) return null;
     const p = profile();
     const fp = ensureFlightProgress(p.flight);
     if (!fp.flightLocked) {
@@ -164,6 +167,7 @@
 
   function showScreen(id) {
     if (id === 'screen-home') cancelReadAloud();
+    if (id !== 'screen-dad' && window.DadReading && DadReading.close) DadReading.close();
     if (id !== 'screen-flight' && window.FlightGame && FlightGame.stop) FlightGame.stop();
     if (id !== 'screen-blocks' && window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
     $$('.screen').forEach(s => s.classList.remove('active'));
@@ -191,7 +195,7 @@
       ? `<button type="button" class="profile-edit" id="btn-edit-name" title="Manage kids">👨‍👩‍👧‍👦 Manage</button>`
       : `<button type="button" class="profile-edit" id="btn-edit-name" title="Edit names">✏️ Names</button>`;
     row.innerHTML = state.profiles.map((p, i) => `
-      <button type="button" class="profile-chip ${i === state.activeProfile ? 'active' : ''}" data-profile="${i}">
+      <button type="button" class="profile-chip ${i === state.activeProfile ? 'active' : ''}${KidsStorage.isAdultProfile && KidsStorage.isAdultProfile(p) ? ' profile-dad' : ''}" data-profile="${i}">
         <span class="avatar">${p.avatar}</span>
         <span class="profile-meta">
           <span class="profile-name">${escapeHtml(p.name)}</span>
@@ -233,8 +237,9 @@
       <div class="stat-pill">⭐ <span>${p.stars || 0}</span></div>
       <div class="stat-pill">⏱️ Play time: <span>${window.PlayClock ? ((p.flight && p.flight.flightLocked) ? "🔒 0:00" : PlayClock.format()) : ""}</span></div>
       <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span></div>
-      <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/10' : ''}</div>
+      <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? (isDadGate() ? ' · 🔒 Reading needed' : ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/10') : ''}</div>
     `;
+    renderDadHubCard();
     renderJourneyMap(p);
     updateTrackerCount();
     updateFlightHubHighlight();
@@ -2114,6 +2119,66 @@
   }
 
 
+  /* ================= Dad's daily reading (adult play-time gate) ================= */
+  function renderDadHubCard() {
+    const host = $('#hub-stats');
+    if (!host) return;
+    let card = $('#dad-hub-card');
+    if (!isDadGate()) { if (card) card.remove(); return; }
+    if (!card) {
+      card = document.createElement('button');
+      card.type = 'button';
+      card.id = 'dad-hub-card';
+      card.className = 'dad-hub-card';
+      card.addEventListener('click', () => { KidsAudio.click && KidsAudio.click(); openDadReading(); });
+      host.parentNode.insertBefore(card, host);
+    }
+    const locked = isFlightGateLocked();
+    const dr = profile().dadRead;
+    const started = dr && dr.date === (window.DadReading ? DadReading.dateKey() : '') && dr.step > 0 && !dr.done;
+    card.classList.toggle('locked', locked);
+    card.innerHTML = `<span class="dad-hub-emoji">📚</span><span class="dad-hub-text"><b>Dad&#8217;s Daily Reading</b>` +
+      `<small>${locked ? (started ? 'Continue reading to unlock 15 minutes of play' : 'Read today&#8217;s vocab, history &amp; quote to unlock 15 minutes of play') : 'Vocab · American history · quote of the day'}</small></span>` +
+      `<span class="dad-hub-go">${locked ? '🔒' : '▶'}</span>`;
+  }
+
+  function openDadReading() {
+    if (!window.DadReading) return;
+    cancelReadAloud();
+    showScreen('screen-dad');
+    DadReading.open($('#dad-read-root'), {
+      getProfile: () => profile(),
+      isLocked: () => isFlightGateLocked(),
+      unlock: () => unlockByReading(),
+      save: () => persist(),
+      onGo: (where) => {
+        if (where === 'blocks') openBlocks();
+        else if (where === 'flight') openFlight();
+        else { showScreen('screen-home'); refreshHubStats(); window.scrollTo(0, 0); }
+      }
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /** Finishing all reading cards grants 15 minutes, the same as 10 correct answers do for the kids. */
+  function unlockByReading() {
+    if (!isDadGate()) return false;
+    const p = profile();
+    const fp = ensureFlightProgress(p.flight);
+    const wasLocked = !!fp.flightLocked;
+    if (wasLocked) {
+      fp.flightLocked = false;
+      fp.questionsTowardUnlock = 0;
+      fp.playSecondsLeft = (window.PlayClock && PlayClock.TOTAL) || 900;
+    }
+    p.flight = fp;
+    persist();
+    updateChrome();
+    if (window.FlightGame && FlightGame.refreshLockUi) FlightGame.refreshLockUi();
+    if (window.BlocksGame && BlocksGame.refreshLockUi) BlocksGame.refreshLockUi();
+    return wasLocked;
+  }
+
   /* ================= Block Quest ================= */
   function blocksSaveKey() {
     const hh = KidsStorage.isHousehold(state) && state.uid ? 'hh' + state.uid : 'guest';
@@ -2142,10 +2207,12 @@
         KidsStorage.addStars(state, n);
         updateChrome();
       },
+      readingGate: isDadGate(),
       onOpenSubject: (subject) => {
         const key = String(subject || '').toLowerCase();
         KidsAudio.click && KidsAudio.click();
         if (window.BlocksGame && BlocksGame.stop) BlocksGame.stop();
+        if (key === 'dadread') { openDadReading(); return; }
         if (key === 'math') openMath();
         else if (key === 'reading') openReading();
         else if (key === 'spelling') openSpelling();
@@ -2207,10 +2274,12 @@
       onPrompt: (text) => {
         setReadAloud(text || '', { auto: isPrek() });
       },
+      readingGate: isDadGate(),
       onOpenSubject: (subject) => {
         const key = String(subject || '').toLowerCase();
         KidsAudio.click && KidsAudio.click();
         if (window.FlightGame && FlightGame.stop) FlightGame.stop();
+        if (key === 'dadread') { openDadReading(); return; }
         if (key === 'math') openMath();
         else if (key === 'reading') openReading();
         else if (key === 'spelling') openSpelling();

@@ -11,7 +11,8 @@
   const GRADE_LABELS = {
     prek: 'Pre-K',
     grade2: 'Grade 2',
-    grade3: 'Grade 3'
+    grade3: 'Grade 3',
+    adult: 'Adult'
   };
 
   const AVATAR_CHOICES = [
@@ -35,10 +36,15 @@
   const PROFILE_DEFAULTS = [
     { name: 'Zion', avatar: '🦊', grade: 'grade3' },
     { name: 'Joziah', avatar: '🐼', grade: 'grade2' },
-    { name: 'Zachariah', avatar: '🦄', grade: 'prek' }
+    { name: 'Zachariah', avatar: '🦄', grade: 'prek' },
+    /* Adult slot (added Dec 2026): unlocks play time by daily reading, not the kids' quiz */
+    { name: 'Dad', avatar: '🦅', grade: 'adult', adult: true }
   ];
+  /* Guest slots: 3 kids + Dad. Kids keep slots 0–2 (and their Block Quest keys guest_0..2). */
+  const GUEST_SLOTS = PROFILE_DEFAULTS.length;
+  const KID_SLOTS = 3;
 
-  const CHILD_NAMES = PROFILE_DEFAULTS.map(p => p.name);
+  const CHILD_NAMES = PROFILE_DEFAULTS.filter(p => !p.adult).map(p => p.name);
 
   const LEGACY_NAMES = ['Player 1', 'Player 2', 'Player 3'];
   /* Misspellings / prior defaults → Joziah */
@@ -67,12 +73,12 @@
   const DEFAULTS = {
     mode: 'guest',
     activeProfile: 0,
-    profiles: [makeProfile(0), makeProfile(1), makeProfile(2)],
+    profiles: PROFILE_DEFAULTS.map((_, i) => makeProfile(i)),
     soundOn: true
   };
 
   function normalizeGrade(g) {
-    if (g === 'prek' || g === 'grade2' || g === 'grade3') return g;
+    if (g === 'prek' || g === 'grade2' || g === 'grade3' || g === 'adult') return g;
     return null;
   }
 
@@ -108,6 +114,7 @@
       out.avatar = saved.avatar;
     }
     if (typeof saved.stars === 'number') out.stars = saved.stars;
+    keepAdultFields(out, saved, fallback);
 
     const g = normalizeGrade(saved.grade);
     out.grade = g || fallback.grade;
@@ -137,6 +144,22 @@
     return out;
   }
 
+  /** Adult slot marker + Dad's daily-reading progress survive loads (kids never get them). */
+  function keepAdultFields(out, saved, base) {
+    const isAdult = !!((base && base.adult) || (saved && saved.adult) || (saved && saved.grade === 'adult'));
+    if (isAdult) {
+      out.adult = true;
+      const dr = saved && saved.dadRead;
+      if (dr && typeof dr === 'object' && typeof dr.date === 'string') {
+        out.dadRead = { date: dr.date, step: Math.max(0, Number(dr.step) || 0) };
+        if (dr.done) out.dadRead.done = true;
+      }
+    } else {
+      delete out.adult;
+      delete out.dadRead;
+    }
+  }
+
   function mergeProfile(defaults, saved, index) {
     const prog = blankProgress();
     const out = Object.assign({}, defaults, {
@@ -157,6 +180,7 @@
       out.avatar = saved.avatar;
     }
     if (typeof saved.stars === 'number') out.stars = saved.stars;
+    keepAdultFields(out, saved, defaults);
 
     // Migrate legacy Player 1/2/3 → fixed kids (keep stars/progress)
     if (LEGACY_NAMES.includes(out.name) || !normalizeGrade(saved.grade)) {
@@ -218,7 +242,8 @@
     return CLOUD_KEY_PREFIX + String(uid || '');
   }
 
-  /** Guest load — always merges into 3 default slots */
+  /** Guest load — merges saved slots into the default slots (3 kids + Dad).
+      Older saves have only the 3 kids: they load unchanged and Dad is added fresh in slot 3. */
   function loadGuest() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -226,15 +251,25 @@
       const data = JSON.parse(raw);
       const merged = structuredClone(DEFAULTS);
       if (typeof data.activeProfile === 'number') {
-        merged.activeProfile = Math.max(0, Math.min(2, data.activeProfile));
+        merged.activeProfile = Math.max(0, Math.min(GUEST_SLOTS - 1, data.activeProfile));
       }
       if (typeof data.soundOn === 'boolean') merged.soundOn = data.soundOn;
       if (Array.isArray(data.profiles)) {
         data.profiles.forEach((p, i) => {
-          if (i < 3 && p) {
+          if (i < KID_SLOTS && p) {
             merged.profiles[i] = mergeProfile(merged.profiles[i], p, i);
           }
         });
+        /* Dad lives in slot 3 (or a later slot marked adult). Kid slots are never touched by this. */
+        let dadIdx = -1;
+        data.profiles.forEach((p, i) => { if (i >= KID_SLOTS && p && dadIdx < 0 && (p.adult || p.grade === 'adult')) dadIdx = i; });
+        if (dadIdx < 0 && data.profiles[KID_SLOTS] && typeof data.profiles[KID_SLOTS] === 'object') dadIdx = KID_SLOTS;
+        if (dadIdx >= 0) {
+          const savedDad = Object.assign({}, data.profiles[dadIdx], { adult: true, grade: 'adult' });
+          merged.profiles[KID_SLOTS] = mergeProfile(merged.profiles[KID_SLOTS], savedDad, KID_SLOTS);
+          merged.profiles[KID_SLOTS].grade = 'adult';
+          merged.profiles[KID_SLOTS].adult = true;
+        }
       }
       merged.mode = 'guest';
       delete merged.uid;
@@ -325,9 +360,9 @@
       } else {
         // Guest: never write household fields into the guest key
         const guestPayload = {
-          activeProfile: Math.max(0, Math.min(2, state.activeProfile | 0)),
+          activeProfile: Math.max(0, Math.min(GUEST_SLOTS - 1, state.activeProfile | 0)),
           soundOn: state.soundOn !== false,
-          profiles: (state.profiles || []).slice(0, 3)
+          profiles: (state.profiles || []).slice(0, GUEST_SLOTS)
         };
         localStorage.setItem(KEY, JSON.stringify(guestPayload));
       }
@@ -339,9 +374,20 @@
     return state.profiles[state.activeProfile] || state.profiles[0];
   }
 
+  /** Content grade for subjects/games. The adult profile uses the hardest kids' content (Grade 3). */
   function getGrade(state) {
     const p = getProfile(state);
+    if (isAdultProfile(p)) return 'grade3';
     return normalizeGrade(p.grade) || 'prek';
+  }
+
+  function isAdultProfile(p) {
+    return !!(p && (p.adult || p.grade === 'adult'));
+  }
+
+  /** True when the active profile unlocks play time by reading (Dad) instead of the 10-question quiz. */
+  function isReadingGate(state) {
+    return isAdultProfile(getProfile(state));
   }
 
   function gradeLabel(grade) {
@@ -488,6 +534,7 @@
     blankProgress, makeBlankKid, normalizeProfile, clampActiveProfile,
     loadGuest, loadCloudCache, seedHouseholdFromGuest, normalizeHouseholdState,
     isHousehold, kidHasProgress, bindState, cloudKey, getGuestAnswerLog,
+    isAdultProfile, isReadingGate, GUEST_SLOTS,
     DEFAULTS, KEY, ANSWER_KEY, ANSWER_CAP, MAX_KIDS, GRADE_LABELS,
     PROFILE_DEFAULTS, CHILD_NAMES, AVATAR_CHOICES, CLOUD_KEY_PREFIX
   };

@@ -1079,6 +1079,13 @@
   function lockShown() { return !!(UI && UI.lock && UI.lock.classList.contains('show')); }
   function renderLock() {
     var done = global.PlayClock ? PlayClock.done() : 0, need = global.PlayClock ? PlayClock.QUESTIONS : 10;
+    if (opts.readingGate) {
+      /* Dad (adult profile): unlock by daily reading instead of the kids' quiz */
+      UI.lock.innerHTML = '<div class="bq-lock-card bq-lock-dad"><div class="bq-lock-emoji">📚</div><h2>Time for your daily reading!</h2>' +
+        '<p>⏰ World saved 💾 · Read today&#8217;s <b>vocab, American history &amp; quote</b> to keep playing!</p>' +
+        '<div class="bq-lock-btns"><button type="button" data-subj="dadread">📖 Start reading ▶</button></div>' +
+        '<button type="button" class="bq-lock-exit">🏠 Home</button></div>';
+    } else
     UI.lock.innerHTML = '<div class="bq-lock-card"><div class="bq-lock-emoji">🧠</div><h2>Time for brain training!</h2>' +
       '<p>⏰ World saved 💾 · Get <b>' + need + ' right</b> to keep playing!</p>' +
       '<div class="bq-lock-prog" aria-label="Correct answers toward unlock">Correct: ' + done + '/' + need + '</div>' +

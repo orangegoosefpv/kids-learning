@@ -412,21 +412,41 @@
     $$('.flight-points-bal').forEach(el => { el.textContent = String(pts); });
   }
 
+  /** Dad (adult profile): swap the subject buttons for one "Start reading" button. */
+  function applyReadingGateLinks(links) {
+    if (!links) return;
+    if (hooks.readingGate) {
+      if (links.dataset.dadGate === '1') return;
+      links.dataset.dadGate = '1';
+      links.innerHTML = '<button type="button" class="btn btn-lg btn-primary" data-flight-subject="dadread">📖 Start reading ▶</button>';
+      bindSubjectLinks();
+    } else if (links.dataset.dadGate === '1') {
+      links.dataset.dadGate = '';
+      links.innerHTML = KID_LOCK_LINKS;
+      bindSubjectLinks();
+    }
+  }
+  const KID_LOCK_LINKS = '<button type="button" class="btn btn-lg btn-primary" data-flight-subject="science">🔬 Science</button>' +
+    '<button type="button" class="btn btn-lg" data-flight-subject="math">🔢 Math</button>' +
+    '<button type="button" class="btn btn-lg" data-flight-subject="reading">📖 Reading</button>' +
+    '<button type="button" class="btn btn-lg" data-flight-subject="spelling">✏️ Spelling</button>';
+
   function updateLockBanner() {
     const banner = $('#flight-lock-banner');
     if (!banner) return;
+    applyReadingGateLinks($('#flight-lock-links'));
     const locked = isLocked();
     banner.classList.toggle('hidden', !locked);
     const done = questionsDone();
     const msg = $('#flight-lock-msg');
     if (msg) {
       msg.textContent = locked
-        ? `Get ${QUESTIONS_TO_UNLOCK} right to play again!`
+        ? (hooks.readingGate ? `Read today's vocab, American history & quote to play again!` : `Get ${QUESTIONS_TO_UNLOCK} right to play again!`)
         : '';
     }
     const progEl = $('#flight-lock-progress');
     if (progEl) {
-      progEl.textContent = `Correct: ${done}/${QUESTIONS_TO_UNLOCK}`;
+      progEl.textContent = hooks.readingGate ? '📚 Daily reading' : `Correct: ${done}/${QUESTIONS_TO_UNLOCK}`;
       progEl.style.setProperty('--pct', String((done / QUESTIONS_TO_UNLOCK) * 100));
     }
     const worlds = $('#flight-worlds');
@@ -462,7 +482,7 @@
       });
     });
     const tip = locked
-      ? `⏰ Get ${QUESTIONS_TO_UNLOCK} right to play again!`
+      ? (hooks.readingGate ? `⏰ Read today's vocab, American history & quote to play again!` : `⏰ Get ${QUESTIONS_TO_UNLOCK} right to play again!`)
       : '';
     setPrompt(tip);
     const badge = $('#flight-grade-tip');
@@ -720,7 +740,7 @@
       const locked = isLocked();
       startBtn.disabled = locked;
       startBtn.classList.toggle('ready', !locked);
-      if (locked) startBtn.title = 'Flight locked — get 10 correct answers first';
+      if (locked) startBtn.title = hooks.readingGate ? 'Flight locked — finish your daily reading first' : 'Flight locked — get 10 correct answers first';
       else startBtn.removeAttribute('title');
     }
   }
@@ -2617,16 +2637,18 @@
     if (mode === 'menu') updateLockBanner();
     if (mode === 'results') {
       const gate = $('#flight-results-gate');
+      if (gate) applyReadingGateLinks(gate.querySelector('.flight-lock-links'));
       const locked = isLocked();
       if (gate) gate.classList.toggle('hidden', !locked);
       if (locked) {
         const done = questionsDone();
         const gateProg = $('#flight-results-gate-progress');
-        if (gateProg) gateProg.textContent = `Correct: ${done}/${QUESTIONS_TO_UNLOCK}`;
+        if (gateProg) gateProg.textContent = hooks.readingGate ? '📚 Daily reading' : `Correct: ${done}/${QUESTIONS_TO_UNLOCK}`;
         const gateMsg = $('#flight-results-gate-msg');
         if (gateMsg) {
-          gateMsg.textContent =
-            `Get ${QUESTIONS_TO_UNLOCK} right to play again!`;
+          gateMsg.textContent = hooks.readingGate
+            ? `Read today's vocab, American history & quote to play again!`
+            : `Get ${QUESTIONS_TO_UNLOCK} right to play again!`;
         }
         const retry = $('#flight-retry');
         if (retry) retry.classList.add('hidden');
