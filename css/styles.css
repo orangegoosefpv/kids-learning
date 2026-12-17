@@ -2618,6 +2618,44 @@ body.blocks-playing .app { display: none; }
 .bq-goal.done { border-color: #7bed9f; background: #1f3a3a; }
 .bq-goal b { display: block; }
 .bq-goal small { display: block; opacity: 0.88; font-size: 12px; }
+/* ---- Block Quest 2: levels, bag, book, style, trade ---- */
+.bq-goalpill .bq-lv { color: #ffe14a; font-weight: 900; }
+.bq-goalpill .bq-xpbar { display: inline-block; width: 46px; height: 7px; background: #3b3f66; border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.bq-goalpill .bq-xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #7bed9f, #ffe14a); }
+.bq-btn-bag { background: #9ad0ff; }
+.bq-is-touch .bq-btn-bag { display: none; }
+@media (max-width: 1100px) { .bq-goalpill .bq-xpbar { width: 30px; } .bq-goalpill { max-width: min(250px, 46vw); } }
+.bq-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.bq-tab { font-family: inherit; font-weight: 900; font-size: 14px; padding: 6px 12px; border-radius: 10px; border: 3px solid #3a4090; background: #232857; color: #fff; cursor: pointer; }
+.bq-tab.on { background: #ffd93d; color: #1b1b2f; border-color: #1b1b2f; }
+.bq-lvl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 8px; color: #fff; }
+.bq-lvl b { font-size: 1.15rem; color: #ffe14a; }
+.bq-lvl small { opacity: 0.85; }
+.bq-lvl .bq-xpbar { flex: 1 1 120px; height: 12px; background: #11142e; border: 2px solid #3a4090; border-radius: 8px; overflow: hidden; }
+.bq-lvl .bq-xpbar i { display: block; height: 100%; background: linear-gradient(90deg, #7bed9f, #ffe14a); }
+.bq-tier { margin: 10px 0 4px; font-size: 1rem; color: #ffe27a; }
+.bq-goal.next { border-color: #ffd93d; box-shadow: 0 0 0 2px #ffd93d inset; }
+.bq-goal.locked { opacity: 0.5; }
+.bq-goal .bq-gi { font-size: 1.5rem; flex: none; width: 34px; text-align: center; }
+.bq-say { margin: 4px 0 8px; color: #e8ecff; font-weight: 700; font-size: 14px; }
+.bq-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.bq-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; font-family: inherit; color: #fff; background: #232857; border: 3px solid #3a4090; border-radius: 12px; padding: 6px 4px; cursor: pointer; min-height: 70px; }
+.bq-item:disabled { cursor: default; }
+.bq-item img { width: 30px; height: 30px; image-rendering: pixelated; }
+.bq-item b { font-size: 11px; line-height: 1.15; text-align: center; }
+.bq-item i { font-style: normal; font-size: 12px; font-weight: 900; color: #ffe27a; }
+.bq-item .q { font-size: 24px; line-height: 30px; }
+.bq-item .sw { width: 28px; height: 28px; border-radius: 8px; border: 3px solid #fff; }
+.bq-item.inbar { border-color: #7bed9f; background: #1f3a3a; }
+.bq-item.mat { opacity: 0.8; }
+.bq-item.unseen { opacity: 0.45; }
+.bq-item.seen { border-color: #5a64c0; }
+.bq-bagbar { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.bq-bagbar .bq-slot { width: 44px; height: 44px; position: relative; }
+.bq-lands { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.bq-lands span { padding: 3px 9px; border-radius: 999px; background: #11142e; border: 2px solid #3a4090; font-weight: 800; font-size: 13px; color: #9aa0d0; }
+.bq-lands span.on { color: #fff; border-color: #7bed9f; }
+.bq-recipe.locked { opacity: 0.55; }
 .bq-goal .bq-rw { color: #ffe27a; }
 .bq-gi { font-size: 1.6rem; width: 2rem; text-align: center; }
 .bq-panel-f { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 8px; }
@@ -2679,7 +2717,7 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .bq-is-touch.bq-compact .bq-heart { font-size: 13px; }
 .bq-is-touch.bq-compact .bq-bar { width: 34px; height: 6px; }
 .bq-is-touch.bq-compact .bq-btn { font-size: 14px; padding: 2px 8px; min-height: 30px; border-width: 2px; box-shadow: 0 2px 0 #1b1b2f; border-radius: 10px; }
-.bq-is-touch.bq-compact .bq-btn-goals { display: none; }
+.bq-is-touch.bq-compact .bq-btn-goals, .bq-is-touch.bq-compact .bq-btn-bag { display: none; }
 .bq-is-touch.bq-compact .bq-tools, .bq-is-touch.bq-compact .bq-res { gap: 6px; }
 .bq-is-touch.bq-narrow .bq-lbl { display: none; }
 .bq-is-touch.bq-compact .bq-goalpill span { display: none; }

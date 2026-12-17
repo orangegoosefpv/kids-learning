@@ -237,7 +237,7 @@
       <div class="stat-pill">👤 <span>${escapeHtml(p.name)}</span> · ${escapeHtml(grade)}</div>
       <div class="stat-pill">⭐ <span>${p.stars || 0}</span></div>
       <div class="stat-pill">⏱️ Play time: <span>${window.PlayClock ? ((p.flight && p.flight.flightLocked) ? "🔒 0:00" : PlayClock.format()) : ""}</span></div>
-      <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span></div>
+      <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/${(window.BlocksGame && BlocksGame.GOALS) ? BlocksGame.GOALS.length : 64}</span></div>
       <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? (isDadGate() ? ' · 🔒 Reading needed' : ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/' + GATE_QUESTIONS) : ''}</div>
     `;
     renderDadHubCard();

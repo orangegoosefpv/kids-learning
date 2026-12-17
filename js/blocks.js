@@ -4,21 +4,29 @@
   'use strict';
 
   /* ---------- constants ---------- */
-  var W = 360, H = 72, SEA = 29, SAVE_PREFIX = 'kidsLearningLab_blocks_v1_';
+  /* ---------- constants ---------- */
+  // World v2: 4096 wide x 96 deep. Columns 0..358 keep the classic (v1) coordinates so old worlds load in place.
+  var W = 4096, H = 96, SEA = 29, SAVE_PREFIX = 'kidsLearningLab_blocks_v1_';
+  var W1 = 360, H1 = 72;          // classic v1 world size (old saves)
+  var GEN_VER = 2, SPAWN_X = 180;
   var DAY_LEN = 200;           // seconds per full day
   var REACH = 4.6;             // tiles
   var GRAV = 32, JUMP_V = 10.6, WALK = 5.2;
   var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, COAL = 4, IRON = 5, GOLD = 6, DIAMOND = 7, WOOD = 8, LEAVES = 9,
-    PLANKS = 10, BEDROCK = 11, WATER = 12, TORCH = 13, CHEST = 14, COBBLE = 15, RAINBOW = 16, LAMP = 17;
+    PLANKS = 10, BEDROCK = 11, WATER = 12, TORCH = 13, CHEST = 14, COBBLE = 15, RAINBOW = 16, LAMP = 17,
+    SAND = 18, SANDSTONE = 19, CACTUS = 20, SNOW = 21, ICE = 22, PINE = 23, COPPER = 24, GEM = 25, CRYSTAL = 26, DEEP = 27,
+    FLOWER_R = 28, FLOWER_Y = 29, FLOWER_B = 30, MUSHROOM = 31, PUMPKIN = 32, GLASS = 33, BRICK = 34, STONEBRICK = 35,
+    BOOKSHELF = 36, LANTERN = 37, PAINT_R = 38, PAINT_Y = 39, PAINT_B = 40, GOLDBLOCK = 41, DIAMONDBLOCK = 42, GEMBLOCK = 43,
+    JACKO = 44, COPPERBLOCK = 45, SNOWBRICK = 46;
 
   var BLOCKS = {};
   BLOCKS[GRASS] = { name: 'Grass', hard: 0.6, tier: 0, drop: 'dirt', solid: true };
   BLOCKS[DIRT] = { name: 'Dirt', hard: 0.5, tier: 0, drop: 'dirt', solid: true };
   BLOCKS[STONE] = { name: 'Stone', hard: 2.4, tier: 1, drop: 'cobble', solid: true };
-  BLOCKS[COAL] = { name: 'Coal ore', hard: 2.8, tier: 1, drop: 'coal', solid: true, ore: 1 };
-  BLOCKS[IRON] = { name: 'Iron ore', hard: 4, tier: 2, drop: 'iron', solid: true, ore: 1 };
-  BLOCKS[GOLD] = { name: 'Gold ore', hard: 4.5, tier: 3, drop: 'gold', solid: true, ore: 1 };
-  BLOCKS[DIAMOND] = { name: 'Diamond ore', hard: 5.5, tier: 3, drop: 'diamond', solid: true, ore: 1 };
+  BLOCKS[COAL] = { name: 'Coal ore', hard: 2.8, tier: 1, drop: 'coal', solid: true, ore: 1, xp: 3 };
+  BLOCKS[IRON] = { name: 'Iron ore', hard: 4, tier: 2, drop: 'iron', solid: true, ore: 1, xp: 6 };
+  BLOCKS[GOLD] = { name: 'Gold ore', hard: 4.5, tier: 3, drop: 'gold', solid: true, ore: 1, xp: 10 };
+  BLOCKS[DIAMOND] = { name: 'Diamond ore', hard: 5.5, tier: 3, drop: 'diamond', solid: true, ore: 1, xp: 20 };
   BLOCKS[WOOD] = { name: 'Log', hard: 1.4, tier: 0, drop: 'wood', solid: true };
   BLOCKS[LEAVES] = { name: 'Leaves', hard: 0.25, tier: 0, drop: 'leaves', solid: true };
   BLOCKS[PLANKS] = { name: 'Planks', hard: 1.2, tier: 0, drop: 'planks', solid: true };
@@ -29,49 +37,194 @@
   BLOCKS[COBBLE] = { name: 'Cobblestone', hard: 2, tier: 1, drop: 'cobble', solid: true };
   BLOCKS[RAINBOW] = { name: 'Rainbow block', hard: 1, tier: 0, drop: 'rainbow', solid: true };
   BLOCKS[LAMP] = { name: 'Lamp', hard: 1, tier: 0, drop: 'lamp', solid: true, light: 9 };
+  BLOCKS[SAND] = { name: 'Sand', hard: 0.5, tier: 0, drop: 'sand', solid: true };
+  BLOCKS[SANDSTONE] = { name: 'Sandstone', hard: 1.8, tier: 1, drop: 'sandstone', solid: true };
+  BLOCKS[CACTUS] = { name: 'Cactus', hard: 0.6, tier: 0, drop: 'cactus', solid: true };
+  BLOCKS[SNOW] = { name: 'Snowy grass', hard: 0.6, tier: 0, drop: 'snow', solid: true };
+  BLOCKS[ICE] = { name: 'Ice', hard: 0.8, tier: 0, drop: 'ice', solid: true };
+  BLOCKS[PINE] = { name: 'Pine needles', hard: 0.25, tier: 0, drop: 'leaves', solid: true };
+  BLOCKS[COPPER] = { name: 'Copper ore', hard: 3, tier: 1, drop: 'copper', solid: true, ore: 1, xp: 4 };
+  BLOCKS[GEM] = { name: 'Amethyst ore', hard: 5, tier: 3, drop: 'gem', solid: true, ore: 1, xp: 15 };
+  BLOCKS[CRYSTAL] = { name: 'Star crystal', hard: 6.5, tier: 4, drop: 'star', solid: true, ore: 1, xp: 30, light: 4 };
+  BLOCKS[DEEP] = { name: 'Deep stone', hard: 3.4, tier: 2, drop: 'deep', solid: true };
+  BLOCKS[FLOWER_R] = { name: 'Red flower', hard: 0.05, tier: 0, drop: 'flower_r', solid: false, deco: 1 };
+  BLOCKS[FLOWER_Y] = { name: 'Yellow flower', hard: 0.05, tier: 0, drop: 'flower_y', solid: false, deco: 1 };
+  BLOCKS[FLOWER_B] = { name: 'Blue flower', hard: 0.05, tier: 0, drop: 'flower_b', solid: false, deco: 1 };
+  BLOCKS[MUSHROOM] = { name: 'Mushroom', hard: 0.05, tier: 0, drop: 'mushroom', solid: false, deco: 1 };
+  BLOCKS[PUMPKIN] = { name: 'Pumpkin', hard: 0.8, tier: 0, drop: 'pumpkin', solid: true };
+  BLOCKS[GLASS] = { name: 'Glass', hard: 0.5, tier: 0, drop: 'glass', solid: true };
+  BLOCKS[BRICK] = { name: 'Bricks', hard: 2, tier: 1, drop: 'brick', solid: true };
+  BLOCKS[STONEBRICK] = { name: 'Stone bricks', hard: 2, tier: 1, drop: 'stonebrick', solid: true };
+  BLOCKS[BOOKSHELF] = { name: 'Bookshelf', hard: 1.2, tier: 0, drop: 'bookshelf', solid: true };
+  BLOCKS[LANTERN] = { name: 'Lantern', hard: 0.3, tier: 0, drop: 'lantern', solid: false, light: 9 };
+  BLOCKS[PAINT_R] = { name: 'Red paint block', hard: 1, tier: 0, drop: 'paint_r', solid: true };
+  BLOCKS[PAINT_Y] = { name: 'Yellow paint block', hard: 1, tier: 0, drop: 'paint_y', solid: true };
+  BLOCKS[PAINT_B] = { name: 'Blue paint block', hard: 1, tier: 0, drop: 'paint_b', solid: true };
+  BLOCKS[GOLDBLOCK] = { name: 'Gold block', hard: 3, tier: 1, drop: 'goldblock', solid: true };
+  BLOCKS[DIAMONDBLOCK] = { name: 'Diamond block', hard: 3, tier: 1, drop: 'diamondblock', solid: true };
+  BLOCKS[GEMBLOCK] = { name: 'Amethyst block', hard: 3, tier: 1, drop: 'gemblock', solid: true };
+  BLOCKS[JACKO] = { name: 'Pumpkin lamp', hard: 0.8, tier: 0, drop: 'jacko', solid: true, light: 8 };
+  BLOCKS[COPPERBLOCK] = { name: 'Copper block', hard: 3, tier: 1, drop: 'copperblock', solid: true };
+  BLOCKS[SNOWBRICK] = { name: 'Snow bricks', hard: 1, tier: 0, drop: 'snowbrick', solid: true };
 
-  var ITEM_BLOCK = { dirt: DIRT, cobble: COBBLE, wood: WOOD, planks: PLANKS, leaves: LEAVES, torch: TORCH, rainbow: RAINBOW, lamp: LAMP };
+  var ITEM_BLOCK = { dirt: DIRT, cobble: COBBLE, wood: WOOD, planks: PLANKS, leaves: LEAVES, torch: TORCH, rainbow: RAINBOW, lamp: LAMP,
+    sand: SAND, sandstone: SANDSTONE, cactus: CACTUS, snow: SNOW, ice: ICE, deep: DEEP, flower_r: FLOWER_R, flower_y: FLOWER_Y, flower_b: FLOWER_B,
+    mushroom: MUSHROOM, pumpkin: PUMPKIN, glass: GLASS, brick: BRICK, stonebrick: STONEBRICK, bookshelf: BOOKSHELF, lantern: LANTERN,
+    paint_r: PAINT_R, paint_y: PAINT_Y, paint_b: PAINT_B, goldblock: GOLDBLOCK, diamondblock: DIAMONDBLOCK, gemblock: GEMBLOCK, jacko: JACKO,
+    copperblock: COPPERBLOCK, snowbrick: SNOWBRICK };
   var ITEM_NAME = { dirt: 'Dirt', cobble: 'Cobblestone', wood: 'Log', planks: 'Planks', leaves: 'Leaves', torch: 'Torch', rainbow: 'Rainbow block',
-    lamp: 'Lamp', apple: 'Apple', stick: 'Sticks', coal: 'Coal', iron: 'Iron', gold: 'Gold', diamond: 'Diamond' };
-  var HOTBAR = ['dirt', 'cobble', 'planks', 'wood', 'leaves', 'torch', 'rainbow', 'lamp', 'apple'];
-  var RES_ITEMS = ['stick', 'coal', 'iron', 'gold', 'diamond'];
+    lamp: 'Lamp', apple: 'Apple', stick: 'Sticks', coal: 'Coal', iron: 'Iron', gold: 'Gold', diamond: 'Diamond',
+    sand: 'Sand', sandstone: 'Sandstone', cactus: 'Cactus', snow: 'Snowy grass', ice: 'Ice', deep: 'Deep stone', flower_r: 'Red flower',
+    flower_y: 'Yellow flower', flower_b: 'Blue flower', mushroom: 'Mushroom', pumpkin: 'Pumpkin', glass: 'Glass', brick: 'Bricks',
+    stonebrick: 'Stone bricks', bookshelf: 'Bookshelf', lantern: 'Lantern', paint_r: 'Red block', paint_y: 'Yellow block', paint_b: 'Blue block',
+    goldblock: 'Gold block', diamondblock: 'Diamond block', gemblock: 'Amethyst block', jacko: 'Pumpkin lamp', copperblock: 'Copper block',
+    snowbrick: 'Snow bricks', copper: 'Copper', gem: 'Amethyst', star: 'Star shard', pie: 'Pumpkin pie', stew: 'Mushroom soup' };
+  var FOOD = { apple: 3, stew: 5, pie: 10 };
+  var HOTBAR = ['dirt', 'cobble', 'planks', 'wood', 'leaves', 'torch', 'rainbow', 'lamp', 'apple']; // default hotbar (players can change it in the Bag)
+  var AUTO_SLOTS = [6, 7];  // slots that get new blocks automatically while they are empty
+  var RES_ITEMS = ['stick', 'coal', 'copper', 'iron', 'gold', 'diamond', 'gem', 'star'];
   var PICK_SPEED = [1, 2.2, 3.5, 5, 8];
   var SWORD_DMG = [1, 2, 3, 4, 6];
+  var ARMOR_BLOCK = [0, 0.25, 0.4, 0.55, 0.7];   // chance a hit is blocked
+  var ARMOR_NAME = ['No', 'Copper', 'Iron', 'Diamond', 'Star'];
+  var ARMOR_COLOR = ['#888', '#e08a4a', '#e8e8f0', '#4ff0e6', '#ffd23a'];
   var TIER_NAME = ['Hand', 'Wood', 'Stone', 'Iron', 'Diamond'];
   var TIER_COLOR = ['#e0b48a', '#c58a43', '#b4b4bc', '#f2f2f2', '#4ff0e6'];
 
+  /* Crafting: tap a recipe, no grid to remember. lvl = player level needed (🔒 until then). */
   var RECIPES = [
-    { id: 'planks', name: 'Planks x4', out: { planks: 4 }, cost: { wood: 1 }, hint: 'Turn a log into planks' },
-    { id: 'sticks', name: 'Sticks x4', out: { stick: 4 }, cost: { planks: 2 }, hint: 'Handles for tools' },
-    { id: 'torch', name: 'Torches x4', out: { torch: 4 }, cost: { coal: 1, stick: 1 }, hint: 'Light up caves!' },
-    { id: 'pick1', name: 'Wood Pickaxe', tool: 'pick', tier: 1, cost: { planks: 3, stick: 2 }, hint: 'Mines stone & coal' },
-    { id: 'sword1', name: 'Wood Sword', tool: 'sword', tier: 1, cost: { planks: 2, stick: 1 }, hint: 'Fight monsters' },
-    { id: 'pick2', name: 'Stone Pickaxe', tool: 'pick', tier: 2, cost: { cobble: 3, stick: 2 }, hint: 'Mines iron' },
-    { id: 'sword2', name: 'Stone Sword', tool: 'sword', tier: 2, cost: { cobble: 2, stick: 1 }, hint: 'Stronger hits' },
-    { id: 'pick3', name: 'Iron Pickaxe', tool: 'pick', tier: 3, cost: { iron: 3, stick: 2 }, hint: 'Mines gold & diamonds!' },
-    { id: 'sword3', name: 'Iron Sword', tool: 'sword', tier: 3, cost: { iron: 2, stick: 1 }, hint: 'Super strong' },
-    { id: 'pick4', name: 'Diamond Pickaxe', tool: 'pick', tier: 4, cost: { diamond: 3, stick: 2 }, hint: 'Fastest digger' },
-    { id: 'sword4', name: 'Diamond Sword', tool: 'sword', tier: 4, cost: { diamond: 2, stick: 1 }, hint: 'Monster crusher' },
-    { id: 'rainbow', name: 'Rainbow x4', out: { rainbow: 4 }, cost: { planks: 2, leaves: 1 }, hint: 'Pretty building blocks' },
-    { id: 'lamp', name: 'Lamps x2', out: { lamp: 2 }, cost: { gold: 1, coal: 1 }, hint: 'Super bright light' }
+    { id: 'planks', cat: 'basic', name: 'Planks x4', out: { planks: 4 }, cost: { wood: 1 }, hint: 'Turn a log into planks', xp: 1 },
+    { id: 'sticks', cat: 'basic', name: 'Sticks x4', out: { stick: 4 }, cost: { planks: 2 }, hint: 'Handles for tools', xp: 1 },
+    { id: 'torch', cat: 'basic', name: 'Torches x4', out: { torch: 4 }, cost: { coal: 1, stick: 1 }, hint: 'Light up caves!', xp: 2 },
+    { id: 'pick1', cat: 'tools', name: 'Wood Pickaxe', tool: 'pick', tier: 1, cost: { planks: 3, stick: 2 }, hint: 'Mines stone, coal & copper', xp: 10 },
+    { id: 'sword1', cat: 'tools', name: 'Wood Sword', tool: 'sword', tier: 1, cost: { planks: 2, stick: 1 }, hint: 'Fight monsters', xp: 8 },
+    { id: 'pick2', cat: 'tools', name: 'Stone Pickaxe', tool: 'pick', tier: 2, cost: { cobble: 3, stick: 2 }, hint: 'Mines iron & deep stone', xp: 15 },
+    { id: 'sword2', cat: 'tools', name: 'Stone Sword', tool: 'sword', tier: 2, cost: { cobble: 2, stick: 1 }, hint: 'Stronger hits', xp: 12 },
+    { id: 'armor1', cat: 'tools', name: 'Copper Armor', tool: 'armor', tier: 1, cost: { copper: 5 }, hint: 'Blocks some monster hits', xp: 20 },
+    { id: 'pick3', cat: 'tools', name: 'Iron Pickaxe', tool: 'pick', tier: 3, cost: { iron: 3, stick: 2 }, hint: 'Mines gold, gems & diamonds!', xp: 25 },
+    { id: 'sword3', cat: 'tools', name: 'Iron Sword', tool: 'sword', tier: 3, cost: { iron: 2, stick: 1 }, hint: 'Super strong', xp: 20 },
+    { id: 'armor2', cat: 'tools', name: 'Iron Armor', tool: 'armor', tier: 2, cost: { iron: 5 }, hint: 'Blocks more hits', xp: 30 },
+    { id: 'pick4', cat: 'tools', name: 'Diamond Pickaxe', tool: 'pick', tier: 4, cost: { diamond: 3, stick: 2 }, hint: 'Fastest! Mines star crystals', xp: 50 },
+    { id: 'sword4', cat: 'tools', name: 'Diamond Sword', tool: 'sword', tier: 4, cost: { diamond: 2, stick: 1 }, hint: 'Monster crusher', xp: 40 },
+    { id: 'armor3', cat: 'tools', name: 'Diamond Armor', tool: 'armor', tier: 3, cost: { diamond: 5 }, hint: 'Super shield', xp: 60 },
+    { id: 'armor4', cat: 'tools', name: 'Star Armor', tool: 'armor', tier: 4, cost: { star: 3, gem: 3 }, hint: 'The best armor in the world!', xp: 100 },
+    { id: 'rainbow', cat: 'build', name: 'Rainbow x4', out: { rainbow: 4 }, cost: { planks: 2, leaves: 1 }, hint: 'Pretty building blocks', xp: 2 },
+    { id: 'stonebrick', cat: 'build', name: 'Stone bricks x4', out: { stonebrick: 4 }, cost: { cobble: 4 }, hint: 'Castle walls', xp: 2, lvl: 2 },
+    { id: 'glass', cat: 'build', name: 'Glass x2', out: { glass: 2 }, cost: { sand: 2, coal: 1 }, hint: 'See-through windows', xp: 3, lvl: 2 },
+    { id: 'sandstone', cat: 'build', name: 'Sandstone x2', out: { sandstone: 2 }, cost: { sand: 4 }, hint: 'Desert building block', xp: 2, lvl: 2 },
+    { id: 'brick', cat: 'build', name: 'Bricks x4', out: { brick: 4 }, cost: { dirt: 2, coal: 1 }, hint: 'Cozy red bricks', xp: 3, lvl: 3 },
+    { id: 'snowbrick', cat: 'build', name: 'Snow bricks x4', out: { snowbrick: 4 }, cost: { snow: 2, ice: 1 }, hint: 'Build an igloo!', xp: 3, lvl: 3 },
+    { id: 'paint_r', cat: 'build', name: 'Red blocks x4', out: { paint_r: 4 }, cost: { planks: 2, flower_r: 1 }, hint: 'Paint with flowers', xp: 2, lvl: 3 },
+    { id: 'paint_y', cat: 'build', name: 'Yellow blocks x4', out: { paint_y: 4 }, cost: { planks: 2, flower_y: 1 }, hint: 'Paint with flowers', xp: 2, lvl: 3 },
+    { id: 'paint_b', cat: 'build', name: 'Blue blocks x4', out: { paint_b: 4 }, cost: { planks: 2, flower_b: 1 }, hint: 'Paint with flowers', xp: 2, lvl: 3 },
+    { id: 'lantern', cat: 'build', name: 'Lanterns x2', out: { lantern: 2 }, cost: { copper: 1, torch: 1 }, hint: 'Bright hanging light', xp: 4, lvl: 4 },
+    { id: 'copperblock', cat: 'build', name: 'Copper block', out: { copperblock: 1 }, cost: { copper: 4 }, hint: 'Shiny orange block', xp: 4, lvl: 4 },
+    { id: 'jacko', cat: 'build', name: 'Pumpkin lamp', out: { jacko: 1 }, cost: { pumpkin: 1, torch: 1 }, hint: 'A smiley glowing pumpkin', xp: 4, lvl: 5 },
+    { id: 'lamp', cat: 'build', name: 'Lamps x2', out: { lamp: 2 }, cost: { gold: 1, coal: 1 }, hint: 'Super bright light', xp: 5 },
+    { id: 'bookshelf', cat: 'build', name: 'Bookshelf', out: { bookshelf: 1 }, cost: { planks: 3, paint_r: 1 }, hint: 'For your library', xp: 4, lvl: 6 },
+    { id: 'goldblock', cat: 'build', name: 'Gold block', out: { goldblock: 1 }, cost: { gold: 4 }, hint: 'Treasure you can build with', xp: 8, lvl: 8 },
+    { id: 'gemblock', cat: 'build', name: 'Amethyst block', out: { gemblock: 1 }, cost: { gem: 4 }, hint: 'Sparkly purple', xp: 10, lvl: 10 },
+    { id: 'diamondblock', cat: 'build', name: 'Diamond block', out: { diamondblock: 1 }, cost: { diamond: 4 }, hint: 'The fanciest block!', xp: 15, lvl: 12 },
+    { id: 'stew', cat: 'food', name: 'Mushroom soup', out: { stew: 1 }, cost: { mushroom: 2 }, hint: 'Heals 5 hearts', xp: 2 },
+    { id: 'pie', cat: 'food', name: 'Pumpkin pie', out: { pie: 1 }, cost: { pumpkin: 1, apple: 1 }, hint: 'Heals ALL your hearts', xp: 3, lvl: 2 }
   ];
+  var RECIPE_CATS = [['basic', '🪵 Basics'], ['tools', '⛏️ Tools'], ['build', '🧱 Blocks'], ['food', '🍎 Food']];
 
+  /* Quests: 5 tiers, 64 goals. The first 14 ids are the classic goals (old saves keep them). */
+  function st(g, k) { return (g.stats && g.stats[k]) || 0; }
+  function nb(g) { var b = g.stats && g.stats.biomes; return b ? Object.keys(b).length : 0; }
+  function seenN(g) { return g.seen ? Object.keys(g.seen).length : 0; }
+  var TIERS = ['🌱 Getting started', '🧭 Explorer', '⛏️ Miner', '🦸 Hero', '👑 Legend'];
   var GOALS = [
-    { id: 'first', icon: '⛏️', title: 'First dig!', desc: 'Break your first block.', test: function (g) { return g.stats.broken >= 1; }, reward: { dirt: 8 } },
-    { id: 'tree', icon: '🌳', title: 'Lumberjack', desc: 'Chop a tree to get logs.', test: function (g) { return !!g.flags.got_wood; }, reward: { planks: 6, stick: 4 } },
-    { id: 'pick1', icon: '🪓', title: 'Craft a wood pickaxe', desc: 'Open Craft (C): logs → planks → sticks → pickaxe.', test: function (g) { return g.pick >= 1; }, reward: { apple: 2, torch: 2 } },
-    { id: 'coal', icon: '⚫', title: 'Find coal', desc: 'Dig into stone and find black dots.', test: function (g) { return !!g.flags.got_coal; }, reward: { stick: 4, planks: 4 } },
-    { id: 'torch', icon: '🔦', title: 'Let there be light', desc: 'Craft torches (coal + stick).', test: function (g) { return !!g.flags.made_torch; }, reward: { torch: 6, apple: 2 } },
-    { id: 'pick2', icon: '🪨', title: 'Craft a stone pickaxe', desc: 'Use cobblestone + sticks.', test: function (g) { return g.pick >= 2; }, reward: { apple: 3, cobble: 10 } },
-    { id: 'mobs', icon: '🧟', title: 'Monster buster', desc: 'Defeat 5 monsters.', test: function (g) { return g.stats.kills >= 5; }, reward: { apple: 4, torch: 4 } },
-    { id: 'iron', icon: '🟠', title: 'Find iron', desc: 'Look deeper underground.', test: function (g) { return !!g.flags.got_iron; }, reward: { coal: 4, stick: 4 } },
-    { id: 'night', icon: '🌙', title: 'Survive a night', desc: 'Stay alive until the sun comes up!', test: function (g) { return g.stats.nights >= 1; }, reward: { apple: 5, rainbow: 8 } },
-    { id: 'pick3', icon: '⚒️', title: 'Craft an iron pickaxe', desc: 'Iron + sticks = digging power.', test: function (g) { return g.pick >= 3; }, reward: { iron: 2, apple: 4, torch: 6 } },
-    { id: 'gold', icon: '🟡', title: 'Find gold', desc: 'Shiny and deep. Needs an iron pickaxe.', test: function (g) { return !!g.flags.got_gold; }, reward: { lamp: 2, apple: 3 } },
-    { id: 'build', icon: '🏠', title: 'Master builder', desc: 'Place 25 blocks.', test: function (g) { return g.stats.placed >= 25; }, reward: { rainbow: 12, planks: 12 } },
-    { id: 'deep', icon: '🕳️', title: 'Deep explorer', desc: 'Dig down to the deep caves.', test: function (g) { return g.stats.deepest >= 50; }, reward: { torch: 8, apple: 4 } },
-    { id: 'diamond', icon: '💎', title: 'Find diamond!', desc: 'The rarest treasure of all!', test: function (g) { return !!g.flags.got_diamond; }, reward: { diamond: 1, apple: 6, lamp: 4 } }
+    { id: 'first', t: 0, xp: 10, icon: '⛏️', title: 'First dig!', desc: 'Break your first block.', test: function (g) { return g.stats.broken >= 1; }, reward: { dirt: 8 } },
+    { id: 'tree', t: 0, xp: 15, icon: '🌳', title: 'Lumberjack', desc: 'Chop a tree to get logs.', test: function (g) { return !!g.flags.got_wood; }, reward: { planks: 6, stick: 4 } },
+    { id: 'pick1', t: 0, xp: 25, icon: '🪓', title: 'Craft a wood pickaxe', desc: 'Open Craft: logs → planks → sticks → pickaxe.', test: function (g) { return g.pick >= 1; }, reward: { apple: 2, torch: 2 } },
+    { id: 'coal', t: 0, xp: 20, icon: '⚫', title: 'Find coal', desc: 'Dig into stone and find black dots.', test: function (g) { return !!g.flags.got_coal; }, reward: { stick: 4, planks: 4 } },
+    { id: 'torch', t: 0, xp: 20, icon: '🔦', title: 'Let there be light', desc: 'Craft torches (coal + stick).', test: function (g) { return !!g.flags.made_torch; }, reward: { torch: 6, apple: 2 } },
+    { id: 'pick2', t: 1, xp: 40, icon: '🪨', title: 'Craft a stone pickaxe', desc: 'Use cobblestone + sticks.', test: function (g) { return g.pick >= 2; }, reward: { apple: 3, cobble: 10 } },
+    { id: 'mobs', t: 1, xp: 40, icon: '🧟', title: 'Monster buster', desc: 'Defeat 5 monsters.', test: function (g) { return g.stats.kills >= 5; }, reward: { apple: 4, torch: 4 } },
+    { id: 'iron', t: 1, xp: 40, icon: '🟠', title: 'Find iron', desc: 'Look deeper underground.', test: function (g) { return !!g.flags.got_iron; }, reward: { coal: 4, stick: 4 } },
+    { id: 'night', t: 1, xp: 40, icon: '🌙', title: 'Survive a night', desc: 'Stay alive until the sun comes up!', test: function (g) { return g.stats.nights >= 1; }, reward: { apple: 5, rainbow: 8 } },
+    { id: 'pick3', t: 2, xp: 70, icon: '⚒️', title: 'Craft an iron pickaxe', desc: 'Iron + sticks = digging power.', test: function (g) { return g.pick >= 3; }, reward: { iron: 2, apple: 4, torch: 6 } },
+    { id: 'gold', t: 2, xp: 60, icon: '🟡', title: 'Find gold', desc: 'Shiny and deep. Needs an iron pickaxe.', test: function (g) { return !!g.flags.got_gold; }, reward: { lamp: 2, apple: 3 } },
+    { id: 'build', t: 0, xp: 25, icon: '🏠', title: 'Master builder', desc: 'Place 25 blocks.', test: function (g) { return g.stats.placed >= 25; }, reward: { rainbow: 12, planks: 12 } },
+    { id: 'deep', t: 2, xp: 60, icon: '🕳️', title: 'Deep explorer', desc: 'Dig down to the deep caves.', test: function (g) { return g.stats.deepest >= 50; }, reward: { torch: 8, apple: 4 } },
+    { id: 'diamond', t: 2, xp: 100, icon: '💎', title: 'Find diamond!', desc: 'The rarest treasure of all!', test: function (g) { return !!g.flags.got_diamond; }, reward: { diamond: 1, apple: 6, lamp: 4 } },
+    // --- new in Block Quest 2 ---
+    { id: 'eat', t: 0, xp: 10, icon: '🍎', title: 'Snack time', desc: 'Eat an apple when you lose hearts.', test: function (g) { return st(g, 'ate') >= 1; }, reward: { apple: 3 } },
+    { id: 'sword1', t: 0, xp: 15, icon: '🗡️', title: 'Ready for night', desc: 'Craft a wood sword.', test: function (g) { return g.sword >= 1; }, reward: { torch: 4 } },
+    { id: 'walk1', t: 0, xp: 15, icon: '👟', title: 'Take a walk', desc: 'Walk 200 steps.', test: function (g) { return st(g, 'walked') >= 200; }, reward: { apple: 2 } },
+    { id: 'level2', t: 0, xp: 0, icon: '⭐', title: 'Level up!', desc: 'Reach level 2.', test: function (g) { return levelOf(g.xp || 0) >= 2; }, reward: { rainbow: 6 } },
+    { id: 'pet', t: 1, xp: 30, icon: '🐶', title: 'Best friend', desc: 'Reach level 3 and pick a pet in the Bag (🎨 Style).', test: function (g) { return !!g.pet; }, reward: { apple: 3 } },
+    { id: 'copper', t: 1, xp: 30, icon: '🟤', title: 'Find copper', desc: 'Orange dots in the stone.', test: function (g) { return !!g.flags.got_copper; }, reward: { torch: 4, stick: 4 } },
+    { id: 'meadow', t: 1, xp: 30, icon: '🌼', title: 'Flower meadow', desc: 'Walk to a meadow full of flowers.', test: function (g) { return !!(g.stats.biomes && g.stats.biomes.meadow); }, reward: { flower_b: 2 } },
+    { id: 'desert', t: 1, xp: 30, icon: '🌵', title: 'Desert explorer', desc: 'Find the sandy desert.', test: function (g) { return !!(g.stats.biomes && g.stats.biomes.desert); }, reward: { sand: 10 } },
+    { id: 'snowland', t: 1, xp: 30, icon: '❄️', title: 'Snow day', desc: 'Find the snowy land.', test: function (g) { return !!(g.stats.biomes && g.stats.biomes.snow); }, reward: { snow: 8, ice: 4 } },
+    { id: 'ocean', t: 1, xp: 30, icon: '🌊', title: 'Big blue sea', desc: 'Find the ocean.', test: function (g) { return !!(g.stats.biomes && g.stats.biomes.ocean); }, reward: { glass: 4 } },
+    { id: 'village', t: 1, xp: 40, icon: '🏘️', title: 'Hello, neighbor!', desc: 'Find a village.', test: function (g) { return st(g, 'villages') >= 1; }, reward: { apple: 4, bookshelf: 1 } },
+    { id: 'trade1', t: 1, xp: 30, icon: '🤝', title: 'First trade', desc: 'Tap a village trader and trade.', test: function (g) { return st(g, 'trades') >= 1; }, reward: { copper: 3 } },
+    { id: 'sand', t: 1, xp: 20, icon: '🏖️', title: 'Sand castle', desc: 'Collect 20 sand.', test: function (g) { return st(g, 'sand') >= 20; }, reward: { coal: 3 } },
+    { id: 'flowers', t: 1, xp: 25, icon: '💐', title: 'Bouquet', desc: 'Pick red, yellow and blue flowers.', test: function (g) { return !!(g.seen && g.seen.flower_r && g.seen.flower_y && g.seen.flower_b); }, reward: { paint_r: 4, paint_y: 4, paint_b: 4 } },
+    { id: 'glass', t: 1, xp: 25, icon: '🪟', title: 'Window maker', desc: 'Craft glass (sand + coal).', test: function (g) { return !!(g.seen && g.seen.glass); }, reward: { lantern: 2 } },
+    { id: 'walk2', t: 1, xp: 40, icon: '🥾', title: 'Long walk', desc: 'Walk 1,000 steps.', test: function (g) { return st(g, 'walked') >= 1000; }, reward: { apple: 4, pie: 1 } },
+    { id: 'armor1', t: 1, xp: 30, icon: '🛡️', title: 'Suit up', desc: 'Craft copper armor.', test: function (g) { return (g.armor || 0) >= 1; }, reward: { apple: 4 } },
+    { id: 'book15', t: 1, xp: 30, icon: '📖', title: 'Collector', desc: 'Discover 15 things for your Book.', test: function (g) { return seenN(g) >= 15; }, reward: { rainbow: 8 } },
+    { id: 'chest1', t: 2, xp: 50, icon: '🗝️', title: 'Hidden treasure', desc: 'Find a treasure chest in a cave or village.', test: function (g) { return st(g, 'chests') >= 1; }, reward: { gold: 1, apple: 3 } },
+    { id: 'mine200', t: 2, xp: 50, icon: '🪨', title: 'Busy miner', desc: 'Break 200 blocks.', test: function (g) { return g.stats.broken >= 200; }, reward: { torch: 10 } },
+    { id: 'deepstone', t: 2, xp: 60, icon: '🌑', title: 'Way down deep', desc: 'Reach the dark deep stone.', test: function (g) { return g.stats.deepest >= 72; }, reward: { lantern: 3, apple: 3 } },
+    { id: 'gem', t: 2, xp: 70, icon: '🟣', title: 'Purple sparkle', desc: 'Find amethyst deep underground.', test: function (g) { return !!g.flags.got_gem; }, reward: { gem: 1 } },
+    { id: 'lamp', t: 2, xp: 30, icon: '💡', title: 'Bright idea', desc: 'Have a lamp or lantern.', test: function (g) { return !!(g.seen && (g.seen.lamp || g.seen.lantern)); }, reward: { coal: 4 } },
+    { id: 'sword3', t: 2, xp: 50, icon: '⚔️', title: 'Iron hero', desc: 'Craft an iron sword.', test: function (g) { return g.sword >= 3; }, reward: { apple: 5 } },
+    { id: 'armor2', t: 2, xp: 60, icon: '🛡️', title: 'Iron shield', desc: 'Craft iron armor.', test: function (g) { return (g.armor || 0) >= 2; }, reward: { pie: 2 } },
+    { id: 'kills25', t: 2, xp: 60, icon: '💥', title: 'Monster patrol', desc: 'Defeat 25 monsters.', test: function (g) { return g.stats.kills >= 25; }, reward: { iron: 2 } },
+    { id: 'nights3', t: 2, xp: 60, icon: '🌜', title: 'Night owl', desc: 'Survive 3 nights.', test: function (g) { return g.stats.nights >= 3; }, reward: { lantern: 4 } },
+    { id: 'build100', t: 2, xp: 60, icon: '🏰', title: 'Castle builder', desc: 'Place 100 blocks.', test: function (g) { return g.stats.placed >= 100; }, reward: { stonebrick: 20, glass: 8 } },
+    { id: 'trade5', t: 2, xp: 50, icon: '🛒', title: 'Good customer', desc: 'Make 5 trades.', test: function (g) { return st(g, 'trades') >= 5; }, reward: { gold: 2 } },
+    { id: 'villages3', t: 2, xp: 60, icon: '🗺️', title: 'Village visitor', desc: 'Find 3 different villages.', test: function (g) { return st(g, 'villages') >= 3; }, reward: { pie: 2, copper: 4 } },
+    { id: 'level10', t: 2, xp: 0, icon: '🌟', title: 'Level 10!', desc: 'Reach level 10.', test: function (g) { return levelOf(g.xp || 0) >= 10; }, reward: { diamond: 1 } },
+    { id: 'pick4', t: 3, xp: 120, icon: '💠', title: 'Diamond digger', desc: 'Craft a diamond pickaxe.', test: function (g) { return g.pick >= 4; }, reward: { pie: 3 } },
+    { id: 'sword4', t: 3, xp: 100, icon: '🗡️', title: 'Diamond blade', desc: 'Craft a diamond sword.', test: function (g) { return g.sword >= 4; }, reward: { apple: 8 } },
+    { id: 'armor3', t: 3, xp: 120, icon: '🛡️', title: 'Diamond shield', desc: 'Craft diamond armor.', test: function (g) { return (g.armor || 0) >= 3; }, reward: { gem: 2 } },
+    { id: 'crystal', t: 3, xp: 150, icon: '🌠', title: 'Star crystal', desc: 'Mine a glowing star crystal at the very bottom.', test: function (g) { return !!g.flags.got_star; }, reward: { star: 1 } },
+    { id: 'chest5', t: 3, xp: 100, icon: '🧰', title: 'Treasure hunter', desc: 'Open 5 hidden chests.', test: function (g) { return st(g, 'chests') >= 5; }, reward: { diamond: 1, gold: 2 } },
+    { id: 'mine1000', t: 3, xp: 100, icon: '⛰️', title: 'Mountain mover', desc: 'Break 1,000 blocks.', test: function (g) { return g.stats.broken >= 1000; }, reward: { lantern: 6 } },
+    { id: 'kills75', t: 3, xp: 100, icon: '🏅', title: 'Town protector', desc: 'Defeat 75 monsters.', test: function (g) { return g.stats.kills >= 75; }, reward: { pie: 3 } },
+    { id: 'nights10', t: 3, xp: 100, icon: '🌌', title: 'Brave all night', desc: 'Survive 10 nights.', test: function (g) { return g.stats.nights >= 10; }, reward: { jacko: 4 } },
+    { id: 'build300', t: 3, xp: 100, icon: '🏙️', title: 'City builder', desc: 'Place 300 blocks.', test: function (g) { return g.stats.placed >= 300; }, reward: { goldblock: 2, glass: 16 } },
+    { id: 'walk3', t: 3, xp: 100, icon: '🧭', title: 'World traveler', desc: 'Walk 3,000 steps.', test: function (g) { return st(g, 'walked') >= 3000; }, reward: { pie: 2 } },
+    { id: 'book40', t: 3, xp: 100, icon: '📚', title: 'Super collector', desc: 'Discover 40 things for your Book.', test: function (g) { return seenN(g) >= 40; }, reward: { gem: 2 } },
+    { id: 'biomes', t: 3, xp: 100, icon: '🌍', title: 'Seen it all', desc: 'Visit forest, meadow, desert, snow and ocean.', test: function (g) { return nb(g) >= 5; }, reward: { diamond: 1 } },
+    { id: 'level20', t: 3, xp: 0, icon: '🏆', title: 'Level 20!', desc: 'Reach level 20.', test: function (g) { return levelOf(g.xp || 0) >= 20; }, reward: { star: 1 } },
+    { id: 'armor4', t: 4, xp: 200, icon: '✨', title: 'Star armor', desc: 'Craft star armor (3 star shards + 3 amethyst).', test: function (g) { return (g.armor || 0) >= 4; }, reward: { diamondblock: 2 } },
+    { id: 'diamondblock', t: 4, xp: 120, icon: '💎', title: 'Bling!', desc: 'Have a diamond block.', test: function (g) { return !!(g.seen && g.seen.diamondblock); }, reward: { gemblock: 2 } },
+    { id: 'trade25', t: 4, xp: 120, icon: '🏪', title: 'Trading master', desc: 'Make 25 trades.', test: function (g) { return st(g, 'trades') >= 25; }, reward: { star: 1 } },
+    { id: 'chest12', t: 4, xp: 150, icon: '👑', title: 'Pirate king', desc: 'Open 12 hidden chests.', test: function (g) { return st(g, 'chests') >= 12; }, reward: { diamond: 3 } },
+    { id: 'edge', t: 4, xp: 200, icon: '🏁', title: 'End of the world', desc: 'Travel all the way east to the world’s edge.', test: function (g) { return st(g, 'farthest') >= W - 30; }, reward: { star: 2 } },
+    { id: 'bookall', t: 4, xp: 250, icon: '📕', title: 'Complete Book', desc: 'Discover everything in the Book.', test: function (g) { return seenN(g) >= BOOK_KEYS.length; }, reward: { star: 2, diamondblock: 2 } },
+    { id: 'level30', t: 4, xp: 0, icon: '👑', title: 'Level 30 legend', desc: 'Reach level 30.', test: function (g) { return levelOf(g.xp || 0) >= 30; }, reward: { star: 3 } }
   ];
+  var BOOK_KEYS = Object.keys(ITEM_NAME);
+
+  /* Levels: XP needed for the next level grows slowly. Rewards: skins (shirt colours) and pets. */
+  function xpForLevel(L) { return 50 + 30 * (L - 1) + (L - 1) * (L - 1); } // XP to go from L to L+1
+  function levelOf(xp) { var L = 1; while (L < 99 && xp >= xpForLevel(L)) { xp -= xpForLevel(L); L++; } return L; }
+  function levelProgress(xp) { var L = 1; while (L < 99 && xp >= xpForLevel(L)) { xp -= xpForLevel(L); L++; } return { lvl: L, cur: xp, need: xpForLevel(L) }; }
+  var SKINS = [
+    { id: 'blue', name: 'Blue', col: '#2f86f6', hi: '#5aa4ff', lvl: 1 }, { id: 'red', name: 'Red', col: '#e8394a', hi: '#ff7a86', lvl: 2 },
+    { id: 'green', name: 'Green', col: '#2fae4a', hi: '#6fdc82', lvl: 4 }, { id: 'purple', name: 'Purple', col: '#8a4ff0', hi: '#b48aff', lvl: 6 },
+    { id: 'orange', name: 'Orange', col: '#ff8a1f', hi: '#ffb46a', lvl: 9 }, { id: 'pink', name: 'Pink', col: '#ff4fd8', hi: '#ff9ae8', lvl: 12 },
+    { id: 'tron', name: 'Tron', col: '#0b1a2e', hi: '#00e5ff', lvl: 15 }, { id: 'gold', name: 'Gold', col: '#e0b020', hi: '#fff07a', lvl: 18 },
+    { id: 'rainbow', name: 'Rainbow', col: 'rainbow', hi: '#ffffff', lvl: 22 }
+  ];
+  var PETS = [
+    { id: 'dog', name: 'Puppy', icon: '🐶', body: '#c98a4a', ear: '#7a4a22', lvl: 3 }, { id: 'cat', name: 'Kitty', icon: '🐱', body: '#f0a040', ear: '#c06a10', lvl: 5 },
+    { id: 'bunny', name: 'Bunny', icon: '🐰', body: '#f4f4f4', ear: '#ffb0c8', lvl: 7 }, { id: 'fox', name: 'Fox', icon: '🦊', body: '#ff7a1a', ear: '#2a1a10', lvl: 10 },
+    { id: 'chick', name: 'Chick', icon: '🐤', body: '#ffe14a', ear: '#ff9a1a', lvl: 13 }, { id: 'panda', name: 'Panda', icon: '🐼', body: '#ffffff', ear: '#1a1a1a', lvl: 16 },
+    { id: 'axo', name: 'Axolotl', icon: '🦎', body: '#ff9ad0', ear: '#ff4fa0', lvl: 19 }, { id: 'dragon', name: 'Baby dragon', icon: '🐉', body: '#3fd07a', ear: '#ffd23a', lvl: 24 }
+  ];
+  var BIOMES = { forest: { name: 'Forest', icon: '🌳' }, meadow: { name: 'Flower meadow', icon: '🌼' }, desert: { name: 'Desert', icon: '🌵' }, snow: { name: 'Snowy land', icon: '❄️' }, ocean: { name: 'Ocean', icon: '🌊' } };
+  var BIOME_IDS = ['forest', 'meadow', 'desert', 'snow', 'ocean'];
+  var XP = { goal: 0, kill: 8, chest: 25, biome: 30, trade: 6, discover: 5, night: 20, village: 30 };
 
   /* ---------- tiny helpers ---------- */
   function mulberry32(a) {
@@ -150,6 +303,70 @@
       case LAMP:
         fill('#fff0a0'); x.fillStyle = '#e8b82e'; x.fillRect(0, 0, 16, 2); x.fillRect(0, 14, 16, 2); x.fillRect(0, 0, 2, 16); x.fillRect(14, 0, 2, 16); x.fillRect(7, 2, 2, 12); x.fillRect(2, 7, 12, 2);
         x.fillStyle = '#fffbe0'; x.fillRect(4, 4, 3, 3); break;
+      case SAND: fill('#e8d18a'); speckle(['#d9bf70', '#f4e2a6', '#cfb062', '#fff0c0'], 60); break;
+      case SANDSTONE:
+        fill('#d8b870'); x.fillStyle = '#c2a058'; x.fillRect(0, 4, 16, 1); x.fillRect(0, 10, 16, 1);
+        x.fillStyle = '#ecd08a'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 5, 16, 1); x.fillRect(0, 11, 16, 1); speckle(['#c9a95e', '#e6c983'], 20); break;
+      case CACTUS:
+        fill('#3a9a3a'); x.fillStyle = '#2a7a2a'; x.fillRect(2, 0, 1, 16); x.fillRect(7, 0, 2, 16); x.fillRect(13, 0, 1, 16);
+        x.fillStyle = '#6fd06a'; x.fillRect(4, 0, 1, 16); x.fillRect(10, 0, 1, 16);
+        for (var ci = 0; ci < 8; ci++) px((rnd() * 16) | 0, (rnd() * 16) | 0, '#e8f0c0'); break;
+      case SNOW:
+        fill('#8a5a34'); speckle(['#6f4526', '#a06b40'], 30);
+        x.fillStyle = '#f4faff'; x.fillRect(0, 0, 16, 5);
+        for (var si = 0; si < 16; si++) if (rnd() < 0.55) { x.fillStyle = '#f4faff'; x.fillRect(si, 5, 1, 1 + ((rnd() * 2) | 0)); }
+        speckle(['#dcecff', '#ffffff'], 10); break;
+      case ICE: fill('#a8dcff'); speckle(['#c8ecff', '#8ccaf4'], 30); x.fillStyle = 'rgba(255,255,255,0.7)'; x.fillRect(2, 3, 5, 1); x.fillRect(3, 4, 2, 1); x.fillRect(9, 10, 4, 1); break;
+      case PINE: fill('#1f6a3a'); speckle(['#2a804a', '#175a30', '#3a9a5a', '#124a26'], 70); break;
+      case COPPER: stoneBase(); blob('#e0783a', '#ffb07a'); break;
+      case GEM: fill('#4a4a58'); speckle(['#3e3e4a', '#5a5a68', '#33333e'], 50); blob('#a04af0', '#e6c4ff'); break;
+      case CRYSTAL:
+        fill('#3a3a48'); speckle(['#2e2e3a', '#4a4a5a'], 40);
+        x.fillStyle = '#7af0ff'; x.fillRect(7, 2, 2, 12); x.fillRect(3, 6, 2, 7); x.fillRect(11, 5, 2, 8);
+        x.fillStyle = '#ffffff'; x.fillRect(7, 3, 1, 4); x.fillRect(3, 7, 1, 2); x.fillRect(11, 6, 1, 2);
+        x.fillStyle = '#ffe14a'; px(8, 1, '#ffe14a'); px(4, 5, '#ffe14a'); px(12, 4, '#ffe14a'); break;
+      case DEEP: fill('#4a4a58'); speckle(['#3e3e4a', '#5a5a68', '#33333e', '#62627a'], 60); x.fillStyle = '#2e2e3a'; x.fillRect(0, 7, 16, 1); break;
+      case FLOWER_R: case FLOWER_Y: case FLOWER_B:
+        var pc = id === FLOWER_R ? '#ff3a4a' : id === FLOWER_Y ? '#ffd83a' : '#4a8aff';
+        x.fillStyle = '#2f9a35'; x.fillRect(7, 8, 2, 8); x.fillRect(4, 11, 3, 2); x.fillRect(9, 12, 3, 2);
+        x.fillStyle = pc; x.fillRect(5, 3, 6, 5); x.fillRect(6, 2, 4, 7); x.fillStyle = '#fff4a0'; x.fillRect(7, 4, 2, 2); break;
+      case MUSHROOM:
+        x.fillStyle = '#f4ead8'; x.fillRect(6, 9, 4, 7);
+        x.fillStyle = '#e8283a'; x.fillRect(2, 4, 12, 5); x.fillRect(4, 2, 8, 2);
+        x.fillStyle = '#ffffff'; x.fillRect(4, 5, 2, 2); x.fillRect(9, 3, 2, 2); x.fillRect(11, 6, 2, 1); break;
+      case PUMPKIN: case JACKO:
+        fill('#ff8a1c'); x.fillStyle = '#d96a10'; x.fillRect(4, 0, 1, 16); x.fillRect(11, 0, 1, 16); x.fillStyle = '#ffb04a'; x.fillRect(1, 1, 2, 14);
+        x.fillStyle = '#3a8a2a'; x.fillRect(7, 0, 2, 2);
+        if (id === JACKO) { x.fillStyle = '#fff36a'; x.fillRect(4, 5, 2, 2); x.fillRect(10, 5, 2, 2); x.fillRect(4, 10, 8, 2); x.fillRect(5, 12, 6, 1); }
+        break;
+      case GLASS:
+        fill('rgba(190,235,255,0.35)'); x.fillStyle = '#d8f4ff'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 15, 16, 1); x.fillRect(0, 0, 1, 16); x.fillRect(15, 0, 1, 16);
+        x.fillStyle = 'rgba(255,255,255,0.8)'; x.fillRect(3, 3, 1, 4); x.fillRect(4, 3, 2, 1); x.fillRect(10, 9, 3, 1); break;
+      case BRICK:
+        fill('#b04a34'); x.fillStyle = '#d8c8b0';
+        for (var by = 3; by < 16; by += 4) x.fillRect(0, by, 16, 1);
+        for (var br = 0; br < 4; br++) { var off = br % 2 ? 4 : 0; x.fillRect(off + 3, br * 4, 1, 3); x.fillRect(off + 11, br * 4, 1, 3); }
+        speckle(['#c25a40', '#963c2a'], 20); break;
+      case STONEBRICK:
+        fill('#8e8e98'); x.fillStyle = '#5e5e68'; x.fillRect(0, 7, 16, 1); x.fillRect(0, 15, 16, 1); x.fillRect(7, 0, 1, 7); x.fillRect(3, 8, 1, 7); x.fillRect(12, 8, 1, 7);
+        x.fillStyle = '#a8a8b2'; x.fillRect(0, 0, 16, 1); x.fillRect(0, 8, 16, 1); speckle(['#80808a', '#9a9aa4'], 16); break;
+      case BOOKSHELF:
+        fill('#a9763a'); x.fillStyle = '#6a4420'; x.fillRect(0, 0, 16, 2); x.fillRect(0, 7, 16, 2); x.fillRect(0, 14, 16, 2);
+        var bk = ['#e8394a', '#2f86f6', '#2fae4a', '#ffd23a', '#8a4ff0', '#ff8a1f'];
+        for (var bi = 0; bi < 7; bi++) { x.fillStyle = bk[(bi * 5 + 1) % 6]; x.fillRect(1 + bi * 2, 2, 2, 5); x.fillStyle = bk[(bi * 3 + 2) % 6]; x.fillRect(1 + bi * 2, 9, 2, 5); }
+        break;
+      case LANTERN:
+        x.fillStyle = '#3a3a44'; x.fillRect(7, 0, 2, 3); x.fillRect(4, 3, 8, 2); x.fillRect(4, 13, 8, 2);
+        x.fillStyle = '#ffd34a'; x.fillRect(5, 5, 6, 8); x.fillStyle = '#fff6b0'; x.fillRect(6, 6, 3, 4); x.fillStyle = '#3a3a44'; x.fillRect(4, 5, 1, 8); x.fillRect(11, 5, 1, 8); break;
+      case PAINT_R: case PAINT_Y: case PAINT_B:
+        var pcol = id === PAINT_R ? ['#e8394a', '#ff6a78', '#b82030'] : id === PAINT_Y ? ['#ffd23a', '#fff07a', '#d8a810'] : ['#2f86f6', '#6aaaff', '#1a5ac0'];
+        fill(pcol[0]); x.fillStyle = pcol[1]; x.fillRect(0, 0, 16, 2); x.fillRect(0, 0, 2, 16); x.fillStyle = pcol[2]; x.fillRect(0, 14, 16, 2); x.fillRect(14, 0, 2, 16); break;
+      case GOLDBLOCK: case DIAMONDBLOCK: case GEMBLOCK: case COPPERBLOCK:
+        var mc = id === GOLDBLOCK ? ['#ffd23a', '#fff3a0', '#c89a10'] : id === DIAMONDBLOCK ? ['#3fe6dc', '#d8fffb', '#1aa8a0'] : id === GEMBLOCK ? ['#a04af0', '#e6c4ff', '#6a20b0'] : ['#e0783a', '#ffc08a', '#a8501e'];
+        fill(mc[0]); x.fillStyle = mc[1]; x.fillRect(1, 1, 14, 2); x.fillRect(1, 1, 2, 14); x.fillStyle = mc[2]; x.fillRect(1, 13, 14, 2); x.fillRect(13, 1, 2, 14);
+        x.fillStyle = mc[1]; x.fillRect(5, 5, 3, 1); x.fillRect(5, 5, 1, 3); break;
+      case SNOWBRICK:
+        fill('#f0f8ff'); x.fillStyle = '#c0d8ec'; x.fillRect(0, 7, 16, 1); x.fillRect(0, 15, 16, 1); x.fillRect(7, 0, 1, 7); x.fillRect(3, 8, 1, 7); x.fillRect(12, 8, 1, 7); break;
     }
     return c;
   }
@@ -167,6 +384,11 @@
       head.forEach(function (p) { px(p[0], p[1], col); });
       [[3, 3], [4, 3], [5, 4], [6, 5], [7, 6]].forEach(function (p) { px(p[0], p[1], 'rgba(255,255,255,0.45)'); });
       [[12, 12], [13, 12], [11, 11]].forEach(function (p) { px(p[0], p[1], dark); });
+    } else if (kind === 'armor') {
+      var ac = ARMOR_COLOR[tier] || '#888';
+      x.fillStyle = ac; x.fillRect(3, 3, 10, 10); x.fillRect(1, 3, 3, 5); x.fillRect(12, 3, 3, 5);
+      x.fillStyle = 'rgba(0,0,0,0.3)'; x.fillRect(6, 3, 4, 2); x.fillRect(3, 12, 10, 1);
+      x.fillStyle = 'rgba(255,255,255,0.45)'; x.fillRect(4, 5, 2, 6);
     } else {
       for (i = 0; i < 10; i++) { px(4 + i, 11 - i, col); px(5 + i, 11 - i, col); px(4 + i, 12 - i, 'rgba(0,0,0,0.25)'); }
       for (i = 0; i < 9; i++) px(5 + i, 10 - i, 'rgba(255,255,255,0.5)');
@@ -186,9 +408,17 @@
     else if (key === 'apple') {
       x.fillStyle = '#e8283a'; x.fillRect(4, 5, 8, 8); x.fillRect(3, 6, 10, 6); x.fillRect(5, 13, 6, 1);
       x.fillStyle = '#ff7080'; x.fillRect(5, 6, 2, 2); x.fillStyle = '#6a4a22'; x.fillRect(8, 2, 1, 3); x.fillStyle = '#3fae45'; x.fillRect(9, 2, 3, 2);
+    } else if (key === 'star') {
+      x.fillStyle = '#ffd23a'; x.beginPath();
+      for (var si = 0; si < 10; si++) { var sa = -Math.PI / 2 + si * Math.PI / 5, sr = si % 2 ? 3 : 7; x.lineTo(8 + Math.cos(sa) * sr, 8.5 + Math.sin(sa) * sr); }
+      x.closePath(); x.fill(); x.fillStyle = '#fff7b0'; x.fillRect(7, 5, 2, 2);
+    } else if (key === 'pie') {
+      x.fillStyle = '#d08a3a'; x.fillRect(2, 8, 12, 5); x.fillStyle = '#f0b860'; x.fillRect(2, 7, 12, 2); x.fillStyle = '#ff8a1f'; x.fillRect(4, 9, 2, 2); x.fillRect(9, 10, 2, 2); x.fillStyle = '#8a5020'; x.fillRect(2, 13, 12, 1);
+    } else if (key === 'stew') {
+      x.fillStyle = '#7a4a22'; x.fillRect(2, 8, 12, 5); x.fillRect(3, 13, 10, 1); x.fillStyle = '#c86a3a'; x.fillRect(3, 7, 10, 2); x.fillStyle = '#e8d8b0'; x.fillRect(5, 7, 2, 1); x.fillRect(9, 7, 2, 1);
     } else {
-      var map = { coal: ['#1c1c22', '#555560'], iron: ['#d9a77c', '#fbe3c8'], gold: ['#ffd23a', '#fff7b0'], diamond: ['#3fe6dc', '#e0fffd'] }[key] || ['#ccc', '#fff'];
-      if (key === 'diamond') {
+      var map = { coal: ['#1c1c22', '#555560'], iron: ['#d9a77c', '#fbe3c8'], gold: ['#ffd23a', '#fff7b0'], diamond: ['#3fe6dc', '#e0fffd'], copper: ['#e0783a', '#ffc08a'], gem: ['#a04af0', '#e6c4ff'] }[key] || ['#ccc', '#fff'];
+      if (key === 'diamond' || key === 'gem') {
         x.fillStyle = map[0]; x.fillRect(5, 3, 6, 2); x.fillRect(3, 5, 10, 3); x.fillRect(4, 8, 8, 2); x.fillRect(5, 10, 6, 1); x.fillRect(6, 11, 4, 1); x.fillRect(7, 12, 2, 1);
         x.fillStyle = map[1]; x.fillRect(5, 4, 2, 1); x.fillRect(4, 6, 2, 1);
       } else if (key === 'coal') {
@@ -254,10 +484,15 @@
         case 'night': tone(330, 220, 0.5, 'triangle', 0.07); tone(247, 165, 0.7, 'triangle', 0.07, 0.35); break;
         case 'dawn': [392, 523, 659].forEach(function (f, i) { tone(f, f, 0.3, 'sine', 0.06, i * 0.18); }); break;
         case 'poof': noise(0.18, 0.06, 2200); break;
+        case 'level': [523, 659, 784, 1047, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.14, 'triangle', 0.08, i * 0.09); }); break;
+        case 'ore': noise(0.1, 0.08, 900); tone(1200, 1800, 0.12, 'sine', 0.06, 0.04); break;
+        case 'trade': tone(660, 880, 0.1, 'sine', 0.06); tone(880, 1175, 0.12, 'sine', 0.06, 0.1); break;
+        case 'biome': [440, 554, 659, 880].forEach(function (f, i) { tone(f, f, 0.22, 'sine', 0.06, i * 0.12); }); break;
       }
     } catch (e) {}
   }
 
+  /* ---------- world generation ---------- */
   /* ---------- world generation ---------- */
   function smoothNoise(rng, n) {
     var a = []; for (var i = 0; i < n + 2; i++) a.push(rng());
@@ -266,7 +501,9 @@
       return a[i0] * (1 - t) + a[i0 + 1] * t;
     };
   }
-  function generate(seed) {
+  // The classic Block Quest 1 world (360 x 72). Kept exactly so old saves keep their builds: it becomes the west end of the big world.
+  function generateV1(seed) {
+    var W = W1, H = H1;
     var rng = mulberry32(seed), world = new Uint8Array(W * H), surf = new Array(W), x, y, i;
     function idx(a, b) { return b * W + a; }
     var n1 = smoothNoise(rng, W / 40 + 4), n2 = smoothNoise(rng, W / 14 + 4), n3 = smoothNoise(rng, W / 5 + 4);
@@ -301,7 +538,7 @@
     for (i = 0; i < 95; i++) {
       var wx = 6 + rng() * (W - 12), wy = 0, ang = rng() * 6.283, len = 70 + rng() * 140;
       wx = Math.floor(wx); wy = surf[wx] + 8 + rng() * (H - surf[wx] - 16);
-      for (var st = 0; st < len; st++) {
+      for (var stp = 0; stp < len; stp++) {
         ang += (rng() - 0.5) * 0.9; wx += Math.cos(ang) * 1.1; wy += Math.sin(ang) * 0.7;
         if (wy < surf[clamp(Math.round(wx), 0, W - 1)] + 5) { wy += 1; ang = Math.abs(ang); }
         if (wy > H - 6) { wy -= 1; ang = -Math.abs(ang); }
@@ -341,6 +578,197 @@
     return { world: world, surf: surf };
   }
 
+  var LEGACY_W = W1 - 1;   // columns 0..358 come from the classic world in migrated saves
+  var TRADES = [
+    { give: { dirt: 8 }, get: { apple: 2 } }, { give: { coal: 3 }, get: { torch: 8 } }, { give: { copper: 3 }, get: { iron: 1 } },
+    { give: { iron: 3 }, get: { gold: 1 } }, { give: { gold: 3 }, get: { diamond: 1 } }, { give: { diamond: 2 }, get: { gem: 1 } },
+    { give: { cobble: 10 }, get: { glass: 4 } }, { give: { apple: 2 }, get: { pie: 1 } }, { give: { leaves: 6 }, get: { flower_b: 2 } },
+    { give: { sand: 8 }, get: { cactus: 2, sandstone: 4 } }, { give: { gem: 3 }, get: { star: 1 } }, { give: { wood: 4 }, get: { lantern: 2 } },
+    { give: { stick: 6 }, get: { copper: 2 } }, { give: { planks: 6 }, get: { bookshelf: 1 } }, { give: { mushroom: 3 }, get: { stew: 2 } },
+    { give: { snow: 6 }, get: { snowbrick: 6 } }, { give: { pumpkin: 2 }, get: { jacko: 2 } }, { give: { flower_r: 2 }, get: { paint_r: 6 } }
+  ];
+  var TRADER_NAMES = ['Mo', 'Pip', 'Lulu', 'Bo', 'Kiki', 'Tumble', 'Nori', 'Bix', 'Daisy', 'Ollie', 'Zuzu', 'Pepper'];
+  function villageTrades(seed, k) {
+    var r = mulberry32((seed ^ (k * 2654435761)) >>> 0), list = [], pool = TRADES.map(function (t, i) { return i; });
+    list.push(k % 2 ? 1 : 0); pool.splice(pool.indexOf(list[0]), 1);
+    while (list.length < 5) { var j = (r() * pool.length) | 0; list.push(pool[j]); pool.splice(j, 1); }
+    return list;
+  }
+
+  // Block Quest 2 world: 4096 x 96 with biomes, deep layers, caves, villages and hidden chests.
+  function generate(seed, legacy) {
+    var rng = mulberry32((seed ^ 0x5bd1e995) >>> 0), world = new Uint8Array(W * H), surf = new Array(W), biome = new Uint8Array(W), x, y, i;
+    function idx(a, b) { return b * W + a; }
+    var n1 = smoothNoise(rng, W / 40 + 4), n2 = smoothNoise(rng, W / 14 + 4), n3 = smoothNoise(rng, W / 5 + 4), n4 = smoothNoise(rng, W / 9 + 4);
+    // biome zones: home forest, then meadow / desert / snow in a shuffled order, then random (ocean allowed)
+    var zones = [[0, 340, 0]], first = [1, 2, 3];
+    for (i = 2; i > 0; i--) { var j0 = (rng() * (i + 1)) | 0, tmp = first[i]; first[i] = first[j0]; first[j0] = tmp; }
+    var zx = 340, prev = 0, zi = 0;
+    while (zx < W) {
+      var bz = zi < 3 ? first[zi] : (function () { var c; do { c = (rng() * 5) | 0; } while (c === prev); return c; })();
+      var len = bz === 4 ? 60 + rng() * 50 : 150 + rng() * 140;
+      zones.push([zx, Math.min(W, Math.round(zx + len)), bz]); prev = bz; zx = Math.round(zx + len); zi++;
+    }
+    function hfun(b, x) {
+      var a = n1(x / 40) - 0.5, c = n2(x / 14) - 0.5, d = n3(x / 5) - 0.5;
+      if (b === 1) return 25 + a * 6 + c * 3;
+      if (b === 2) return 26 + a * 8 + c * 5 + d;
+      if (b === 3) return 20 + a * 22 + c * 8 + d * 2;
+      if (b === 4) return SEA + 7 + c * 4;
+      return 25 + a * 14 + c * 6 + d * 2;
+    }
+    var zk = 0;
+    for (x = 0; x < W; x++) {
+      while (zk < zones.length - 1 && x >= zones[zk][1]) zk++;
+      var z = zones[zk], bb = z[2], h = hfun(bb, x), dl = x - z[0], dr = z[1] - x, t;
+      if (dl < 10 && zk > 0) { t = 0.5 + dl / 20; t = t * t * (3 - 2 * t); h = h * t + hfun(zones[zk - 1][2], x) * (1 - t); }
+      else if (dr < 10 && zk < zones.length - 1) { t = 0.5 + dr / 20; t = t * t * (3 - 2 * t); h = h * t + hfun(zones[zk + 1][2], x) * (1 - t); }
+      var sd = Math.abs(x - SPAWN_X), sb = clamp((sd - 6) / 18, 0, 1); sb = sb * sb * (3 - 2 * sb);
+      h = 24.5 * (1 - sb) + h * sb;
+      biome[x] = bb;
+      surf[x] = clamp(Math.round(h), 9, SEA + 10);
+    }
+    var old = null;
+    if (legacy) {
+      old = generateV1(seed);
+      for (x = 0; x < LEGACY_W; x++) { surf[x] = old.surf[x]; biome[x] = 0; }
+      for (x = LEGACY_W; x < LEGACY_W + 30 && x < W; x++) { var tt = (x - LEGACY_W + 1) / 31; tt = tt * tt * (3 - 2 * tt); surf[x] = Math.round(old.surf[LEGACY_W - 1] * (1 - tt) + surf[x] * tt); }
+    }
+    for (x = 0; x < W; x++) {
+      var s = surf[x], b = biome[x], dirtD = 3 + ((rng() * 3) | 0), under = s > SEA - 1, deepY = Math.round(70 + (n4(x / 9) - 0.5) * 6);
+      for (y = s; y < H; y++) {
+        var id;
+        if (y >= H - 1) id = BEDROCK;
+        else if (y >= H - 2) id = rng() < 0.5 ? BEDROCK : DEEP;
+        else if (y === s) id = under ? (b === 0 && x < 340 ? DIRT : SAND) : b === 2 ? SAND : b === 3 ? SNOW : GRASS;
+        else if (y < s + dirtD) id = (b === 2 || b === 4 || (under && x >= 340)) ? SAND : DIRT;
+        else if (b === 2 && y < s + dirtD + 4) id = SANDSTONE;
+        else id = y >= deepY ? DEEP : STONE;
+        world[idx(x, y)] = id;
+      }
+      for (y = SEA; y < s; y++) world[idx(x, y)] = (b === 3 && y === SEA) ? ICE : WATER;
+    }
+    function carve(cx, cy, r) {
+      for (var yy = Math.floor(cy - r); yy <= Math.ceil(cy + r); yy++) for (var xx = Math.floor(cx - r); xx <= Math.ceil(cx + r); xx++) {
+        if (xx < 2 || xx >= W - 2 || yy < 0 || yy >= H - 3) continue;
+        if (yy < surf[xx] + 4) continue;
+        if ((xx - cx) * (xx - cx) + (yy - cy) * (yy - cy) > r * r) continue;
+        var bk = world[idx(xx, yy)]; if (bk !== BEDROCK && bk !== WATER) world[idx(xx, yy)] = AIR;
+      }
+    }
+    var nW = Math.round(W * 95 / 360);
+    for (i = 0; i < nW; i++) {
+      var wx = Math.floor(6 + rng() * (W - 12)), wy, ang = rng() * 6.283, ln = 70 + rng() * 150;
+      wy = surf[wx] + 8 + rng() * (H - surf[wx] - 14);
+      for (var stp = 0; stp < ln; stp++) {
+        ang += (rng() - 0.5) * 0.9; wx += Math.cos(ang) * 1.1; wy += Math.sin(ang) * 0.7;
+        if (wy < surf[clamp(Math.round(wx), 0, W - 1)] + 5) { wy += 1; ang = Math.abs(ang); }
+        if (wy > H - 5) { wy -= 1; ang = -Math.abs(ang); }
+        carve(wx, wy, 1.1 + rng() * 1.2);
+      }
+    }
+    var nC = Math.round(W * 30 / 360);
+    for (i = 0; i < nC; i++) { var rx = 10 + rng() * (W - 20); carve(rx, surf[Math.floor(rx)] + 14 + rng() * (H - surf[Math.floor(rx)] - 22), 3 + rng() * 3); }
+    function vein(type, count, y0, y1, size) {
+      for (var k = 0; k < count; k++) {
+        var vx = 3 + ((rng() * (W - 6)) | 0), lo = Math.max(y0, surf[vx] + 3), vy = Math.floor(lo + rng() * Math.max(1, y1 - lo));
+        if (vy >= H - 2 || vy < lo) continue;
+        var n = size + ((rng() * 3) | 0);
+        for (var j = 0; j < n; j++) {
+          if (vx > 1 && vx < W - 1 && vy > 0 && vy < H - 2) { var cur = world[idx(vx, vy)]; if (cur === STONE || cur === DEEP) world[idx(vx, vy)] = type; }
+          vx += ((rng() * 3) | 0) - 1; vy += ((rng() * 3) | 0) - 1;
+        }
+      }
+    }
+    var sc = W / 360;
+    vein(COAL, Math.round(300 * sc), 20, 72, 6);
+    vein(COPPER, Math.round(170 * sc), 28, 80, 5);
+    vein(IRON, Math.round(170 * sc), 36, 90, 4);
+    vein(GOLD, Math.round(80 * sc), 50, 93, 3);
+    vein(GEM, Math.round(45 * sc), 66, 93, 3);
+    vein(DIAMOND, Math.round(55 * sc), 60, 93, 2);
+    vein(CRYSTAL, Math.round(14 * sc), 84, 94, 1);
+    // surface life: trees, pines, cacti, flowers, mushrooms, pumpkins
+    function tree(tx, sx, pine) {
+      var th = (pine ? 5 : 4) + ((rng() * 2) | 0), top = sx - th, ly, lx;
+      for (var yy = sx - 1; yy >= top; yy--) world[idx(tx, yy)] = WOOD;
+      if (pine) {
+        for (ly = top - 2; ly <= top + 3; ly++) { var hw = ly <= top - 1 ? 0 : ly <= top + 1 ? 1 : 2; for (lx = tx - hw; lx <= tx + hw; lx++) if (lx > 0 && lx < W - 1 && ly >= 0 && world[idx(lx, ly)] === AIR) world[idx(lx, ly)] = PINE; }
+      } else {
+        for (ly = top - 2; ly <= top + 1; ly++) { var half = (ly === top - 2) ? 1 : 2; for (lx = tx - half; lx <= tx + half; lx++) if (lx > 0 && lx < W - 1 && ly >= 0 && world[idx(lx, ly)] === AIR) world[idx(lx, ly)] = LEAVES; }
+      }
+    }
+    var startX = legacy ? LEGACY_W + 2 : 4, tx = startX;
+    while (tx < W - 5) {
+      var sx = surf[tx], bt = biome[tx], topB = world[idx(tx, sx)], free = world[idx(tx, sx - 1)] === AIR && sx < SEA;
+      if (!free || Math.abs(tx - SPAWN_X) <= 2) { tx++; continue; }
+      if (bt === 0 && topB === GRASS) {
+        if (rng() < 0.33) { tree(tx, sx, false); tx += 4 + ((rng() * 5) | 0); continue; }
+        var rf = rng(); if (rf < 0.08) world[idx(tx, sx - 1)] = MUSHROOM; else if (rf < 0.14) world[idx(tx, sx - 1)] = rng() < 0.5 ? FLOWER_R : FLOWER_Y; else if (rf < 0.15) world[idx(tx, sx - 1)] = PUMPKIN;
+      } else if (bt === 1 && topB === GRASS) {
+        if (rng() < 0.04) { tree(tx, sx, false); tx += 4; continue; }
+        var rm = rng(); if (rm < 0.4) world[idx(tx, sx - 1)] = rm < 0.17 ? FLOWER_R : rm < 0.34 ? FLOWER_Y : FLOWER_B; else if (rm < 0.44) world[idx(tx, sx - 1)] = PUMPKIN;
+      } else if (bt === 2 && topB === SAND) {
+        if (rng() < 0.12) { var ch = 1 + ((rng() * 3) | 0); for (var cy2 = 1; cy2 <= ch; cy2++) world[idx(tx, sx - cy2)] = CACTUS; tx += 3; continue; }
+      } else if (bt === 3 && topB === SNOW) {
+        if (rng() < 0.28) { tree(tx, sx, true); tx += 4 + ((rng() * 5) | 0); continue; }
+      }
+      tx += 1;
+    }
+    // villages: flattened plot with huts, a trader, a lantern post and a chest
+    var villages = [], vk = 0;
+    for (var vx = 520 + ((rng() * 80) | 0); vx < W - 60; vx += 380 + ((rng() * 220) | 0)) {
+      var vb = biome[vx], vb2 = biome[vx + 26];
+      if (vb === 4 || vb2 === 4) { vx -= 200; if (vk > 99) break; vk++; continue; }
+      var hs = []; for (x = vx; x < vx + 26; x++) hs.push(surf[x]); hs.sort(function (a, c) { return a - c; });
+      var h0 = Math.min(hs[13], SEA - 2);
+      var topId = vb === 2 ? SAND : vb === 3 ? SNOW : GRASS, wall = vb === 2 ? SANDSTONE : vb === 3 ? SNOWBRICK : PLANKS, roof = vb === 2 ? SANDSTONE : vb === 3 ? STONEBRICK : BRICK;
+      for (x = vx - 2; x < vx + 28; x++) {
+        for (y = Math.max(0, h0 - 14); y < h0; y++) world[idx(x, y)] = AIR;
+        for (y = h0; y < h0 + 5; y++) { var cur2 = world[idx(x, y)]; if (y === h0) world[idx(x, y)] = topId; else if (cur2 === AIR || cur2 === WATER || cur2 === LEAVES || cur2 === WOOD || cur2 === PINE || cur2 === CACTUS) world[idx(x, y)] = vb === 2 ? SAND : DIRT; }
+        surf[x] = h0;
+      }
+      var huts = [vx + 1, vx + 15];
+      huts.forEach(function (x0, hi) {
+        var yy;
+        for (yy = h0 - 4; yy <= h0 - 1; yy++) { world[idx(x0, yy)] = wall; world[idx(x0 + 7, yy)] = wall; }
+        for (var rx2 = x0 - 1; rx2 <= x0 + 8; rx2++) world[idx(rx2, h0 - 5)] = roof;
+        for (rx2 = x0 + 1; rx2 <= x0 + 6; rx2++) world[idx(rx2, h0 - 6)] = roof;
+        world[idx(x0, h0 - 1)] = AIR; world[idx(x0, h0 - 2)] = AIR;               // door
+        world[idx(x0 + 7, h0 - 3)] = GLASS;                                      // window
+        world[idx(x0 + 3, h0 - 4)] = LANTERN;
+        if (hi === 0) world[idx(x0 + 6, h0 - 1)] = BOOKSHELF; else world[idx(x0 + 5, h0 - 1)] = CHEST;
+      });
+      // garden + lantern post between the huts
+      world[idx(vx + 11, h0 - 1)] = PLANKS; world[idx(vx + 11, h0 - 2)] = PLANKS; world[idx(vx + 11, h0 - 3)] = LANTERN;
+      if (vb !== 2 && vb !== 3) { world[idx(vx + 10, h0 - 1)] = PUMPKIN; world[idx(vx + 12, h0 - 1)] = FLOWER_R; world[idx(vx + 13, h0 - 1)] = FLOWER_Y; }
+      var tid = villages.length;
+      villages.push({ id: tid, x: vx, w: 26, y: h0, biome: vb, npc: { x: vx + 1 + 4.5, y: h0, name: TRADER_NAMES[(seed + tid * 7) % TRADER_NAMES.length] }, trades: villageTrades(seed, tid) });
+    }
+    // hidden cave chests
+    var nChest = Math.round(W / 85);
+    for (i = 0; i < nChest * 6 && nChest > 0; i++) {
+      var cx2 = 380 + ((rng() * (W - 400)) | 0), cy3 = 40 + ((rng() * (H - 44)) | 0);
+      if (world[idx(cx2, cy3)] === AIR && world[idx(cx2, cy3 - 1)] === AIR && world[idx(cx2, cy3 + 1)] !== AIR && world[idx(cx2, cy3 + 1)] !== WATER) { world[idx(cx2, cy3)] = CHEST; nChest--; }
+    }
+    for (y = 0; y < H; y++) { world[idx(0, y)] = BEDROCK; world[idx(W - 1, y)] = BEDROCK; }
+    if (old) {
+      for (y = 0; y < H1 - 2; y++) for (x = 0; x < LEGACY_W; x++) world[idx(x, y)] = old.world[y * W1 + x];
+    }
+    return { world: world, surf: surf, biome: biome, villages: villages, zones: zones };
+  }
+  // loot for chests that come with the world (caves / villages): deeper = better
+  function chestLoot(seed, x, y) {
+    var r = mulberry32((seed ^ (x * 73856093) ^ (y * 19349663)) >>> 0), d = y, loot = {};
+    function add(k, n) { loot[k] = (loot[k] || 0) + n; }
+    add('apple', 2 + ((r() * 3) | 0)); add('torch', 3 + ((r() * 4) | 0));
+    if (d < 55) { add(r() < 0.5 ? 'copper' : 'coal', 3 + ((r() * 3) | 0)); add('iron', 1 + ((r() * 2) | 0)); }
+    else if (d < 75) { add('iron', 2 + ((r() * 2) | 0)); add('gold', 1 + ((r() * 2) | 0)); if (r() < 0.35) add('diamond', 1); }
+    else { add('gold', 2); add(r() < 0.5 ? 'diamond' : 'gem', 1 + ((r() * 2) | 0)); if (r() < 0.25) add('star', 1); }
+    if (r() < 0.4) add('pie', 1);
+    return loot;
+  }
+
   /* ---------- game state ---------- */
   var G = null;
   var UI = null;
@@ -349,18 +777,20 @@
   var keys = {};
   var built = false;
 
-  function newGame(seed) {
-    var gen = generate(seed);
-    var spawnX = (W >> 1) + 0.5;
+  function freshStats() { return { broken: 0, placed: 0, kills: 0, nights: 0, deepest: 0, walked: 0, ate: 0, trades: 0, chests: 0, villages: 0, sand: 0, farthest: 0, biomes: {} }; }
+  function newGame(seed, legacy) {
+    var gen = generate(seed, !!legacy);
+    var spawnX = SPAWN_X + 0.5;
     var g = {
-      seed: seed, world: gen.world, base: new Uint8Array(gen.world), surf: gen.surf,
-      inv: {}, pick: 0, sword: 0, sel: 0, flags: {}, stats: { broken: 0, placed: 0, kills: 0, nights: 0, deepest: 0 }, goals: {},
-      t: 0.02, day: 1, muted: false, helpSeen: false,
-      spawn: { x: spawnX, y: gen.surf[W >> 1] },
-      player: { x: spawnX, y: gen.surf[W >> 1], vx: 0, vy: 0, w: 0.7, h: 1.8, face: 1, onGround: false, hp: 10, inv: 0, lastHurt: -99, swing: 0, regen: 0, anim: 0, inWater: false },
+      seed: seed, legacy: !!legacy, world: gen.world, base: new Uint8Array(gen.world), surf: gen.surf, biome: gen.biome, villages: gen.villages,
+      inv: {}, pick: 0, sword: 0, armor: 0, sel: 0, hotbar: HOTBAR.slice(), flags: {}, stats: freshStats(), goals: {}, xp: 0, seen: {}, pet: '', skin: 'blue', vseen: {},
+      t: 0.02, day: 1, muted: false, helpSeen: false, welcomed: false,
+      spawn: { x: spawnX, y: gen.surf[SPAWN_X] },
+      player: { x: spawnX, y: gen.surf[SPAWN_X], vx: 0, vy: 0, w: 0.7, h: 1.8, face: 1, onGround: false, hp: 10, inv: 0, lastHurt: -99, swing: 0, regen: 0, anim: 0, inWater: false },
+      petE: { x: spawnX - 1.2, y: gen.surf[SPAWN_X], vy: 0, face: 1, anim: 0 },
       mobs: [], particles: [], floats: [], mining: null, camX: 0, camY: 0, time: 0, mobTimer: 2, caveTimer: 5,
       nightPhase: 0, nightDied: false, wasNight: false, dirty: false, lastSave: 0, paused: false, atkCd: 0, placeCd: 0, hurtFlash: 0, goalTimer: 0,
-      touchMode: 'mine', stars: [], mobSeq: 1
+      touchMode: 'mine', stars: [], mobSeq: 1, lastBiome: -1, walkAcc: 0
     };
     g.camX = g.player.x - 12; g.camY = g.player.y - 8;
     return g;
@@ -373,7 +803,8 @@
     for (i = 0; i < n; i++) if (G.world[i] !== G.base[i]) { edits.push(i, G.world[i]); }
     var p = G.player;
     return {
-      v: 1, seed: G.seed, edits: edits, inv: G.inv, pick: G.pick, sword: G.sword, sel: G.sel, flags: G.flags, stats: G.stats, goals: G.goals,
+      v: 2, gv: GEN_VER, seed: G.seed, legacy: G.legacy ? 1 : 0, edits: edits, inv: G.inv, pick: G.pick, sword: G.sword, armor: G.armor, sel: G.sel, hotbar: G.hotbar,
+      flags: G.flags, stats: G.stats, goals: G.goals, xp: G.xp, seen: G.seen, pet: G.pet, skin: G.skin, vseen: G.vseen, welcomed: !!G.welcomed,
       t: G.t, day: G.day, muted: G.muted, helpSeen: G.helpSeen, px: p.x, py: p.y, hp: p.hp, ts: Date.now()
     };
   }
@@ -403,37 +834,75 @@
     var data = serialize(); data.app = 'BlockQuest'; data.chests = chestStore();
     return JSON.stringify(data);
   }
+  function cleanInv(o) { var inv = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { var v = o[k]; if (ITEM_NAME[k] && Number.isFinite(v) && v > 0) inv[k] = Math.min(99999, Math.floor(v)); }); return inv; }
+  function cleanHotbar(a) { var out = HOTBAR.slice(); if (Array.isArray(a)) for (var i = 0; i < 9; i++) if (typeof a[i] === 'string' && (ITEM_BLOCK[a[i]] || FOOD[a[i]])) out[i] = a[i]; return out; }
+  function cleanSeen(o) { var s = {}; if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (ITEM_NAME[k]) s[k] = 1; }); return s; }
+  function cleanStats(o) {
+    var s = freshStats();
+    if (o && typeof o === 'object') Object.keys(s).forEach(function (k) { if (k === 'biomes') { if (o.biomes && typeof o.biomes === 'object') BIOME_IDS.forEach(function (b) { if (o.biomes[b]) s.biomes[b] = 1; }); } else if (Number.isFinite(o[k])) s[k] = Math.max(0, o[k]); });
+    return s;
+  }
   function validateWorld(d) {
-    if (!d || typeof d !== 'object' || d.v !== 1 || typeof d.seed !== 'number' || !isFinite(d.seed) || !Array.isArray(d.edits) || d.edits.length % 2) return null;
-    var n = W * H, i, e = d.edits;
+    if (!d || typeof d !== 'object' || (d.v !== 1 && d.v !== 2) || typeof d.seed !== 'number' || !isFinite(d.seed) || !Array.isArray(d.edits) || d.edits.length % 2) return null;
+    var n = d.v === 1 ? W1 * H1 : W * H, i, e = d.edits;
     for (i = 0; i < e.length; i += 2) { if (!Number.isInteger(e[i]) || e[i] < 0 || e[i] >= n || !Number.isInteger(e[i + 1]) || (e[i + 1] !== AIR && !BLOCKS[e[i + 1]])) return null; }
-    var inv = {}; if (d.inv && typeof d.inv === 'object') Object.keys(d.inv).forEach(function (k) { var v = d.inv[k]; if (ITEM_NAME[k] && Number.isFinite(v) && v > 0) inv[k] = Math.min(99999, Math.floor(v)); });
     var goals = {}; if (d.goals && typeof d.goals === 'object') GOALS.forEach(function (g) { if (d.goals[g.id]) goals[g.id] = d.goals[g.id]; });
     var num = function (v, lo, hi, def) { return Number.isFinite(v) ? clamp(v, lo, hi) : def; };
-    var chests = {}; if (d.chests && typeof d.chests === 'object') Object.keys(d.chests).forEach(function (k) { if (/^\d+,\d+$/.test(k) && d.chests[k] && typeof d.chests[k] === 'object') chests[k] = d.chests[k]; });
-    return { clean: {
-      v: 1, seed: d.seed, edits: e.slice(), inv: inv, pick: clamp(d.pick | 0, 0, PICK_SPEED.length - 1), sword: clamp(d.sword | 0, 0, SWORD_DMG.length - 1), sel: clamp(d.sel | 0, 0, 8),
-      flags: d.flags && typeof d.flags === 'object' ? d.flags : {}, stats: d.stats && typeof d.stats === 'object' ? d.stats : {}, goals: goals,
+    var chests = {}; if (d.chests && typeof d.chests === 'object') Object.keys(d.chests).forEach(function (k) { if (/^\d+,\d+$/.test(k) && d.chests[k] && typeof d.chests[k] === 'object') chests[k] = cleanInv(d.chests[k]); });
+    var clean = {
+      v: d.v, seed: d.seed, legacy: d.v === 1 ? 1 : (d.legacy ? 1 : 0), edits: e.slice(), inv: cleanInv(d.inv), pick: clamp(d.pick | 0, 0, PICK_SPEED.length - 1), sword: clamp(d.sword | 0, 0, SWORD_DMG.length - 1),
+      armor: clamp(d.armor | 0, 0, ARMOR_BLOCK.length - 1), sel: clamp(d.sel | 0, 0, 8), hotbar: cleanHotbar(d.hotbar),
+      flags: d.flags && typeof d.flags === 'object' ? d.flags : {}, stats: cleanStats(d.stats), goals: goals, xp: num(d.xp, 0, 1e7, 0), seen: cleanSeen(d.seen),
+      pet: PETS.some(function (p) { return p.id === d.pet; }) ? d.pet : '', skin: SKINS.some(function (s) { return s.id === d.skin; }) ? d.skin : 'blue', welcomed: !!d.welcomed,
       t: num(d.t, 0, 1, 0.02), day: clamp(d.day | 0, 1, 99999), muted: !!d.muted, helpSeen: true,
-      px: num(d.px, 2, W - 2, W / 2), py: num(d.py, 2, H - 2, 20), hp: clamp(d.hp | 0, 1, 10), ts: Date.now()
-    }, chests: chests };
+      px: num(d.px, 2, (d.v === 1 ? W1 : W) - 2, SPAWN_X), py: num(d.py, 2, H - 2, 20), hp: clamp(d.hp | 0, 1, 10), ts: Date.now()
+    };
+    if (d.v === 1) { delete clean.xp; delete clean.hotbar; delete clean.seen; }
+    return { clean: clean, chests: chests };
   }
   function applyWorld(v) {
     try { localStorage.setItem(saveKey(), JSON.stringify(v.clean)); localStorage.setItem(saveKey() + '_c', JSON.stringify(v.chests)); } catch (e) { toast('⚠️', 'Couldn’t load that world', 'Browser storage is full or blocked.', 'bq-warn'); return false; }
-    G = loadGame(); G.helpSeen = true; closePanel(); UI.hbSig = ''; UI.craftSig = ''; UI.goalSig = '';
+    G = loadGame(); G.helpSeen = true; closePanel(); UI.hbSig = ''; UI.craftSig = ''; UI.goalSig = ''; UI.gSig = ''; UI.tSig = '';
     if (UI.muteBtn) UI.muteBtn.textContent = G.muted ? '🔇' : '🔊';
     G.camX = G.player.x - 12; G.camY = G.player.y - 8; G.warned1 = !!(global.PlayClock && PlayClock.left() <= PlayClock.WARN_AT);
-    toast('📂', 'World loaded ✓', ''); saveNow(); return true;
+    toast('📂', 'World loaded ✓', ''); saveNow(); afterLoad(); return true;
   }
-  function progressSummary() { return { goals: Object.keys(G.goals).length, total: GOALS.length }; }
+  function progressSummary() { return { goals: Object.keys(G.goals).length, total: GOALS.length, level: levelOf(G.xp || 0) }; }
+  // Fair XP for players who come from Block Quest 1: every finished goal plus a bit for blocks, monsters and nights.
+  function legacyXP(d) {
+    var xp = 0, s = d.stats || {};
+    GOALS.forEach(function (gl) { if (d.goals && d.goals[gl.id]) xp += gl.xp; });
+    xp += Math.min(3000, (s.broken | 0)) + Math.min(1500, (s.kills | 0) * 5) + Math.min(800, (s.nights | 0) * 20);
+    return xp;
+  }
+  function validSave(d) { return d && (d.v === 1 || d.v === 2) && typeof d.seed === 'number' && Array.isArray(d.edits); }
   function loadGame() {
     var raw = null, d = null;
     try { raw = localStorage.getItem(saveKey()); if (raw) d = JSON.parse(raw); } catch (e) { d = null; }
-    if (!d || d.v !== 1 || typeof d.seed !== 'number' || !Array.isArray(d.edits)) return newGame((Math.random() * 1e9) | 0);
-    var g = newGame(d.seed);
-    for (var i = 0; i + 1 < d.edits.length; i += 2) { var ix = d.edits[i]; if (ix >= 0 && ix < g.world.length) g.world[ix] = d.edits[i + 1]; }
-    g.inv = d.inv || {}; g.pick = d.pick | 0; g.sword = d.sword | 0; g.sel = clamp(d.sel | 0, 0, 8);
-    g.flags = d.flags || {}; g.stats = Object.assign(g.stats, d.stats || {}); g.goals = d.goals || {};
+    if (!validSave(d)) { var fresh = newGame((Math.random() * 1e9) | 0, false); fresh.welcomed = true; return fresh; }
+    var g, i, ix;
+    if (d.v === 1) {
+      // Block Quest 1 save: the old 360-wide world becomes the west end of the new big world (same spots, same builds).
+      g = newGame(d.seed, true);
+      for (i = 0; i + 1 < d.edits.length; i += 2) {
+        ix = d.edits[i]; var ox = ix % W1, oy = Math.floor(ix / W1), id = d.edits[i + 1];
+        if (ix >= 0 && ix < W1 * H1 && ox < LEGACY_W && oy < H1 - 2 && (id === AIR || BLOCKS[id])) g.world[oy * W + ox] = id;
+      }
+      g.xp = Math.max(Number(d.xp) || 0, legacyXP(d));
+      g.migrated = true;
+    } else {
+      g = newGame(d.seed, !!d.legacy);
+      for (i = 0; i + 1 < d.edits.length; i += 2) { ix = d.edits[i]; if (ix >= 0 && ix < g.world.length && (d.edits[i + 1] === AIR || BLOCKS[d.edits[i + 1]])) g.world[ix] = d.edits[i + 1]; }
+      g.xp = Number.isFinite(d.xp) ? Math.max(0, d.xp) : 0;
+      g.welcomed = !!d.welcomed;
+    }
+    g.inv = cleanInv(d.inv); g.pick = clamp(d.pick | 0, 0, 4); g.sword = clamp(d.sword | 0, 0, 4); g.armor = clamp(d.armor | 0, 0, 4); g.sel = clamp(d.sel | 0, 0, 8);
+    g.hotbar = cleanHotbar(d.hotbar);
+    g.flags = d.flags && typeof d.flags === 'object' ? d.flags : {}; g.stats = cleanStats(d.stats); g.goals = d.goals && typeof d.goals === 'object' ? d.goals : {};
+    g.seen = cleanSeen(d.seen);
+    if (d.v === 1) Object.keys(g.inv).forEach(function (k) { g.seen[k] = 1; });
+    g.pet = PETS.some(function (p) { return p.id === d.pet; }) ? d.pet : ''; g.skin = SKINS.some(function (s) { return s.id === d.skin; }) ? d.skin : 'blue';
+    g.vseen = d.vseen && typeof d.vseen === 'object' ? d.vseen : {};
     g.t = typeof d.t === 'number' ? d.t : 0.02; g.day = d.day || 1; g.muted = !!d.muted; g.helpSeen = !!d.helpSeen;
     if (typeof d.px === 'number' && typeof d.py === 'number') {
       g.player.x = clamp(d.px, 2, W - 2); g.player.y = clamp(d.py, 2, H - 2);
@@ -441,8 +910,36 @@
       var guard = 0; while (collides(g, g.player) && guard++ < 80) g.player.y -= 1;
     }
     g.player.hp = typeof d.hp === 'number' ? clamp(d.hp | 0, 1, 10) : 10;
+    g.petE.x = g.player.x - 1.2; g.petE.y = g.player.y;
     g.camX = g.player.x - 12; g.camY = g.player.y - 8;
     return g;
+  }
+  // After a load: quietly hand out goals that are already done (no chest pile-up) and say hello to Block Quest 2.
+  function afterLoad() {
+    if (!G) return;
+    var got = 0, xp = 0, lv0 = levelOf(G.xp || 0);
+    var first = !G.welcomed;
+    if (first) {
+      for (var pass = 0; pass < 3; pass++) GOALS.forEach(function (gl) {
+        if (G.goals[gl.id] || !gl.test(G)) return;
+        G.goals[gl.id] = Date.now(); got++; xp += gl.xp;
+        Object.keys(gl.reward).forEach(function (k) { G.inv[k] = (G.inv[k] || 0) + gl.reward[k]; G.seen[k] = 1; });
+      });
+      G.xp = (G.xp || 0) + xp;
+      G.welcomed = true; G.dirty = true;
+      var lv = levelOf(G.xp);
+      if (G.migrated || got || lv > 1) {
+        setTimeout(function () {
+          if (!G || !UI) return;
+          toast('🎉', 'Welcome to Block Quest 2!', 'Your world is 11× bigger now — explore east ➡️', 'bq-goal', 6000);
+          if (got) toast('🏆', 'You already earned ' + got + ' new goal' + (got > 1 ? 's' : '') + '!', 'Rewards are in your backpack. You are level ' + lv + ' ⭐', 'bq-goal', 6000);
+          else if (lv > 1) toast('⭐', 'You start at level ' + lv + '!', 'For everything you did before.', 'bq-goal', 6000);
+        }, 900);
+      }
+      if (opts.onStars && got) { try { opts.onStars(got); } catch (e) {} }
+      if (UI) { UI.gSig = ''; UI.hbSig = ''; }
+    }
+    G.lastLevel = levelOf(G.xp || 0);
   }
 
   /* ---------- world access ---------- */
@@ -478,9 +975,44 @@
     n = n == null ? 1 : n;
     G.inv[key] = (G.inv[key] || 0) + n;
     G.dirty = true;
-    var fl = { wood: 'got_wood', coal: 'got_coal', iron: 'got_iron', gold: 'got_gold', diamond: 'got_diamond' }[key];
+    var fl = { wood: 'got_wood', coal: 'got_coal', iron: 'got_iron', gold: 'got_gold', diamond: 'got_diamond', copper: 'got_copper', gem: 'got_gem', star: 'got_star' }[key];
     if (fl) G.flags[fl] = 1;
-    UI.hbSig = '';
+    if (key === 'sand') G.stats.sand = (G.stats.sand || 0) + n;
+    if (G.seen && !G.seen[key] && ITEM_NAME[key]) { G.seen[key] = 1; discovered(key); }
+    if (UI) UI.hbSig = '';
+  }
+  function discovered(key) {
+    gainXP(XP.discover, true);
+    toast('📖', 'New in your Book: ' + ITEM_NAME[key] + '!', '+' + XP.discover + ' XP', 'bq-book');
+    // new building blocks hop into a free hotbar slot so kids can use them right away
+    if (ITEM_BLOCK[key] && G.hotbar.indexOf(key) < 0) {
+      for (var i = 0; i < AUTO_SLOTS.length; i++) { var s = AUTO_SLOTS[i]; if (!have(G.hotbar[s])) { G.hotbar[s] = key; break; } }
+    }
+  }
+  /* ---------- XP & levels ---------- */
+  function gainXP(n, quiet) {
+    if (!G || !n) return;
+    G.xp = (G.xp || 0) + n; G.dirty = true;
+    var lv = levelOf(G.xp);
+    if (lv > (G.lastLevel || 1)) { var from = G.lastLevel || 1; G.lastLevel = lv; levelUp(lv, from); }
+    if (!quiet && n >= 3) floatText(G.player.x, G.player.y - 2.4, '+' + n + ' XP', '#7ff6ff');
+  }
+  function unlocksBetween(from, to) {
+    var u = [];
+    SKINS.forEach(function (s) { if (s.lvl > from && s.lvl <= to) u.push('👕 ' + s.name + ' outfit'); });
+    PETS.forEach(function (p) { if (p.lvl > from && p.lvl <= to) u.push(p.icon + ' ' + p.name + ' pet'); });
+    RECIPES.forEach(function (r) { if (r.lvl && r.lvl > from && r.lvl <= to) u.push('🔨 ' + r.name.replace(/ x\d+$/, '')); });
+    return u;
+  }
+  function levelUp(lv, from) {
+    sfx('level');
+    var p = G.player, cols = ['#ff4d4d', '#ffe14a', '#4ccf5b', '#4aa6ff', '#ff4fd8', '#00e5ff'];
+    for (var i = 0; i < 6; i++) burst(p.x, p.y - 1.2, cols[i], 8, 7, 6);
+    var u = unlocksBetween(from, lv);
+    toast('⭐', 'Level ' + lv + '!', u.length ? 'Unlocked: ' + u.join(', ') : 'You are getting stronger!', 'bq-goal bq-level', 5200);
+    if (!isTouchUI() && UI && UI.banner) notify('⭐ LEVEL ' + lv + '! ⭐', 2600);
+    if (UI) { UI.gSig = ''; UI.craftSig = ''; }
+    G.levelFlash = 1.6;
   }
   function takeItem(key, n) { if ((G.inv[key] || 0) < n) return false; G.inv[key] -= n; if (G.inv[key] <= 0) delete G.inv[key]; G.dirty = true; UI.hbSig = ''; return true; }
   function have(key) { return G.inv[key] || 0; }
@@ -538,37 +1070,57 @@
   function unlockGoal(goal) {
     G.goals[goal.id] = Date.now();
     sfx('ach');
+    var xpTxt = goal.xp ? ' +' + goal.xp + ' XP' : '';
     if (MP && MP.role === 'client') {
-      toast(goal.icon, 'Goal complete: ' + goal.title + '!', 'Treasure went into your backpack! 🎁 +1 ⭐', 'bq-goal');
+      toast(goal.icon, 'Goal complete: ' + goal.title + '!', 'Treasure went into your backpack! 🎁 +1 ⭐' + xpTxt, 'bq-goal');
       Object.keys(goal.reward).forEach(function (k) { addItem(k, goal.reward[k]); });
     } else {
-      toast(goal.icon, 'Goal complete: ' + goal.title + '!', 'A treasure chest appeared nearby! 🎁 +1 ⭐', 'bq-goal');
+      toast(goal.icon, 'Goal complete: ' + goal.title + '!', 'A treasure chest appeared nearby! 🎁 +1 ⭐' + xpTxt, 'bq-goal');
       spawnChest(goal);
     }
     if (opts.onStars) { try { opts.onStars(1); } catch (e) {} }
-    UI.goalSig = '';
+    UI.goalSig = ''; UI.gSig = '';
+    gainXP(goal.xp, true);
     saveNow();
   }
+  function goalOrder() { return GOALS.map(function (g, i) { return [g.t * 1000 + i, g]; }).sort(function (a, b) { return a[0] - b[0]; }).map(function (a) { return a[1]; }); }
+  var GOALS_SORTED = null;
+  function nextGoal() { GOALS_SORTED = GOALS_SORTED || goalOrder(); for (var i = 0; i < GOALS_SORTED.length; i++) if (!G.goals[GOALS_SORTED[i].id]) return GOALS_SORTED[i]; return null; }
   function checkGoals() {
-    GOALS.forEach(function (goal) { if (!G.goals[goal.id] && goal.test(G)) unlockGoal(goal); });
+    if (G._chk) return;
+    G._chk = true;
+    try { GOALS.forEach(function (goal) { if (!G.goals[goal.id] && goal.test(G)) unlockGoal(goal); }); } finally { G._chk = false; }
   }
   function openChest(x, y) {
-    if (MP && MP.role === 'client') { if (G.placeCd <= 0) { toast('🎁', 'That’s ' + MP.hostName + '’s treasure!', 'Finish goals to earn your own.', 'bq-warn'); G.placeCd = 0.8; } return; }
+    var natural = G.base[y * W + x] === CHEST;
+    if (MP && MP.role === 'client') {
+      if (natural) { if (G.placeCd <= 0) { mpSend({ t: 'chest', x: x, y: y }); G.placeCd = 0.6; } return; }
+      if (G.placeCd <= 0) { toast('🎁', 'That’s ' + MP.hostName + '’s treasure!', 'Finish goals to earn your own.', 'bq-warn'); G.placeCd = 0.8; } return;
+    }
     var key = x + ',' + y, loot = (G.chests && G.chests[key]);
     if (!loot) { try { var all = JSON.parse(localStorage.getItem(saveKey() + '_c') || '{}'); loot = all[key]; } catch (e) {} }
+    var hidden = false;
+    if (!loot && natural) { loot = chestLoot(G.seed, x, y); hidden = true; }
     if (!loot) loot = { apple: 2, torch: 2, planks: 4 };
     setB(G, x, y, AIR);
     if (G.chests) delete G.chests[key];
     try { var all2 = JSON.parse(localStorage.getItem(saveKey() + '_c') || '{}'); delete all2[key]; localStorage.setItem(saveKey() + '_c', JSON.stringify(all2)); } catch (e) {}
-    Object.keys(loot).forEach(function (k, i) { addItem(k, loot[k]); floatText(x + 0.5, y - i * 0.5, '+' + loot[k] + ' ' + ITEM_NAME[k], '#ffe36a'); });
+    giveLoot(x, y, loot, hidden);
+  }
+  function giveLoot(x, y, loot, hidden) {
+    Object.keys(loot).forEach(function (k, i) { if (!ITEM_NAME[k]) return; addItem(k, loot[k]); floatText(x + 0.5, y - i * 0.5, '+' + loot[k] + ' ' + ITEM_NAME[k], '#ffe36a'); });
     sfx('chest');
     burst(x + 0.5, y + 0.5, '#ffe36a', 30, 6, 6);
-    toast('🎁', 'Treasure!', rewardLabel(loot));
+    if (hidden) { G.stats.chests = (G.stats.chests || 0) + 1; gainXP(XP.chest); toast('🗝️', 'Hidden treasure!', rewardLabel(loot)); }
+    else toast('🎁', 'Treasure!', rewardLabel(loot));
+    checkGoals();
   }
-
   /* ---------- crafting ---------- */
+  function playerLevel() { return levelOf(G.xp || 0); }
+  function toolLevel(kind) { return kind === 'pick' ? G.pick : kind === 'sword' ? G.sword : G.armor; }
   function canCraft(r) {
-    if (r.tool && (r.tool === 'pick' ? G.pick : G.sword) >= r.tier) return false;
+    if (r.tool && toolLevel(r.tool) >= r.tier) return false;
+    if (r.lvl && playerLevel() < r.lvl) return false;
     return Object.keys(r.cost).every(function (k) { return have(k) >= r.cost[k]; });
   }
   function craft(id) {
@@ -577,16 +1129,17 @@
     Object.keys(r.cost).forEach(function (k) { takeItem(k, r.cost[k]); });
     if (r.tool === 'pick') G.pick = Math.max(G.pick, r.tier);
     else if (r.tool === 'sword') G.sword = Math.max(G.sword, r.tier);
+    else if (r.tool === 'armor') G.armor = Math.max(G.armor || 0, r.tier);
     else Object.keys(r.out).forEach(function (k) { addItem(k, r.out[k]); });
     if (r.id === 'torch') G.flags.made_torch = 1;
     G.dirty = true;
     sfx('craft');
-    toast(r.tool ? (r.tool === 'pick' ? '⛏️' : '⚔️') : '🔨', 'Crafted ' + r.name + '!', '');
-    UI.craftSig = '';
+    toast(r.tool ? (r.tool === 'pick' ? '⛏️' : r.tool === 'sword' ? '⚔️' : '🛡️') : '🔨', 'Crafted ' + r.name + '!', r.xp ? '+' + r.xp + ' XP' : '');
+    UI.craftSig = ''; UI.tSig = '';
+    gainXP(r.xp || 1, true);
     checkGoals();
     return true;
   }
-
   /* ---------- actions: mining / placing / attacking ---------- */
   function playerCenter() { return { x: G.player.x, y: G.player.y - 0.9 }; }
   function inReach(tx, ty) { var c = playerCenter(), dx = tx + 0.5 - c.x, dy = ty + 0.5 - c.y; return Math.sqrt(dx * dx + dy * dy) <= REACH; }
@@ -614,7 +1167,7 @@
     var dir = m.x >= G.player.x ? 1 : -1;
     G.player.face = dir;
     sfx('hit');
-    burst(m.x, m.y - m.h / 2, m.type === 'slime' ? '#7be36a' : '#b5d96a', 8, 4);
+    burst(m.x, m.y - m.h / 2, mobColor(m), 8, 4);
     floatText(m.x, m.y - m.h - 0.2, '-' + dmg, '#ff7777');
     m.hurtT = 0.3;
     if (MP && MP.role === 'client') { m.hp = Math.max(0, m.hp - dmg); mpSend({ t: 'hit', id: m.id, d: dmg }); return; } // the host decides
@@ -624,22 +1177,30 @@
   }
   function killMob(m) {
     var i = G.mobs.indexOf(m); if (i >= 0) G.mobs.splice(i, 1);
-    if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: m.id, by: 0, x: r2(m.x), y: r2(m.y), ty: m.type === 'slime' ? 1 : 0 });
+    if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: m.id, by: 0, x: r2(m.x), y: r2(m.y), ty: MOB_TYPES.indexOf(m.type) });
     rewardKill(m);
   }
   function rewardKill(m) {
     G.stats.kills++; G.dirty = true;
-    burst(m.x, m.y - m.h / 2, m.type === 'slime' ? '#7be36a' : '#6fbf55', 18, 5);
+    burst(m.x, m.y - m.h / 2, mobColor(m), 18, 5);
     sfx('poof');
     var r = Math.random();
     if (r < 0.45) { addItem('apple', 1); floatText(m.x, m.y - 1, '+1 Apple', '#ff8a8a'); }
     else if (r < 0.75) { addItem('stick', 1 + ((Math.random() * 2) | 0)); floatText(m.x, m.y - 1, '+Sticks', '#e8c590'); }
     else if (r < 0.9) { addItem('coal', 1); floatText(m.x, m.y - 1, '+1 Coal', '#ccc'); }
+    else { addItem(m.type === 'cslime' ? 'gem' : 'copper', 1); floatText(m.x, m.y - 1, m.type === 'cslime' ? '+1 Amethyst' : '+1 Copper', '#ffb07a'); }
+    gainXP(m.xpv || XP.kill);
     checkGoals();
   }
+  function mobColor(m) { return m.type === 'slime' ? '#7be36a' : m.type === 'cslime' ? '#c08aff' : '#6fbf55'; }
   function hurtPlayer(n, fromX) {
     var p = G.player;
     if (p.inv > 0 || G.paused) return;
+    if ((G.armor || 0) > 0 && Math.random() < ARMOR_BLOCK[G.armor]) {
+      p.inv = 0.7; p.vx = (p.x < fromX ? -1 : 1) * 3; p.vy = -3;
+      sfx('block'); burst(p.x, p.y - 1, ARMOR_COLOR[G.armor], 8, 3); floatText(p.x, p.y - 2.1, '🛡️ Blocked!', ARMOR_COLOR[G.armor]);
+      return;
+    }
     p.hp -= n; p.inv = 1.1; p.lastHurt = G.time; G.hurtFlash = 0.35;
     p.vx = (p.x < fromX ? -1 : 1) * 6; p.vy = -6;
     sfx('hurt');
@@ -683,29 +1244,32 @@
     if (G.mining.p >= G.mining.need) breakBlock(tx, ty);
   }
   function breakBlock(tx, ty) {
-    var b = getB(G, tx, ty), def = BLOCKS[b];
+    var b = getB(G, tx, ty), def = BLOCKS[b], natural = G.base[ty * W + tx] === b;
     setB(G, tx, ty, AIR); G.mining = null; G.stats.broken++;
     if (MP && MP.role === 'client') mpSend({ t: 'brk', x: tx, y: ty });
-    sfx('break');
+    sfx(def.ore ? 'ore' : 'break');
     burst(tx + 0.5, ty + 0.5, blockColor(b), def.ore ? 16 : 10, 4);
     if (def.ore) burst(tx + 0.5, ty + 0.5, '#ffffff', 6, 3, 2);
     var drop = def.drop;
-    if (b === LEAVES) { var r = Math.random(); drop = r < 0.55 ? 'leaves' : r < 0.8 ? 'stick' : r < 0.9 ? 'apple' : null; }
+    if (b === LEAVES || b === PINE) { var r = Math.random(); drop = r < 0.55 ? 'leaves' : r < 0.8 ? 'stick' : r < 0.9 ? 'apple' : null; }
     if (drop) { addItem(drop, 1); sfx('pickup'); floatText(tx + 0.5, ty, '+1 ' + ITEM_NAME[drop], def.ore ? '#7ff6ff' : '#fff'); }
-    // a torch on top of a broken block would float — pop it
-    var above = getB(G, tx, ty - 1);
-    if (above === TORCH && !isSolid(G, tx - 1, ty - 1) && !isSolid(G, tx + 1, ty - 1)) { setB(G, tx, ty - 1, AIR); addItem('torch', 1); }
+    if (natural) gainXP(def.xp || 1);
+    // a torch / flower on top of a broken block would float — pop it
+    var above = getB(G, tx, ty - 1), ad = BLOCKS[above];
+    if (ad && (above === TORCH || ad.deco) && !isSolid(G, tx - 1, ty - 1) && !isSolid(G, tx + 1, ty - 1)) { setB(G, tx, ty - 1, AIR); if (ad.drop) addItem(ad.drop, 1); }
     checkGoals();
   }
+  function curItem() { return G.hotbar[G.sel]; }
   function placeBlock(tx, ty) {
-    var key = HOTBAR[G.sel];
-    if (key === 'apple') { eat(); return true; }
+    var key = curItem();
+    if (FOOD[key]) { eat(); return true; }
     if (!have(key)) { if (G.placeCd <= 0) { toast('🎒', 'You have no ' + ITEM_NAME[key] + '!', 'Mine or craft some first.', 'bq-warn'); G.placeCd = 0.6; } return false; }
     var cur = getB(G, tx, ty);
     if (cur !== AIR && cur !== WATER) return false;
     if (!inReach(tx, ty)) return false;
     var p = G.player;
     var id = ITEM_BLOCK[key];
+    if (!id) return false;
     if (BLOCKS[id].solid) {
       var box = { x: p.x, y: p.y, w: p.w, h: p.h };
       if (tx + 1 > box.x - box.w / 2 && tx < box.x + box.w / 2 && ty + 1 > box.y - box.h && ty < box.y) return false;
@@ -715,15 +1279,18 @@
     setB(G, tx, ty, id); takeItem(key, 1); G.stats.placed++;
     if (MP && MP.role === 'client') mpSend({ t: 'plc', x: tx, y: ty, id: id });
     sfx('place'); p.swing = 0.2;
+    burst(tx + 0.5, ty + 0.9, 'rgba(255,255,255,0.8)', 4, 1.5, 2);
     checkGoals();
     return true;
   }
   function eat() {
-    if (!have('apple')) { if (G.placeCd <= 0) { toast('🍎', 'No apples yet!', 'Monsters and leaves sometimes drop them.', 'bq-warn'); G.placeCd = 0.6; } return; }
+    var key = FOOD[curItem()] ? curItem() : 'apple', heal = FOOD[key];
+    if (!have(key)) { if (G.placeCd <= 0) { toast('🍎', 'No ' + ITEM_NAME[key] + ' yet!', key === 'apple' ? 'Monsters and leaves sometimes drop them.' : 'Craft some in 🔨 Craft → Food.', 'bq-warn'); G.placeCd = 0.6; } return; }
     if (G.player.hp >= 10) { if (G.placeCd <= 0) { toast('😋', 'You’re already full of hearts!', ''); G.placeCd = 0.6; } return; }
-    takeItem('apple', 1); G.player.hp = Math.min(10, G.player.hp + 3); sfx('eat'); floatText(G.player.x, G.player.y - 2, '+3 ❤', '#ff6b7a'); G.placeCd = 0.4;
+    takeItem(key, 1); var before = G.player.hp; G.player.hp = Math.min(10, G.player.hp + heal); sfx('eat');
+    floatText(G.player.x, G.player.y - 2, '+' + (G.player.hp - before) + ' ❤', '#ff6b7a'); G.placeCd = 0.4;
+    G.stats.ate = (G.stats.ate || 0) + 1; checkGoals();
   }
-
   /* ---------- input ---------- */
   var ptr = { down: false, x: 0, y: 0, mode: 'mine', has: false };
   var jumpLatch = false;
@@ -813,11 +1380,13 @@
     if (ptr.down && ptr.has) {
       var a = aimTile();
       var m = mobAt(a.wx, a.wy, 0.3);
+      var nv = ptr.mode === 'mine' && !m ? npcNear(a.wx, a.wy, 0.9, 1.3) : null;
+      if (nv && Math.abs(nv.npc.x - p.x) < REACH + 1) { ptr.down = false; openTrade(nv); return; }
       if (ptr.mode === 'mine') {
         if (m && Math.abs(m.x - p.x) < REACH) { attack(m); G.mining = null; mining = true; }
         else { doMine(a.x, a.y, dt); mining = true; if (a.wx > p.x + 0.2) p.face = 1; else if (a.wx < p.x - 0.2) p.face = -1; }
       } else {
-        if (G.placeCd <= 0) { if (placeBlock(a.x, a.y)) G.placeCd = 0.17; else if (HOTBAR[G.sel] !== 'apple') G.placeCd = 0.08; }
+        if (G.placeCd <= 0) { if (placeBlock(a.x, a.y)) G.placeCd = 0.17; else if (!FOOD[curItem()]) G.placeCd = 0.08; }
         if (a.wx > p.x + 0.2) p.face = 1; else if (a.wx < p.x - 0.2) p.face = -1;
         mining = true;
       }
@@ -825,6 +1394,8 @@
     if (btn.act || btn.down) {
       var mode = G.touchMode === 'place' && !btn.down ? 'place' : (btn.down ? 'down' : 'mine');
       var mob = mode === 'mine' ? mobNear(p.face, 2.4) : null;
+      var nv2 = mode === 'mine' && !mob ? npcNear(p.x + p.face * 0.9, p.y - 0.9, 1.6, 1.4) : null;
+      if (nv2) { btn.act = false; openTrade(nv2); return; }
       if (mob) { attack(mob); G.mining = null; }
       else {
         var t = frontTarget(mode);
@@ -837,12 +1408,14 @@
       var aim = keyAim();
       if (digHeld()) {
         var kmob = aim === 'front' ? mobNear(p.face, 2.4) : null;
+        var nv3 = aim === 'front' && !kmob ? npcNear(p.x + p.face * 0.9, p.y - 0.9, 1.6, 1.4) : null;
+        if (nv3) { keys = {}; openTrade(nv3); return; }
         if (kmob) { attack(kmob); G.mining = null; }
         else { var kt = keyDigTarget(aim); doMine(kt.x, kt.y, dt); }
         mining = true;
       }
       if (placeHeld() && G.placeCd <= 0) {
-        if (HOTBAR[G.sel] === 'apple') { if (kbPlaceEdge) { kbPlaceEdge = false; eat(); } }
+        if (FOOD[curItem()]) { if (kbPlaceEdge) { kbPlaceEdge = false; eat(); } }
         else { var pt = keyPlaceTarget(aim); var done = placeBlock(pt.x, pt.y); if (done) G.placeCd = 0.2; else if (G.placeCd <= 0) G.placeCd = 0.1; }
       }
     }
@@ -867,7 +1440,8 @@
     if (kl === 'Escape') { if (UI.panel) closePanel(); else if (UI.help && UI.help.classList.contains('show')) closeHelp(); e.preventDefault(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (kl === 'c') { togglePanel('craft'); e.preventDefault(); return; }
-    if (kl === 'g') { togglePanel('goals'); e.preventDefault(); return; }
+    if (kl === 'g') { togglePanel('goals', 'quests'); e.preventDefault(); return; }
+    if (kl === 'b') { togglePanel('goals', 'bag'); e.preventDefault(); return; }
     if (kl === 'm') { toggleMute(); return; }
     if (kl === 'p') { inputMode = 'key'; if (!e.repeat) saveNow('manual'); e.preventDefault(); return; }
     if (/^[1-9]$/.test(k)) { inputMode = 'key'; selectSlot(+k - 1); e.preventDefault(); return; }
@@ -911,7 +1485,8 @@
     function hbtn(label, title, fn, cls) { var b = el('button', 'bq-btn ' + (cls || ''), label); b.type = 'button'; b.title = title; b.setAttribute('aria-label', title); b.addEventListener('click', function (e) { e.stopPropagation(); fn(); canvas.focus && canvas.focus({ preventScroll: true }); }); return b; }
     var row = el('div', 'bq-row');
     row.appendChild(hbtn('🔨 <span>Craft</span>', 'Craft (C)', function () { togglePanel('craft'); }, 'bq-btn-craft'));
-    row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals'); }, 'bq-btn-goals'));
+    row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals', 'quests'); }, 'bq-btn-goals'));
+    row.appendChild(hbtn('🎒 <span>Bag</span>', 'Bag, Book & Style (B)', function () { togglePanel('goals', 'bag'); }, 'bq-btn-bag'));
     UI.saveBtn = hbtn('💾 <span>Save</span>', 'Save world (P)', function () { saveNow('manual'); }, 'bq-btn-save'); row.appendChild(UI.saveBtn);
     UI.mpBtn = hbtn(mpHudLabel(), 'Play together', function () { togglePanel('mp'); }, 'bq-btn-mp'); row.appendChild(UI.mpBtn);
     UI.muteBtn = hbtn('🔊', 'Sound on/off (M)', toggleMute); row.appendChild(UI.muteBtn);
@@ -956,10 +1531,12 @@
       '<ul class="bq-keys"><li>⌨️ <b>Move</b> ← → · <b>Jump</b> ↑ / Space</li>' +
       '<li><b>Dig / Fight</b> hold F (or J, X) · <b>Place</b> E (or K, Z)</li>' +
       '<li><b>Aim</b> hold F or E, then ↑ or ↓ · <b>Pillar up</b> Space + E</li>' +
-      '<li><b>Hotbar</b> 1–9, Q / R · <b>Craft</b> C · <b>Goals</b> G · <b>Save</b> P</li>' +
+      '<li><b>Hotbar</b> 1–9, Q / R · <b>Craft</b> C · <b>Goals</b> G · <b>Bag</b> B · <b>Save</b> P</li>' +
       '<li>🖱️ Hold click to dig · right-click to place</li>' +
-      '<li>🪵 Chop a tree → 🔨 craft a pickaxe → ⛏️ dig for 💎 diamonds!</li>' +
-      '<li>🌙 At night zombies and slimes come out. Craft a ⚔️ sword and place 🔦 torches!</li>' +
+      '<li>🪵 Chop a tree → 🔨 craft a pickaxe → ⛏️ dig deep for 🟠 copper, 🟡 gold, 💎 diamonds and 💜 gems!</li>' +
+      '<li>🌍 The world is HUGE. Walk east to find 🌸 flowers, 🏜️ desert, ❄️ snow, 🌊 ocean and 🏘️ villages with traders.</li>' +
+      '<li>⭐ Earn XP to level up and unlock 👕 outfits and 🐾 pets. Check 🏆 Goals for what to do next!</li>' +
+      '<li>🌙 At night monsters come out. Craft a ⚔️ sword, 🛡️ armor and place 🔦 torches!</li>' +
       '<li>📱 Touch: drag the glowing stick (left side) to walk, push up to jump. Tap the world to dig. Switch ⛏️ / 🧱 to dig or build.</li></ul>' +
       '<div class="bq-help-btns"><button type="button" class="bq-go">Let’s go! ▶</button><button type="button" class="bq-gomp">👥 Play together</button></div></div>');
     UI.help.querySelector('.bq-go').addEventListener('click', closeHelp);
@@ -967,7 +1544,7 @@
     root.appendChild(UI.help);
     UI.panelWrap = el('div', 'bq-panel-wrap'); root.appendChild(UI.panelWrap);
     UI.lock = el('div', 'bq-lock'); root.appendChild(UI.lock);
-    UI.goalPill.addEventListener('click', function (e) { e.stopPropagation(); togglePanel('goals'); });
+    UI.goalPill.addEventListener('click', function (e) { e.stopPropagation(); togglePanel('goals', 'quests'); });
     // pointer events
     canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     canvas.addEventListener('pointerdown', function (e) {
@@ -994,14 +1571,33 @@
   function closeHelp() { UI.help.classList.remove('show'); G.helpSeen = true; G.paused = !!UI.panel || lockShown(); G.dirty = true; ac(); if (UI.canvas.focus) UI.canvas.focus({ preventScroll: true }); }
   var pendingWorld = null;
   function closePanel() { pendingWorld = null; UI.panel = null; UI.panelWrap.onclick = null; UI.panelWrap.innerHTML = ''; UI.panelWrap.classList.remove('show'); G.paused = UI.help.classList.contains('show') || lockShown(); }
-  function togglePanel(name) {
+  function togglePanel(name, tab) {
     if (UI.help.classList.contains('show') || lockShown()) return;
-    if (UI.panel === name) { closePanel(); return; }
+    if (UI.panel === name && (!tab || tab === UI.tab)) { closePanel(); return; }
     if (name === 'mp' && !MP && mpUI.view !== 'busy' && mpUI.view !== 'join') { mpUI.view = 'menu'; }
+    if (tab) UI.tab = tab; else if (name === 'goals' && UI.panel !== 'goals') UI.tab = UI.tab || 'quests';
     UI.panel = name; G.paused = true; G.mining = null; ptr.down = false; keys = {}; btn.left = btn.right = btn.act = btn.down = btn.jump = false;
     UI.craftSig = ''; UI.goalSig = '';
     renderPanel();
     UI.panelWrap.classList.add('show');
+  }
+  function openTrade(v) {
+    if (!v || UI.panel) return;
+    UI.tradeV = v;
+    if (!G.vseen[v.id]) visitVillage(v);
+    sfx('trade');
+    togglePanel('trade');
+  }
+  function doTrade(v, i) {
+    var tr = TRADES[v.trades[i]]; if (!tr) return false;
+    if (!Object.keys(tr.give).every(function (k) { return have(k) >= tr.give[k]; })) { sfx('hurt'); return false; }
+    Object.keys(tr.give).forEach(function (k) { takeItem(k, tr.give[k]); });
+    Object.keys(tr.get).forEach(function (k) { addItem(k, tr.get[k]); });
+    G.stats.trades = (G.stats.trades || 0) + 1;
+    sfx('trade'); gainXP(XP.trade, true);
+    toast('🤝', 'Thanks, friend!', 'You got ' + rewardLabel(tr.get) + ' · +' + XP.trade + ' XP');
+    checkGoals();
+    return true;
   }
   function costHTML(cost) {
     return Object.keys(cost).map(function (k) {
@@ -1009,36 +1605,100 @@
       return '<span class="bq-cost ' + (ok ? 'ok' : 'no') + '"><img src="' + itemIcon(k) + '" alt="">' + cost[k] + '<i>' + ITEM_NAME[k] + '</i><small>(have ' + have(k) + ')</small></span>';
     }).join('');
   }
+  function itemCell(k, extra, cls) {
+    return '<button type="button" class="bq-item ' + (cls || '') + '" ' + extra + '><img src="' + itemIcon(k) + '" alt=""><b>' + ITEM_NAME[k] + '</b><i>' + (have(k) || '') + '</i></button>';
+  }
+  function xpBarHTML() {
+    var lp = levelProgress(G.xp || 0);
+    return '<div class="bq-lvl"><b>⭐ Level ' + lp.lvl + '</b><span class="bq-xpbar"><i style="width:' + Math.round(lp.cur / lp.need * 100) + '%"></i></span><small>' + Math.floor(lp.cur) + ' / ' + lp.need + ' XP</small></div>';
+  }
   function renderPanel() {
     if (!UI.panel) return;
     if (UI.panel === 'mp') { renderMpPanel(); return; }
     UI.panelWrap.onclick = null;
-    var w = UI.panelWrap, html;
+    var w = UI.panelWrap, html, lvl = playerLevel();
     if (UI.panel === 'craft') {
-      html = '<div class="bq-panel"><div class="bq-panel-h"><h3>🔨 Crafting</h3><button type="button" class="bq-x" data-close>✖ Close</button></div><div class="bq-recipes">';
-      RECIPES.forEach(function (r) {
-        var owned = r.tool && (r.tool === 'pick' ? G.pick : G.sword) >= r.tier;
+      var cat = UI.craftCat || 'basic';
+      html = '<div class="bq-panel"><div class="bq-panel-h"><h3>🔨 Crafting</h3><button type="button" class="bq-x" data-close>✖ Close</button></div>';
+      html += '<div class="bq-tabs">' + RECIPE_CATS.map(function (c) { return '<button type="button" class="bq-tab' + (c[0] === cat ? ' on' : '') + '" data-cat="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div><div class="bq-recipes">';
+      RECIPES.filter(function (r) { return r.cat === cat; }).forEach(function (r) {
+        var owned = r.tool && toolLevel(r.tool) >= r.tier;
+        var locked = r.lvl && lvl < r.lvl;
         var ok = canCraft(r);
         var icon = r.tool ? toolIcon(r.tool, r.tier) : itemIcon(Object.keys(r.out)[0]);
-        html += '<div class="bq-recipe ' + (ok ? 'can' : '') + (owned ? ' owned' : '') + '" data-id="' + r.id + '"><img class="bq-ri" src="' + icon + '" alt="">' +
+        html += '<div class="bq-recipe ' + (ok ? 'can' : '') + (owned ? ' owned' : '') + (locked ? ' locked' : '') + '" data-id="' + r.id + '"><img class="bq-ri" src="' + icon + '" alt="">' +
           '<div class="bq-rb"><b>' + r.name + '</b><small>' + r.hint + '</small><div class="bq-costs">' + costHTML(r.cost) + '</div></div>' +
-          '<button type="button" class="bq-craft" data-craft="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + (owned ? 'Have it ✓' : ok ? 'Craft!' : 'Need more') + '</button></div>';
+          '<button type="button" class="bq-craft" data-craft="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + (owned ? 'Have it ✓' : locked ? '🔒 Level ' + r.lvl : ok ? 'Craft!' : 'Need more') + '</button></div>';
+      });
+      html += '</div></div>';
+    } else if (UI.panel === 'trade') {
+      var v = UI.tradeV;
+      html = '<div class="bq-panel bq-trade"><div class="bq-panel-h"><h3>🏘️ ' + v.npc.name + '’s shop</h3><button type="button" class="bq-x" data-close>✖ Close</button></div>' +
+        '<p class="bq-say">👋 Hi! I trade cool stuff. What do you need?</p><div class="bq-recipes">';
+      v.trades.forEach(function (ti, i) {
+        var tr = TRADES[ti], ok = Object.keys(tr.give).every(function (k) { return have(k) >= tr.give[k]; }), gk = Object.keys(tr.get)[0];
+        html += '<div class="bq-recipe ' + (ok ? 'can' : '') + '"><img class="bq-ri" src="' + itemIcon(gk) + '" alt=""><div class="bq-rb"><b>Get ' + rewardLabel(tr.get) + '</b><div class="bq-costs">' + costHTML(tr.give) + '</div></div>' +
+          '<button type="button" class="bq-craft" data-trade="' + i + '"' + (ok ? '' : ' disabled') + '>' + (ok ? 'Trade!' : 'Need more') + '</button></div>';
       });
       html += '</div></div>';
     } else {
-      var done = Object.keys(G.goals).length;
-      html = '<div class="bq-panel"><div class="bq-panel-h"><h3>🏆 Goals ' + done + '/' + GOALS.length + '</h3><button type="button" class="bq-x" data-close>✖ Close</button></div><div class="bq-goals">';
-      GOALS.forEach(function (gl) {
-        var d = !!G.goals[gl.id];
-        html += '<div class="bq-goal ' + (d ? 'done' : '') + '"><span class="bq-gi">' + (d ? '✅' : gl.icon) + '</span><div><b>' + gl.title + '</b><small>' + gl.desc + '</small><small class="bq-rw">🎁 ' + rewardLabel(gl.reward) + '</small></div></div>';
-      });
-      if (MP) html += '</div><div class="bq-panel-f"><small>👥 World tools are off while playing together</small></div></div>';
-      else html += '</div><div class="bq-panel-f"><button type="button" class="bq-newworld">🌍 New world</button><button type="button" class="bq-wbtn bq-export">⬇️ Download world</button><button type="button" class="bq-wbtn bq-import">⬆️ Load world</button><input type="file" class="bq-file" accept=".json,application/json" hidden><small>💾 Auto-saves</small></div></div>';
+      var tab = UI.tab || 'quests', done = Object.keys(G.goals).length;
+      var tabs = [['quests', '🏆 Goals ' + done + '/' + GOALS.length], ['bag', '🎒 Bag'], ['book', '📖 Book'], ['style', '🎨 Style']];
+      html = '<div class="bq-panel bq-book"><div class="bq-panel-h"><h3>' + (tab === 'quests' ? '🏆 Goals ' + done + '/' + GOALS.length : tab === 'bag' ? '🎒 Bag' : tab === 'book' ? '📖 Collection Book' : '🎨 Style & Pets') + '</h3><button type="button" class="bq-x" data-close>✖ Close</button></div>';
+      html += '<div class="bq-tabs">' + tabs.map(function (t) { return '<button type="button" class="bq-tab' + (t[0] === tab ? ' on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      html += xpBarHTML();
+      if (tab === 'quests') {
+        var nx = nextGoal();
+        html += '<div class="bq-goals">';
+        TIERS.forEach(function (tn, ti) {
+          var list = GOALS.filter(function (g) { return g.t === ti; }), dn = list.filter(function (g) { return G.goals[g.id]; }).length;
+          html += '<h4 class="bq-tier">' + tn + ' <small>' + dn + '/' + list.length + '</small></h4>';
+          list.forEach(function (gl) {
+            var d = !!G.goals[gl.id];
+            html += '<div class="bq-goal ' + (d ? 'done' : '') + (nx === gl ? ' next' : '') + '"><span class="bq-gi">' + (d ? '✅' : gl.icon) + '</span><div><b>' + (nx === gl ? '👉 ' : '') + gl.title + '</b><small>' + gl.desc + '</small><small class="bq-rw">🎁 ' + rewardLabel(gl.reward) + (gl.xp ? ' · ⭐ ' + gl.xp + ' XP' : '') + '</small></div></div>';
+          });
+        });
+        html += '</div>';
+      } else if (tab === 'bag') {
+        html += '<p class="bq-say">Pick a slot, then tap a block or food to put it there.</p><div class="bq-bagbar">' + G.hotbar.map(function (k, i) {
+          return '<button type="button" class="bq-slot ' + (i === G.sel ? 'sel' : '') + '" data-slot="' + i + '"><img src="' + itemIcon(k) + '" alt=""><span class="n">' + (i + 1) + '</span><span class="c">' + have(k) + '</span></button>';
+        }).join('') + '</div><div class="bq-items">';
+        var ks = Object.keys(G.inv).filter(function (k) { return have(k) > 0 && ITEM_NAME[k]; });
+        ks.sort(function (a, b) { return (ITEM_BLOCK[b] || FOOD[b] ? 1 : 0) - (ITEM_BLOCK[a] || FOOD[a] ? 1 : 0) || BOOK_KEYS.indexOf(a) - BOOK_KEYS.indexOf(b); });
+        if (!ks.length) html += '<p class="bq-say">Your bag is empty. Go dig! ⛏️</p>';
+        ks.forEach(function (k) { var use = ITEM_BLOCK[k] || FOOD[k]; html += itemCell(k, use ? 'data-bag="' + k + '"' : 'disabled', use ? (G.hotbar.indexOf(k) >= 0 ? 'inbar' : '') : 'mat'); });
+        html += '</div>';
+      } else if (tab === 'book') {
+        var sn = seenN(G);
+        html += '<p class="bq-say">📖 ' + sn + ' / ' + BOOK_KEYS.length + ' discovered · 🌍 ' + nb(G) + '/5 lands · 🏘️ ' + st(G, 'villages') + ' villages · 🗝️ ' + st(G, 'chests') + ' hidden chests</p>';
+        html += '<div class="bq-lands">' + BIOME_IDS.map(function (b) { var s2 = G.stats.biomes && G.stats.biomes[b]; return '<span class="' + (s2 ? 'on' : '') + '">' + (s2 ? BIOMES[b].icon + ' ' + BIOMES[b].name : '❔ ???') + '</span>'; }).join('') + '</div><div class="bq-items">';
+        BOOK_KEYS.forEach(function (k) { var s3 = G.seen[k]; html += s3 ? itemCell(k, 'disabled', 'seen') : '<button type="button" class="bq-item unseen" disabled><span class="q">?</span><b>???</b></button>'; });
+        html += '</div>';
+      } else {
+        html += '<h4 class="bq-tier">👕 Outfits</h4><div class="bq-items">' + SKINS.map(function (s) {
+          var lk = lvl < s.lvl, bg = s.col === 'rainbow' ? 'linear-gradient(90deg,#ff4d4d,#ffe14a,#4ccf5b,#4aa6ff,#a465ff)' : s.col;
+          return '<button type="button" class="bq-item ' + (G.skin === s.id ? 'inbar' : '') + '" data-skin="' + s.id + '"' + (lk ? ' disabled' : '') + '><span class="sw" style="background:' + bg + ';border-color:' + s.hi + '"></span><b>' + s.name + '</b><i>' + (lk ? '🔒 Lv ' + s.lvl : G.skin === s.id ? '✓' : '') + '</i></button>';
+        }).join('') + '</div><h4 class="bq-tier">🐾 Pets</h4><div class="bq-items">' +
+        '<button type="button" class="bq-item ' + (!G.pet ? 'inbar' : '') + '" data-pet=""><span class="q">🚫</span><b>No pet</b></button>' + PETS.map(function (p) {
+          var lk = lvl < p.lvl;
+          return '<button type="button" class="bq-item ' + (G.pet === p.id ? 'inbar' : '') + '" data-pet="' + p.id + '"' + (lk ? ' disabled' : '') + '><span class="q">' + (lk ? '🔒' : p.icon) + '</span><b>' + p.name + '</b><i>' + (lk ? 'Lv ' + p.lvl : G.pet === p.id ? '✓' : '') + '</i></button>';
+        }).join('') + '</div>';
+      }
+      if (MP) html += '<div class="bq-panel-f"><small>👥 World tools are off while playing together</small></div></div>';
+      else html += '<div class="bq-panel-f"><button type="button" class="bq-newworld">🌍 New world</button><button type="button" class="bq-wbtn bq-export">⬇️ Download world</button><button type="button" class="bq-wbtn bq-import">⬆️ Load world</button><input type="file" class="bq-file" accept=".json,application/json" hidden><small>💾 Auto-saves</small></div></div>';
     }
     w.innerHTML = html;
     var close = w.querySelector('[data-close]'); if (close) close.addEventListener('click', closePanel);
     w.addEventListener('click', function (e) { if (e.target === w) closePanel(); }, { once: true });
-    Array.prototype.forEach.call(w.querySelectorAll('[data-craft]'), function (b) { b.addEventListener('click', function () { craft(b.getAttribute('data-craft')); renderPanel(); }); });
+    function each(sel, fn) { Array.prototype.forEach.call(w.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { fn(b); }); }); }
+    each('[data-craft]', function (b) { craft(b.getAttribute('data-craft')); renderPanel(); });
+    each('[data-cat]', function (b) { UI.craftCat = b.getAttribute('data-cat'); renderPanel(); });
+    each('[data-tab]', function (b) { UI.tab = b.getAttribute('data-tab'); renderPanel(); });
+    each('[data-trade]', function (b) { doTrade(UI.tradeV, +b.getAttribute('data-trade')); renderPanel(); });
+    each('[data-slot]', function (b) { selectSlot(+b.getAttribute('data-slot')); renderPanel(); });
+    each('[data-bag]', function (b) { setHotbar(G.sel, b.getAttribute('data-bag')); sfx('pickup'); renderPanel(); });
+    each('[data-skin]', function (b) { G.skin = b.getAttribute('data-skin'); G.dirty = true; sfx('pickup'); renderPanel(); });
+    each('[data-pet]', function (b) { G.pet = b.getAttribute('data-pet'); G.dirty = true; if (G.pet) { G.petE.x = G.player.x - 1; G.petE.y = G.player.y; sfx('ach'); } checkGoals(); renderPanel(); });
     var ex = w.querySelector('.bq-export'), im = w.querySelector('.bq-import'), fi = w.querySelector('.bq-file');
     if (ex) ex.addEventListener('click', function () {
       saveNow();
@@ -1057,7 +1717,7 @@
       });
       fi.addEventListener('change', function () {
         var f = fi.files && fi.files[0]; if (!f) return;
-        if (f.size > 6e6) { toast('⚠️', 'That file is too big', '', 'bq-warn'); return; }
+        if (f.size > 12e6) { toast('⚠️', 'That file is too big', '', 'bq-warn'); return; }
         var rd = new FileReader();
         rd.onload = function () {
           var v = null; try { v = validateWorld(JSON.parse(String(rd.result))); } catch (err) { v = null; }
@@ -1071,10 +1731,18 @@
     if (nw) nw.addEventListener('click', function () {
       if (nw.getAttribute('data-sure') !== '1') { nw.setAttribute('data-sure', '1'); nw.textContent = '⚠️ Tap again to erase this world'; return; }
       try { localStorage.removeItem(saveKey()); localStorage.removeItem(saveKey() + '_c'); } catch (e) {}
-      G = newGame((Math.random() * 1e9) | 0); G.helpSeen = true; closePanel(); UI.hbSig = ''; toast('🌍', 'A brand-new world!', 'Good luck, explorer!'); saveNow();
+      // a new world, but you keep your level, outfits and pets
+      var keep = { xp: G.xp, seen: G.seen, skin: G.skin, pet: G.pet };
+      G = newGame((Math.random() * 1e9) | 0, false); Object.assign(G, keep); G.welcomed = true; G.lastLevel = levelOf(G.xp || 0); G.helpSeen = true;
+      closePanel(); UI.hbSig = ''; UI.gSig = ''; UI.tSig = ''; toast('🌍', 'A brand-new world!', 'You kept your level, outfits and pets.'); saveNow();
     });
   }
-
+  function setHotbar(i, key) {
+    if (!(ITEM_BLOCK[key] || FOOD[key])) return;
+    var j = G.hotbar.indexOf(key);
+    if (j >= 0 && j !== i) G.hotbar[j] = G.hotbar[i];
+    G.hotbar[i] = key; G.dirty = true; UI.hbSig = '';
+  }
   /* ---------- shared play-clock lock screen ---------- */
   function lockShown() { return !!(UI && UI.lock && UI.lock.classList.contains('show')); }
   function renderLock() {
@@ -1117,28 +1785,35 @@
     var dl = daylight(G.t), isNight = dl < 0.35;
     sig = 'c' + Math.round(G.t * 100) + G.day + (isNight ? 'n' : 'd');
     if (sig !== UI.cSig) { UI.cSig = sig; UI.clock.innerHTML = (isNight ? '🌙' : (dl < 0.8 ? '🌇' : '☀️')) + ' <span class="bq-lbl">Day </span>' + G.day + ' <span class="bq-bar"><i style="width:' + Math.round(G.t * 100) + '%"></i></span>'; }
-    sig = 't' + G.pick + G.sword;
-    if (sig !== UI.tSig) { UI.tSig = sig; UI.tools.innerHTML = '<span title="' + TIER_NAME[G.pick] + ' pick"><img src="' + toolIcon('pick', G.pick) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.pick] + ' pick</i></span><span title="' + TIER_NAME[G.sword] + ' sword"><img src="' + toolIcon('sword', G.sword) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.sword] + ' sword</i></span>'; }
+    sig = 't' + G.pick + G.sword + (G.armor || 0);
+    if (sig !== UI.tSig) {
+      UI.tSig = sig;
+      UI.tools.innerHTML = '<span title="' + TIER_NAME[G.pick] + ' pick"><img src="' + toolIcon('pick', G.pick) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.pick] + ' pick</i></span><span title="' + TIER_NAME[G.sword] + ' sword"><img src="' + toolIcon('sword', G.sword) + '" alt=""><i class="bq-lbl">' + TIER_NAME[G.sword] + ' sword</i></span>' +
+        (G.armor ? '<span title="' + ARMOR_NAME[G.armor] + ' armor"><img src="' + toolIcon('armor', G.armor) + '" alt=""><i class="bq-lbl">' + ARMOR_NAME[G.armor] + '</i></span>' : '');
+    }
     if (global.PlayClock) {
       var pl = PlayClock.isLocked() ? 0 : PlayClock.left(), ps = 'p' + Math.ceil(pl);
       if (ps !== UI.pSig) { UI.pSig = ps; UI.playClock.innerHTML = '⏱️ <span class="bq-lbl">Play time</span> <b>' + PlayClock.format(pl) + '</b>' + (pl > 0 && pl <= PlayClock.WARN_AT ? ' ⚠️' : ''); UI.playClock.classList.toggle('bq-low', pl <= PlayClock.WARN_AT); }
     }
     sig = MP ? 'mp' + MP.role + mpCount() + (MP.loading ? 'l' : '') : 'mp0';
     if (sig !== UI.mpSig && UI.mpBtn) { UI.mpSig = sig; UI.mpBtn.innerHTML = mpHudLabel(); UI.mpBtn.classList.toggle('bq-mp-on', !!MP); }
-    var done = Object.keys(G.goals).length, next = GOALS.filter(function (gl) { return !G.goals[gl.id]; })[0];
-    sig = 'g' + done;
-    if (sig !== UI.gSig) { UI.gSig = sig; UI.goalPill.innerHTML = '🏆 ' + done + '/' + GOALS.length + (next ? ' · <span>Next: ' + next.title + '</span>' : ' · <span>All goals done! 🎉</span>'); }
-    sig = 'r' + RES_ITEMS.map(function (k) { return have(k); }).join(',');
-    if (sig !== UI.rSig) { UI.rSig = sig; UI.resBar.innerHTML = RES_ITEMS.map(function (k) { return '<span title="' + ITEM_NAME[k] + '"><img src="' + itemIcon(k) + '" alt="' + ITEM_NAME[k] + '">' + have(k) + '</span>'; }).join(''); }
-    sig = 'b' + G.sel + HOTBAR.map(function (k) { return have(k); }).join(',');
+    var done = Object.keys(G.goals).length, next = nextGoal(), lp = levelProgress(G.xp || 0);
+    sig = 'g' + done + '|' + lp.lvl + '|' + Math.round(lp.cur / lp.need * 20);
+    if (sig !== UI.gSig) {
+      UI.gSig = sig;
+      UI.goalPill.innerHTML = '<b class="bq-lv">⭐' + lp.lvl + '</b><i class="bq-xpbar"><i style="width:' + Math.round(lp.cur / lp.need * 100) + '%"></i></i> 🏆 ' + done + '/' + GOALS.length + (next ? ' · <span>Next: ' + next.icon + ' ' + next.title + '</span>' : ' · <span>All goals done! 🎉</span>');
+    }
+    var res = RES_ITEMS.filter(function (k, i) { return i < 2 || have(k) > 0; });
+    sig = 'r' + res.map(function (k) { return k + have(k); }).join(',');
+    if (sig !== UI.rSig) { UI.rSig = sig; UI.resBar.innerHTML = res.map(function (k) { return '<span title="' + ITEM_NAME[k] + '"><img src="' + itemIcon(k) + '" alt="' + ITEM_NAME[k] + '">' + have(k) + '</span>'; }).join(''); }
+    sig = 'b' + G.sel + G.hotbar.join('.') + G.hotbar.map(function (k) { return have(k); }).join(',');
     if (sig !== UI.hbSig) {
       UI.hbSig = sig;
-      UI.hotbar.innerHTML = HOTBAR.map(function (k, i) {
+      UI.hotbar.innerHTML = G.hotbar.map(function (k, i) {
         return '<button type="button" class="bq-slot ' + (i === G.sel ? 'sel ' : '') + (have(k) ? '' : 'empty') + '" data-i="' + i + '" aria-label="' + ITEM_NAME[k] + '"><img src="' + itemIcon(k) + '" alt=""><span class="n">' + (i + 1) + '</span><span class="c">' + have(k) + '</span></button>';
       }).join('');
     }
   }
-
   /* ---------- time of day ---------- */
   function daylight(t) {
     if (t < 0.5) return 1;
@@ -1155,12 +1830,15 @@
   /* ---------- mobs ---------- */
   function lightNear(x, y, r) {
     var x0 = Math.floor(x - r), x1 = Math.floor(x + r), y0 = Math.floor(y - r), y1 = Math.floor(y + r);
-    for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) { var b = getB(G, xx, yy); if (b === TORCH || b === LAMP) return true; }
+    for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) { var b = getB(G, xx, yy); if (BLOCKS[b] && BLOCKS[b].light >= 7) return true; }
     return false;
   }
+  var MOB_TYPES = ['zombie', 'slime', 'cslime'];
+  function mobShape(type) { return type === 'zombie' ? { w: 0.7, h: 1.8 } : type === 'cslime' ? { w: 1.0, h: 0.95 } : { w: 0.9, h: 0.85 }; }
   function spawnMob(type, x, y) {
-    var z = type === 'zombie';
-    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: z ? 0.7 : 0.9, h: z ? 1.8 : 0.85, hp: z ? 6 : 4, maxhp: z ? 6 : 4, face: 1, hurtT: 0, onGround: false, timer: Math.random() * 1.5, anim: 0, born: G.time });
+    var z = type === 'zombie', cs = type === 'cslime', night = daylight(G.t) < 0.4, sh = mobShape(type);
+    var hp = z ? (night ? 9 : 6) : cs ? 8 : (night ? 6 : 4);   // night monsters are a bit tougher
+    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: sh.w, h: sh.h, hp: hp, maxhp: hp, face: 1, hurtT: 0, onGround: false, timer: Math.random() * 1.5, anim: 0, born: G.time, xpv: z ? 10 : cs ? 12 : 7 });
   }
   function trySpawnSurface(anchor) {
     var p = anchor || G.player, side = Math.random() < 0.5 ? -1 : 1, x = Math.floor(p.x + side * (13 + Math.random() * 7));
@@ -1180,7 +1858,8 @@
       if (Math.hypot(x - p.x, y - p.y) < 8) continue;
       if (y < G.surf[clamp(x, 0, W - 1)] + 6 || y >= H - 3) continue;
       if (getB(G, x, y) === AIR && getB(G, x, y - 1) === AIR && isSolid(G, x, y + 1) && !lightNear(x, y, 6)) {
-        spawnMob(Math.random() < 0.65 ? 'slime' : 'zombie', x + 0.5, y + 1); return;
+        var r = Math.random();
+        spawnMob(y >= 60 && r < 0.45 ? 'cslime' : r < 0.7 ? 'slime' : 'zombie', x + 0.5, y + 1); return;
       }
     }
   }
@@ -1262,7 +1941,7 @@
     if (dl > 0.85 && G.wasNight) {
       G.wasNight = false;
       notify('☀️ Sunrise! Monsters run away.', 2800); sfx('dawn');
-      if (!G.nightDied) { G.stats.nights++; checkGoals(); }
+      if (!G.nightDied) { G.stats.nights++; gainXP(XP.night, true); checkGoals(); }
     }
     // movement
     var left = keys.a || keys.ArrowLeft || btn.left, right = keys.d || keys.ArrowRight || btn.right;
@@ -1297,6 +1976,7 @@
     // depth stat
     var depth = p.y - G.surf[clamp(Math.floor(p.x), 0, W - 1)];
     if (depth > G.stats.deepest) G.stats.deepest = Math.round(p.y);
+    updateLife(dt);
     updateActions(dt);
     if (!MP || MP.role === 'host') updateMobs(dt);
     // particles & floats
@@ -1392,9 +2072,11 @@
     var legW = 4 * u;
     c.fillStyle = '#3b3f9a'; c.fillRect(sx - 4 * u + walk * 3 * u * -1, sy - 9 * u, legW, 9 * u); c.fillRect(sx + 0 * u + walk * 3 * u, sy - 9 * u, legW, 9 * u);
     c.fillStyle = '#2a2a33'; c.fillRect(sx - 4 * u - walk * 3 * u, sy - 2 * u, legW, 2 * u); c.fillRect(sx + walk * 3 * u, sy - 2 * u, legW, 2 * u);
-    var shirt = p.remote ? p.color : (MP ? PCOL[MP.myCi] : null);
-    c.fillStyle = shirt || '#2f86f6'; c.fillRect(sx - 4.5 * u, sy - 19 * u, 9 * u, 10 * u);
-    c.fillStyle = shirt ? 'rgba(255,255,255,0.4)' : '#5aa4ff'; c.fillRect(sx - 4.5 * u, sy - 19 * u, 9 * u, 2 * u);
+    var shirt = p.remote ? p.color : (MP ? PCOL[MP.myCi] : null), sk = shirt ? null : skinOf(G.skin);
+    c.fillStyle = shirt || (sk.col === 'rainbow' ? 'hsl(' + Math.round((G.time * 90) % 360) + ',85%,55%)' : sk.col); c.fillRect(sx - 4.5 * u, sy - 19 * u, 9 * u, 10 * u);
+    c.fillStyle = shirt ? 'rgba(255,255,255,0.4)' : sk.hi; c.fillRect(sx - 4.5 * u, sy - 19 * u, 9 * u, 2 * u);
+    var arm = p.remote ? (p.arm | 0) : (G.armor | 0);
+    if (arm) { c.fillStyle = ARMOR_COLOR[arm]; c.fillRect(sx - 4.5 * u, sy - 15 * u, 9 * u, 1.5 * u); c.fillRect(sx - 5.5 * u, sy - 19.5 * u, 3 * u, 3 * u); c.fillRect(sx + 2.5 * u, sy - 19.5 * u, 3 * u, 3 * u); }
     c.fillStyle = '#f1c9a0'; c.fillRect(sx - 4.5 * u, sy - 28.8 * u, 9 * u, 9 * u);
     c.fillStyle = '#5a3a22'; c.fillRect(sx - 5 * u, sy - 29.5 * u, 10 * u, 3 * u); c.fillRect(f > 0 ? sx - 5 * u : sx + 2 * u, sy - 29 * u, 3 * u, 6 * u);
     c.fillStyle = '#fff'; c.fillRect(sx + (f > 0 ? 0.5 : -3.5) * u, sy - 25 * u, 3 * u, 2.4 * u);
@@ -1426,14 +2108,116 @@
     c.globalAlpha = 1;
   }
   function drawSlime(c, T, sx, sy, m) {
-    var u = T / 16, sq = m.onGround ? 1 + Math.sin(m.anim * 5) * 0.05 : 1 - clamp(m.vy, -8, 8) * 0.02;
-    var w = 13 * u * (2 - sq), h = 11 * u * sq;
+    var u = T / 16, sq = m.onGround ? 1 + Math.sin(m.anim * 5) * 0.05 : 1 - clamp(m.vy, -8, 8) * 0.02, big = m.type === 'cslime' ? 1.15 : 1;
+    var w = 13 * u * (2 - sq) * big, h = 11 * u * sq * big;
     if (m.hurtT > 0) c.globalAlpha = 0.6;
-    c.fillStyle = '#4fcf4f'; c.beginPath(); c.moveTo(sx - w / 2, sy); c.quadraticCurveTo(sx - w / 2, sy - h * 1.15, sx, sy - h * 1.1); c.quadraticCurveTo(sx + w / 2, sy - h * 1.15, sx + w / 2, sy); c.closePath(); c.fill();
+    c.fillStyle = m.type === 'cslime' ? '#a46aff' : '#4fcf4f'; c.beginPath(); c.moveTo(sx - w / 2, sy); c.quadraticCurveTo(sx - w / 2, sy - h * 1.15, sx, sy - h * 1.1); c.quadraticCurveTo(sx + w / 2, sy - h * 1.15, sx + w / 2, sy); c.closePath(); c.fill();
     c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(sx - w * 0.3, sy - h * 0.85, w * 0.22, h * 0.2);
-    c.fillStyle = '#17361a'; c.fillRect(sx - w * 0.22, sy - h * 0.6, 2.4 * u, 3 * u); c.fillRect(sx + w * 0.1, sy - h * 0.6, 2.4 * u, 3 * u);
+    c.fillStyle = m.type === 'cslime' ? '#2a1250' : '#17361a'; c.fillRect(sx - w * 0.22, sy - h * 0.6, 2.4 * u, 3 * u); c.fillRect(sx + w * 0.1, sy - h * 0.6, 2.4 * u, 3 * u);
     c.fillStyle = '#fff'; c.fillRect(sx - w * 0.22 + (m.face > 0 ? u : 0), sy - h * 0.58, u, u); c.fillRect(sx + w * 0.1 + (m.face > 0 ? u : 0), sy - h * 0.58, u, u);
+    if (m.type === 'cslime') { c.fillStyle = '#ffe14a'; c.fillRect(sx - u, sy - h * 1.05, 2 * u, 2 * u); }
     c.globalAlpha = 1;
+  }
+  /* ---------- villages, pets, biomes ---------- */
+  function villageAt(x) { var vs = G.villages || []; for (var i = 0; i < vs.length; i++) { var v = vs[i]; if (x >= v.x - 6 && x <= v.x + v.w + 6) return v; } return null; }
+  function npcNear(px, py, rx, ry) { var v = villageAt(px); if (!v) return null; var n = v.npc; return Math.abs(n.x - px) <= rx && Math.abs((n.y - 0.9) - py) <= ry ? v : null; }
+  function visitVillage(v) {
+    G.vseen[v.id] = 1; G.stats.villages = (G.stats.villages || 0) + 1; G.dirty = true;
+    sfx('biome'); toast('🏘️', 'You found a village!', 'Tap ' + v.npc.name + ' the trader to trade. +' + XP.village + ' XP', 'bq-goal');
+    gainXP(XP.village, true); checkGoals();
+  }
+  function skinOf(id) { for (var i = 0; i < SKINS.length; i++) if (SKINS[i].id === id) return SKINS[i]; return SKINS[0]; }
+  function petOf(id) { for (var i = 0; i < PETS.length; i++) if (PETS[i].id === id) return PETS[i]; return null; }
+  function updateLife(dt) {
+    var p = G.player, px = Math.floor(p.x);
+    // steps walked + farthest east
+    if (p.onGround || p.inWater) { G.walkAcc += Math.abs(p.vx) * dt; if (G.walkAcc >= 1) { var n = Math.floor(G.walkAcc); G.walkAcc -= n; G.stats.walked = (G.stats.walked || 0) + n; } }
+    if (px > (G.stats.farthest || 0)) G.stats.farthest = px;
+    // new lands (first visit gives XP)
+    var onSurface = p.y < G.surf[clamp(px, 0, W - 1)] + 6;
+    var bi = G.biome ? G.biome[clamp(px, 0, W - 1)] : 0;
+    if (onSurface && bi !== G.lastBiome) {
+      G.lastBiome = bi;
+      var name = BIOME_IDS[bi];
+      if (!G.stats.biomes[name]) {
+        G.stats.biomes[name] = 1; G.dirty = true;
+        if (G.time > 1.5 || name !== 'forest') { sfx('biome'); toast(BIOMES[name].icon, 'New land: ' + BIOMES[name].name + '!', '+' + XP.biome + ' XP', 'bq-goal'); gainXP(XP.biome, true); }
+        checkGoals();
+      }
+    }
+    // villages
+    var v = villageAt(p.x);
+    if (v && !G.vseen[v.id] && Math.abs(p.y - v.y) < 12) visitVillage(v);
+    // pet follows you (hops over blocks, teleports if left behind)
+    if (G.pet) {
+      var e = G.petE; if (!e.w) { e.w = 0.6; e.h = 0.7; e.vx = 0; }
+      var tx = p.x - p.face * 1.3, dx = tx - e.x;
+      if (Math.abs(p.x - e.x) > 10 || Math.abs(p.y - e.y) > 8) { e.x = p.x - p.face; e.y = p.y; e.vy = 0; var gd = 0; while (collides(G, e) && gd++ < 20) e.y -= 1; }
+      e.vx = Math.abs(dx) > 0.4 ? clamp(dx * 4, -WALK * 1.3, WALK * 1.3) : e.vx * 0.8;
+      if (Math.abs(e.vx) > 0.2) e.face = e.vx > 0 ? 1 : -1;
+      e.vy += GRAV * dt * (inWater(G, e) ? 0.3 : 1); if (e.vy > 20) e.vy = 20;
+      if (inWater(G, e)) e.vy = Math.min(e.vy, -1);
+      moveEntity(G, e, dt);
+      if (e.hitWall && e.onGround) e.vy = -10;
+      e.anim += dt * (Math.abs(e.vx) > 0.3 ? 10 : 2);
+    }
+    if (G.levelFlash > 0) G.levelFlash -= dt;
+  }
+  function drawPet(c, T, sx, sy, pet, face, anim) {
+    var u = T / 16, f = face || 1, hop = Math.abs(Math.sin(anim)) * 1.5 * u;
+    sy -= hop;
+    c.save(); c.translate(sx, sy); c.scale(f, 1);
+    c.fillStyle = pet.body; c.fillRect(-5 * u, -7 * u, 9 * u, 5 * u);           // body
+    c.fillRect(2 * u, -11 * u, 6 * u, 6 * u);                                   // head
+    c.fillStyle = pet.ear; c.fillRect(2 * u, -13 * u, 2 * u, 2 * u); c.fillRect(6 * u, -13 * u, 2 * u, 2 * u); // ears
+    if (pet.id === 'bunny') { c.fillRect(2.5 * u, -16 * u, 1.5 * u, 4 * u); c.fillRect(6 * u, -16 * u, 1.5 * u, 4 * u); }
+    if (pet.id === 'panda') { c.fillRect(-5 * u, -7 * u, 3 * u, 5 * u); c.fillRect(3 * u, -9 * u, 1.5 * u, 1.5 * u); }
+    if (pet.id === 'dragon') { c.fillStyle = pet.ear; c.fillRect(-3 * u, -10 * u + Math.sin(anim * 2) * u, 4 * u, 3 * u); }
+    c.fillStyle = pet.body; c.fillRect(-7 * u, -7 * u + Math.sin(anim) * u, 2 * u, 2 * u);  // tail
+    c.fillStyle = '#1a1a2a'; c.fillRect(5.5 * u, -9 * u, 1.5 * u, 1.5 * u);                 // eye
+    c.fillStyle = '#ff8aa0'; c.fillRect(7 * u, -7 * u, 1 * u, 1 * u);                       // nose
+    c.fillStyle = 'rgba(0,0,0,0.25)'; c.fillRect(-4 * u, -2 * u, 2 * u, 2 * u); c.fillRect(1 * u, -2 * u, 2 * u, 2 * u); // feet
+    c.fillStyle = pet.body; c.fillRect(-4 * u, -2.5 * u, 2 * u, 2.5 * u); c.fillRect(1 * u, -2.5 * u, 2 * u, 2.5 * u);
+    c.restore();
+  }
+  function drawTrader(c, T, sx, sy, face, t, robe) {
+    var u = T / 16, f = face, bob = Math.sin(t * 2) * 0.5 * u;
+    c.fillStyle = robe; c.fillRect(sx - 5 * u, sy - 19 * u + bob, 10 * u, 19 * u - bob);
+    c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(sx - 1 * u, sy - 19 * u + bob, 2 * u, 19 * u - bob);
+    c.fillStyle = '#e8b890'; c.fillRect(sx - 4.5 * u, sy - 28 * u + bob, 9 * u, 9 * u);
+    c.fillStyle = '#d0906a'; c.fillRect(sx + (f > 0 ? 3 : -5) * u, sy - 24.5 * u + bob, 2 * u, 3 * u);       // friendly nose
+    c.fillStyle = '#1a1a40'; c.fillRect(sx + (f > 0 ? 0.5 : -2) * u, sy - 25.5 * u + bob, 1.5 * u, 1.5 * u);
+    c.fillStyle = '#c0504a'; c.fillRect(sx + (f > 0 ? -1 : -2) * u, sy - 21.5 * u + bob, 3 * u, 0.8 * u);
+    c.fillStyle = '#7a4a22'; c.fillRect(sx - 6 * u, sy - 29.5 * u + bob, 12 * u, 2 * u); c.fillRect(sx - 4 * u, sy - 32 * u + bob, 8 * u, 3 * u); // hat
+  }
+  function drawVillagers(c, T, cx, cy, w) {
+    var vs = G.villages || [], p = G.player;
+    for (var i = 0; i < vs.length; i++) {
+      var n = vs[i].npc, sx = n.x * T - cx, sy = n.y * T - cy;
+      if (sx < -T * 3 || sx > w + T * 3) continue;
+      drawTrader(c, T, sx, sy, p.x > n.x ? 1 : -1, G.time + i, ['#2f9a5a', '#8a5a2a', '#3a6ad0', '#b04a8a'][i % 4]);
+      var d = Math.abs(p.x - n.x) + Math.abs(p.y - n.y);
+      if (d < 7 && !G.paused) {
+        var label = '👋 Tap me to trade!', fs = Math.max(11, Math.round(T * 0.38));
+        c.font = 'bold ' + fs + 'px system-ui, sans-serif'; c.textAlign = 'center';
+        var tw = c.measureText(label).width + 12, by = sy - 2.3 * T + Math.sin(G.time * 3) * 2;
+        c.fillStyle = 'rgba(255,255,255,0.95)'; c.fillRect(sx - tw / 2, by - fs - 4, tw, fs + 8);
+        c.fillStyle = '#1a1a2a'; c.fillText(label, sx, by);
+      }
+    }
+  }
+  function drawLifeFx(c, T, cx, cy, w, h) {
+    // gentle snowfall in the snowy land
+    var mid = clamp(Math.floor(G.camX + w / T / 2), 0, W - 1);
+    if (G.biome && G.biome[mid] === 3 && G.player.y < G.surf[clamp(Math.floor(G.player.x), 0, W - 1)] + 4) {
+      c.fillStyle = 'rgba(255,255,255,0.85)';
+      for (var i = 0; i < 50; i++) { var fx = ((i * 97 + Math.sin(G.time + i) * 30 + G.time * 12 - cx * 0.3) % w + w) % w, fy = ((i * 53 + G.time * (25 + i % 5 * 6)) % h); c.fillRect(fx, fy, 3, 3); }
+    }
+    if (G.levelFlash > 0) {
+      var a = clamp(G.levelFlash, 0, 1), sx = G.player.x * T - cx, sy = G.player.y * T - cy - 2.6 * T - (1.6 - G.levelFlash) * T;
+      c.globalAlpha = a; c.font = 'bold ' + Math.round(T * 0.7) + 'px system-ui, sans-serif'; c.textAlign = 'center';
+      c.lineWidth = 5; c.strokeStyle = '#2a0a40'; c.strokeText('⭐ LEVEL UP! ⭐', sx, sy); c.fillStyle = '#ffe14a'; c.fillText('⭐ LEVEL UP! ⭐', sx, sy); c.globalAlpha = 1;
+    }
   }
   function render() {
     var c = UI.ctx, w = UI.canvas.width, h = UI.canvas.height, T = UI.T;
@@ -1445,7 +2229,7 @@
     for (var y = y0; y <= y1; y++) for (var x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
       var b = G.world[y * W + x], sx = x * T - cx, sy = y * T - cy;
       if (b === AIR) {
-        if (y > G.surf[x]) { var sh = hash2(x, y); c.fillStyle = sh < 0.33 ? '#2e241d' : sh < 0.66 ? '#33281f' : '#2a2019'; c.fillRect(sx, sy, T, T); }
+        if (y > G.surf[x]) { var sh = hash2(x, y); c.fillStyle = y >= 70 ? (sh < 0.5 ? '#1e1e2a' : '#242434') : sh < 0.33 ? '#2e241d' : sh < 0.66 ? '#33281f' : '#2a2019'; c.fillRect(sx, sy, T, T); }
         continue;
       }
       if (b === WATER) {
@@ -1454,7 +2238,7 @@
         if (above !== WATER) { c.fillStyle = 'rgba(190,225,255,0.8)'; c.fillRect(sx, sy + Math.sin(now * 3 + x) * 2 + 2, T, 3); }
         continue;
       }
-      if (b === TORCH || b === CHEST) { if (y > G.surf[x]) { c.fillStyle = '#2e241d'; c.fillRect(sx, sy, T, T); } }
+      if (!BLOCKS[b].solid || b === CHEST || b === GLASS) { if (y > G.surf[x]) { c.fillStyle = y >= 70 ? '#1e1e2a' : '#2e241d'; c.fillRect(sx, sy, T, T); } }
       c.drawImage(tex(b), sx, sy, T, T);
       var def = BLOCKS[b];
       if (def.light) lights.push([x + 0.5, y + 0.5, def.light]);
@@ -1488,6 +2272,8 @@
     // entities
     G.mobs.forEach(function (m) { var sx = m.x * T - cx, sy = m.y * T - cy; if (m.type === 'zombie') drawZombie(c, T, sx, sy, m); else drawSlime(c, T, sx, sy, m);
       if (m.hp < m.maxhp) { var bw = T * 0.9, bx = sx - bw / 2, by = sy - m.h * T - 8; c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 6); c.fillStyle = '#ff4d4d'; c.fillRect(bx, by, bw * m.hp / m.maxhp, 4); } });
+    drawVillagers(c, T, cx, cy, w);
+    if (G.pet) { var mypet = petOf(G.pet); if (mypet) drawPet(c, T, G.petE.x * T - cx, G.petE.y * T - cy, mypet, G.petE.face, G.petE.anim); }
     mpDrawPlayers(c, T, cx, cy);
     drawHuman(c, T, G.player.x * T - cx, G.player.y * T - cy, G.player);
     // particles
@@ -1528,6 +2314,7 @@
         c.fillStyle = 'rgba(255,255,255,' + 0.9 * a2 + ')'; c.fillRect(sx2 - r2, sy2 - 1, r2 * 2, 2); c.fillRect(sx2 - 1, sy2 - r2, 2, r2 * 2);
       }
     }
+    drawLifeFx(c, T, cx, cy, w, h);
     mpDrawTags(c, T, cx, cy);
     if (G.hurtFlash > 0) { c.fillStyle = 'rgba(255,0,0,' + clamp(G.hurtFlash, 0, 0.35) * 0.9 + ')'; c.fillRect(0, 0, w, h); }
   }
@@ -1536,7 +2323,7 @@
   function keyCursorInfo() {
     var aim = keyAim(), p = G.player;
     var mob = aim === 'front' ? mobNear(p.face, 2.4) : null;
-    var dig = keyDigTarget(aim), place = null, key = HOTBAR[G.sel];
+    var dig = keyDigTarget(aim), place = null, key = curItem();
     if (key !== 'apple' && have(key)) place = keyPlaceTarget(aim);
     return { aim: aim, mob: mob, dig: dig, place: place };
   }
@@ -1572,9 +2359,9 @@
      a joiner's inventory/tools/goals come along and go home with them, but their solo WORLD is never touched. */
   var PEER_VER = '1.5.5', PEER_SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
   var PEER_SRC = ['https://unpkg.com/peerjs@' + PEER_VER + '/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@' + PEER_VER + '/dist/peerjs.min.js'];
-  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 1, CODE_CH = '123456789', CODE_LEN = 4;
+  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 2, CODE_CH = '123456789', CODE_LEN = 4;
   var PCOL = ['#ff8a1f', '#00e5ff', '#ff4fd8', '#39ff88'];
-  var BACKPACK = ['inv', 'pick', 'sword', 'sel', 'flags', 'stats', 'goals', 'muted'];
+  var BACKPACK = ['inv', 'pick', 'sword', 'sel', 'flags', 'stats', 'goals', 'muted', 'armor', 'hotbar', 'xp', 'seen', 'pet', 'skin'];
   var MP = null;
   var mpUI = { view: 'menu', msg: '', err: '', code: '' };
   var mpToken = 0, peerLoading = null;
@@ -1632,7 +2419,7 @@
   function holdingSword(p) { return G.mobs.some(function (m) { return Math.abs(m.x - p.x) < 3; }) || G.atkCd > 0.1; }
   function myRow() {
     var p = G.player, mi = G.mining && G.mining.need < 90 && G.mining.p > 0 ? [G.mining.x, G.mining.y, Math.round(G.mining.p / G.mining.need * 100)] : 0;
-    return [MP ? MP.myId : 0, r2(p.x), r2(p.y), r2(p.vx), r2(p.vy), p.face, p.onGround ? 1 : 0, p.swing > 0 ? 1 : 0, holdingSword(p) ? 1 : 0, G.pick, G.sword, mi, p.hp];
+    return [MP ? MP.myId : 0, r2(p.x), r2(p.y), r2(p.vx), r2(p.vy), p.face, p.onGround ? 1 : 0, p.swing > 0 ? 1 : 0, holdingSword(p) ? 1 : 0, G.pick, G.sword, mi, p.hp, G.pet ? PETS.indexOf(petOf(G.pet)) + 1 : 0, G.armor | 0];
   }
   function mpSetRow(q, r) {
     var x = +r[1], y = +r[2]; if (!isFinite(x) || !isFinite(y)) return;
@@ -1640,7 +2427,7 @@
     if (!q.has || Math.abs(x - q.x) > 4 || Math.abs(y - q.y) > 4) { q.x = x; q.y = y; }
     q.has = true; q.tx = x; q.ty = y; q.vx = clamp(+r[3] || 0, -30, 30); q.vy = clamp(+r[4] || 0, -30, 30); q.face = r[5] < 0 ? -1 : 1; q.onGround = !!r[6];
     if (r[7]) q.swing = Math.max(q.swing, 0.2); q.hs = r[8] ? 1 : 0; q.pk = clamp(r[9] | 0, 0, 4); q.swd = clamp(r[10] | 0, 0, 4);
-    q.mine = Array.isArray(r[11]) ? [r[11][0] | 0, r[11][1] | 0, clamp(r[11][2] | 0, 0, 100)] : 0; q.hp = r[12] | 0; q.age = 0;
+    q.mine = Array.isArray(r[11]) ? [r[11][0] | 0, r[11][1] | 0, clamp(r[11][2] | 0, 0, 100)] : 0; q.hp = r[12] | 0; q.pet = clamp(r[13] | 0, 0, PETS.length); q.arm = clamp(r[14] | 0, 0, 4); q.age = 0;
   }
   function mpSmooth(q, dt) {
     if (q.hinv > 0) q.hinv -= dt;
@@ -1736,7 +2523,7 @@
       conn._bqId = id;
       q = MP.players[id] = mkPlayer(id, d.n, d.a); q.conn = conn;
       mpFlushEdits();
-      sendC(conn, { t: 'w', v: MP_PROTO, you: id, seed: G.seed, sx: r2(G.spawn.x), sy: r2(G.spawn.y), hx: r2(G.player.x), hy: r2(G.player.y), tm: G.t, d: G.day, host: myName() });
+      sendC(conn, { t: 'w', v: MP_PROTO, you: id, seed: G.seed, lg: G.legacy ? 1 : 0, sx: r2(G.spawn.x), sy: r2(G.spawn.y), hx: r2(G.player.x), hy: r2(G.player.y), tm: G.t, d: G.day, host: myName() });
       var e = mpWorldEdits();
       for (var k = 0; k < e.length; k += 6000) sendC(conn, { t: 'e', l: e.slice(k, k + 6000) });
       sendC(conn, { t: 'r' });
@@ -1752,6 +2539,7 @@
     else if (d.t === 'brk') hostRemoteBreak(q, d.x | 0, d.y | 0);
     else if (d.t === 'plc') hostRemotePlace(q, d.x | 0, d.y | 0, d.id | 0);
     else if (d.t === 'hit') hostRemoteHit(q, d.id | 0, d.d | 0);
+    else if (d.t === 'chest') hostRemoteChest(q, d.x | 0, d.y | 0);
     else if (d.t === 'emo') mpEmote(q, d.e, true);
     else if (d.t === 'bye') mpDropConn(conn, d.why === 'time' ? 'time' : 'left');
   }
@@ -1788,26 +2576,32 @@
     if (!okId || (cur !== AIR && cur !== WATER) || !sup || blocked || !mpNear(q, x, y)) { sendC(q.conn, { t: 'no', x: x, y: y, id: id, b: cur }); return; }
     setB(G, x, y, id);
   }
+  function hostRemoteChest(q, x, y) {
+    if (x < 0 || x >= W || y < 0 || y >= H) return;
+    if (G.base[y * W + x] !== CHEST || getB(G, x, y) !== CHEST || !mpNear(q, x, y)) return;
+    setB(G, x, y, AIR); G.dirty = true;
+    sendC(q.conn, { t: 'loot', x: x, y: y });
+  }
   function hostRemoteHit(q, id, dmg) {
     var m = mobById(id); if (!m) return;
     if (Math.hypot(m.x - q.tx, (m.y - m.h / 2) - (q.ty - 0.9)) > REACH + 2) return;
     dmg = clamp(dmg, 1, SWORD_DMG[q.swd] || 1);
     m.hp -= dmg; m.hurtT = 0.3;
     var dir = m.x >= q.tx ? 1 : -1; m.vx = dir * 6; m.vy = -5;
-    burst(m.x, m.y - m.h / 2, m.type === 'slime' ? '#7be36a' : '#b5d96a', 6, 4);
+    burst(m.x, m.y - m.h / 2, mobColor(m), 6, 4);
     floatText(m.x, m.y - m.h - 0.2, '-' + dmg, '#ff7777');
     if (m.hp <= 0) {
       var i = G.mobs.indexOf(m); if (i >= 0) G.mobs.splice(i, 1);
-      burst(m.x, m.y - m.h / 2, m.type === 'slime' ? '#7be36a' : '#6fbf55', 18, 5);
+      burst(m.x, m.y - m.h / 2, mobColor(m), 18, 5);
       if (Math.abs(m.x - G.player.x) < 16) sfx('poof');
-      mpBroadcast({ t: 'k', id: m.id, by: q.id, x: r2(m.x), y: r2(m.y), ty: m.type === 'slime' ? 1 : 0 });
+      mpBroadcast({ t: 'k', id: m.id, by: q.id, x: r2(m.x), y: r2(m.y), ty: MOB_TYPES.indexOf(m.type) });
     }
   }
   function mpFlushEdits() { if (MP && MP.role === 'host' && MP.outEdits.length) { mpBroadcast({ t: 'e', l: MP.outEdits }); MP.outEdits = []; } }
   function mpSnapshot() {
-    var mobs = G.mobs.map(function (m) { if (!m.id) m.id = G.mobSeq++; return [m.id, m.type === 'slime' ? 1 : 0, r2(m.x), r2(m.y), r2(m.vx), r2(m.vy), m.face, m.hp, m.maxhp, m.hurtT > 0 ? 1 : 0, m.onGround ? 1 : 0]; });
+    var mobs = G.mobs.map(function (m) { if (!m.id) m.id = G.mobSeq++; return [m.id, MOB_TYPES.indexOf(m.type), r2(m.x), r2(m.y), r2(m.vx), r2(m.vy), m.face, m.hp, m.maxhp, m.hurtT > 0 ? 1 : 0, m.onGround ? 1 : 0]; });
     var ps = [myRow()];
-    mpEach(function (q) { if (q.has) ps.push([q.id, r2(q.tx), r2(q.ty), r2(q.vx), r2(q.vy), q.face, q.onGround ? 1 : 0, q.swing > 0 ? 1 : 0, q.hs, q.pk, q.swd, q.mine, q.hp]); });
+    mpEach(function (q) { if (q.has) ps.push([q.id, r2(q.tx), r2(q.ty), r2(q.vx), r2(q.vy), q.face, q.onGround ? 1 : 0, q.swing > 0 ? 1 : 0, q.hs, q.pk, q.swd, q.mine, q.hp, q.pet || 0, q.arm || 0]); });
     return { t: 's', tm: Math.round(G.t * 10000) / 10000, d: G.day, m: mobs, p: ps };
   }
   function mpHostEnd(why) {
@@ -1860,8 +2654,9 @@
   }
   function mpStartClient(peer, conn, code, w) {
     saveNow(); // solo world saved one last time while we're still solo
-    var solo = G, g = newGame(w.seed | 0);
+    var solo = G, g = newGame(w.seed | 0, !!w.lg);
     BACKPACK.forEach(function (k) { g[k] = solo[k]; });
+    g.welcomed = true; g.lastLevel = levelOf(g.xp || 0); g.vseen = solo.vseen || {};
     g.helpSeen = true; g.touchMode = solo.touchMode; g.player.hp = solo.player.hp;
     g.t = +w.tm || 0.02; g.day = w.d | 0 || 1; g.wasNight = daylight(g.t) < 0.3; g.warned1 = solo.warned1;
     if (isFinite(w.hx) && isFinite(w.hy)) { g.player.x = clamp(+w.hx + 0.8, 2, W - 2); g.player.y = clamp(+w.hy, 2, H - 2); }
@@ -1912,7 +2707,7 @@
           var seen = {};
           d.m.forEach(function (r) {
             var mid = r[0] | 0; seen[mid] = 1; m = mobById(mid);
-            if (!m) { var z = !r[1]; m = { id: mid, type: z ? 'zombie' : 'slime', x: +r[2], y: +r[3], tx: +r[2], ty: +r[3], vx: 0, vy: 0, w: z ? 0.7 : 0.9, h: z ? 1.8 : 0.85, hp: r[7], maxhp: r[8], face: 1, hurtT: 0, onGround: true, anim: Math.random() * 3, age: 0, remote: true }; G.mobs.push(m); }
+            if (!m) { var mt = MOB_TYPES[r[1] | 0] || 'slime', ms = mobShape(mt); m = { id: mid, type: mt, x: +r[2], y: +r[3], tx: +r[2], ty: +r[3], vx: 0, vy: 0, w: ms.w, h: ms.h, hp: r[7], maxhp: r[8], face: 1, hurtT: 0, onGround: true, anim: Math.random() * 3, age: 0, remote: true }; G.mobs.push(m); }
             if (Math.abs(+r[2] - m.x) > 3 || Math.abs(+r[3] - m.y) > 3) { m.x = +r[2]; m.y = +r[3]; }
             m.tx = +r[2]; m.ty = +r[3]; m.vx = +r[4] || 0; m.vy = +r[5] || 0; m.face = r[6] < 0 ? -1 : 1; m.hp = r[7]; m.maxhp = r[8]; if (r[9]) m.hurtT = Math.max(m.hurtT, 0.12); m.onGround = !!r[10]; m.age = 0;
           });
@@ -1923,10 +2718,11 @@
       case 'hurt': if (!MP.loading) hurtPlayer(clamp(d.n | 0, 1, 3), +d.fx || G.player.x); break;
       case 'k':
         m = mobById(d.id | 0); if (m) G.mobs.splice(G.mobs.indexOf(m), 1);
-        var info = { x: +d.x || (m ? m.x : 0), y: +d.y || (m ? m.y : 0), h: m ? m.h : 1, type: d.ty ? 'slime' : 'zombie' };
+        var info = { x: +d.x || (m ? m.x : 0), y: +d.y || (m ? m.y : 0), h: m ? m.h : 1, type: MOB_TYPES[d.ty | 0] || 'zombie' };
         if ((d.by | 0) === MP.myId) rewardKill(info);
-        else { burst(info.x, info.y - info.h / 2, info.type === 'slime' ? '#7be36a' : '#6fbf55', 18, 5); if (Math.abs(info.x - G.player.x) < 16) sfx('poof'); }
+        else { burst(info.x, info.y - info.h / 2, mobColor(info), 18, 5); if (Math.abs(info.x - G.player.x) < 16) sfx('poof'); }
         break;
+      case 'loot': giveLoot(d.x | 0, d.y | 0, chestLoot(G.seed, d.x | 0, d.y | 0), true); break;
       case 'emo': q = MP.players[d.id | 0]; if (q) mpEmote(q, d.e, false); break;
       case 'end': mpClientEnd(d.why === 'time' ? 'time' : d.why === 'left' ? 'left' : 'stop'); break;
     }
@@ -1934,7 +2730,7 @@
   function saveBackpack() {
     var d = null;
     try { d = JSON.parse(localStorage.getItem(saveKey()) || 'null'); } catch (e) { d = null; }
-    if (!d || d.v !== 1 || typeof d.seed !== 'number' || !Array.isArray(d.edits)) d = { v: 1, seed: (Math.random() * 1e9) | 0, edits: [], t: 0.02, day: 1, helpSeen: true };
+    if (!validSave(d)) d = { v: 2, gv: GEN_VER, legacy: 0, seed: (Math.random() * 1e9) | 0, edits: [], t: 0.02, day: 1, helpSeen: true, welcomed: true };
     BACKPACK.forEach(function (k) { d[k] = G[k]; });
     d.ts = Date.now();
     localStorage.setItem(saveKey(), JSON.stringify(d));
@@ -1947,7 +2743,7 @@
     if (why === 'self' || why === 'time') sendC(m.conn, { t: 'bye', why: why });
     setTimeout(function () { try { m.conn.close(); } catch (e) {} try { m.peer.destroy(); } catch (e) {} }, 300);
     if (stay === 'stopping') { G = null; return; }
-    G = loadGame(); G.helpSeen = true; G.lastSave = performance.now();
+    G = loadGame(); afterLoad(); G.helpSeen = true; G.lastSave = performance.now();
     G.warned1 = !!(global.PlayClock && PlayClock.left() <= PlayClock.WARN_AT);
     if (UI) {
       UI.hbSig = ''; UI.craftSig = ''; UI.goalSig = ''; UI.hSig = ''; UI.tSig = ''; UI.gSig = ''; UI.rSig = ''; UI.cSig = '';
@@ -2030,6 +2826,7 @@
       if (!q.has) return;
       if (q.mine && q.mine[2] > 0) drawCrack(c, T, cx, cy, q.mine[0], q.mine[1], q.mine[2] / 100);
       drawHuman(c, T, q.x * T - cx, q.y * T - cy, q);
+      if (q.pet && PETS[q.pet - 1]) { q.pex = q.pex == null ? q.x : q.pex + ((q.x - (q.face || 1) * 1.2) - q.pex) * 0.12; drawPet(c, T, q.pex * T - cx, q.y * T - cy, PETS[q.pet - 1], q.face || 1, G.time * 6); }
     });
   }
   function mpDrawTags(c, T, cx, cy) {
@@ -2135,7 +2932,7 @@
     G = null;
     buildUI(root);
     playingClass(true);
-    G = loadGame();
+    G = loadGame(); afterLoad();
     var touchy = ('ontouchstart' in global) || (navigator.maxTouchPoints > 0) || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     root.classList.toggle('bq-is-touch', !!touchy);
     document.body.classList.toggle('blocks-touch', !!touchy);
@@ -2198,7 +2995,7 @@
   /* ---------- test hooks (harmless in production) ---------- */
   var TEST = {
     state: function () { return G; },
-    consts: { W: W, H: H, BLOCKS: BLOCKS },
+    consts: { W: W, H: H, BLOCKS: BLOCKS, LEGACY_W: LEGACY_W, SPAWN_X: SPAWN_X, W1: W1, SEA: SEA },
     setTime: function (t) { if (G) G.t = t; },
     step: function (dt, n) { for (var i = 0; i < (n || 1); i++) update(dt); },
     saveNow: saveNow,
@@ -2215,8 +3012,27 @@
       ui: function () { return { view: mpUI.view, err: mpUI.err, msg: mpUI.msg }; },
       host: function () { mpHost(); }, join: function (c) { mpJoin(c); }, leave: function () { mpLeave(); }
     },
-    craft: craft
+    craft: craft,
+    ids: function () { var o = {}; Object.keys(BLOCKS).forEach(function (k) { o[BLOCKS[k].name] = +k; }); return o; },
+    xp: function () { var lp = levelProgress(G.xp || 0); return { xp: G.xp || 0, level: lp.lvl, cur: lp.cur, need: lp.need }; },
+    gainXP: function (n) { gainXP(n); },
+    nextGoal: function () { var g = nextGoal(); return g ? g.id : null; },
+    checkGoals: function () { checkGoals(); },
+    biomeAt: function (x) { return BIOME_IDS[G.biome[x]]; },
+    villages: function () { return G.villages.map(function (v) { return { id: v.id, x: v.x, y: v.y, w: v.w, biome: v.biome, npc: { x: v.npc.x, y: v.npc.y, name: v.npc.name }, trades: v.trades.slice() }; }); },
+    openTrade: function (i) { openTrade(G.villages[i]); },
+    doTrade: function (i, j) { return doTrade(G.villages[i], j); },
+    openPanel: function (n, t) { togglePanel(n, t); },
+    closePanel: function () { closePanel(); },
+    setHotbar: function (i, k) { setHotbar(i, k); },
+    findBlock: function (id, x0, x1, y0) { for (var x = x0 | 0; x < Math.min(W, x1 | 0); x++) for (var y = (y0 | 0); y < H; y++) if (getB(G, x, y) === id) return [x, y]; return null; },
+    countBlock: function (id, x0, x1) { var n = 0; for (var x = x0 | 0; x < Math.min(W, x1 | 0); x++) for (var y = 0; y < H; y++) if (getB(G, x, y) === id) n++; return n; },
+    teleport: function (x, y) { G.player.x = x; G.player.y = y; G.player.vx = G.player.vy = 0; G.camX = x - 12; G.camY = y - 8; },
+    mineAt: function (x, y, secs) { var n = Math.ceil((secs || 3) / 0.05); for (var i = 0; i < n && getB(G, x, y) !== AIR; i++) doMine(x, y, 0.05); return getB(G, x, y); },
+    giveLoot: function (x, y) { return chestLoot(G.seed, x, y); },
+    legacyXP: function (d) { return legacyXP(d); },
+    level: function () { return playerLevel(); }
   };
 
-  global.BlocksGame = { refreshLockUi: refreshLockUi, start: start, stop: stop, exit: exitGame, isActive: function () { return !!G; }, _test: TEST, GOALS: GOALS, RECIPES: RECIPES };
+  global.BlocksGame = { refreshLockUi: refreshLockUi, start: start, stop: stop, exit: exitGame, isActive: function () { return !!G; }, _test: TEST, GOALS: GOALS, RECIPES: RECIPES, PETS: PETS, SKINS: SKINS };
 })(window);

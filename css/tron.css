@@ -726,3 +726,14 @@ html.kl-touch #flight-panel-fly.kl-fs .flight-controls { padding: 0 calc(14px + 
   .dad-def { font-size: 1.15rem; }
   .dad-actions .btn { width: 100%; }
 }
+
+/* ---- Block Quest 2 (Tron) ---- */
+.bq-goalpill .bq-lv { color: var(--tr-yellow); }
+.bq-goalpill .bq-xpbar, .bq-lvl .bq-xpbar { background: rgba(0,229,255,.15); border-color: var(--tr-cyan); }
+.bq-goalpill .bq-xpbar i, .bq-lvl .bq-xpbar i { background: linear-gradient(90deg, var(--tr-orange), var(--tr-yellow)); box-shadow: 0 0 8px rgba(255,138,31,.8); }
+.bq-btn-bag { background: rgba(0,229,255,.16); color: #fff; }
+.bq-tab, .bq-item, .bq-lands span { background: rgba(0,229,255,.07); border-color: rgba(0,229,255,.4); color: #fff; }
+.bq-tab.on { background: rgba(255,138,31,.25); border-color: var(--tr-orange); color: #fff; box-shadow: 0 0 10px rgba(255,138,31,.6); }
+.bq-item.inbar, .bq-lands span.on { border-color: var(--tr-green); box-shadow: 0 0 10px rgba(57,255,136,.4); }
+.bq-goal.next { border-color: var(--tr-orange); box-shadow: 0 0 12px rgba(255,138,31,.6); }
+.bq-tier { color: var(--tr-orange); }
