@@ -11,7 +11,7 @@
 
   function profile() { return KidsStorage.getProfile(state); }
   function kidGrade() { return KidsStorage.getGrade(state); }
-  /** Dad (adult profile) unlocks play time by daily reading instead of the 10-correct quiz. */
+  /** Dad (adult profile) unlocks play time by daily reading instead of the 3-correct quiz. */
   function isDadGate() { return !!(KidsStorage.isReadingGate && KidsStorage.isReadingGate(state)); }
 
   function persist() {
@@ -22,6 +22,7 @@
   }
 
   const FLIGHT_GATE_SUBJECTS = ['Math', 'Reading', 'Spelling', 'Science'];
+  const GATE_QUESTIONS = (window.PlayClock && PlayClock.QUESTIONS) || 3; // correct answers needed to unlock 15 min
 
   function ensureFlightProgress(fp) {
     const base = fp && typeof fp === 'object' ? fp : {};
@@ -57,8 +58,8 @@
 
   function flightGateProgressLabel() {
     const fp = ensureFlightProgress(profile().flight);
-    const done = Math.max(0, Math.min(10, Number(fp.questionsTowardUnlock) || 0));
-    return 'Correct: ' + done + '/10';
+    const done = Math.max(0, Math.min(GATE_QUESTIONS, Number(fp.questionsTowardUnlock) || 0));
+    return 'Correct: ' + done + '/' + GATE_QUESTIONS;
   }
 
   /** Only CORRECT answers in gate subjects advance unlock progress. */
@@ -79,14 +80,14 @@
       return { questionsTowardUnlock: fp.questionsTowardUnlock || 0, unlocked: false, locked: true, counted: false };
     }
     fp.questionsTowardUnlock = Math.min(
-      10,
+      GATE_QUESTIONS,
       (fp.questionsTowardUnlock || 0) + 1
     );
     let unlocked = false;
-    if (fp.questionsTowardUnlock >= 10) {
+    if (fp.questionsTowardUnlock >= GATE_QUESTIONS) {
       fp.flightLocked = false;
       fp.questionsTowardUnlock = 0;
-      fp.playSecondsLeft = (window.PlayClock && PlayClock.TOTAL) || 900; // 10 correct unlocks both games and resets the clock to 15:00
+      fp.playSecondsLeft = (window.PlayClock && PlayClock.TOTAL) || 900; // 3 correct unlocks both games and resets the clock to 15:00
       unlocked = true;
     }
     p.flight = fp;
@@ -237,7 +238,7 @@
       <div class="stat-pill">⭐ <span>${p.stars || 0}</span></div>
       <div class="stat-pill">⏱️ Play time: <span>${window.PlayClock ? ((p.flight && p.flight.flightLocked) ? "🔒 0:00" : PlayClock.format()) : ""}</span></div>
       <div class="stat-pill">⛏️ Block Quest: <span>${blocksGoalCount()}/14</span></div>
-      <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? (isDadGate() ? ' · 🔒 Reading needed' : ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/10') : ''}</div>
+      <div class="stat-pill">✈️ Flyer: <span>${(p.flight && p.flight.completed) || 0}</span> · best ${ (p.flight && p.flight.bestScore) || 0 } · 🪙 ${(p.flight && p.flight.points) || 0}${(p.flight && p.flight.flightLocked) ? (isDadGate() ? ' · 🔒 Reading needed' : ' · 🔒 Correct: ' + ((p.flight.questionsTowardUnlock || 0)) + '/' + GATE_QUESTIONS) : ''}</div>
     `;
     renderDadHubCard();
     renderJourneyMap(p);
@@ -2160,7 +2161,7 @@
     window.scrollTo(0, 0);
   }
 
-  /** Finishing all reading cards grants 15 minutes, the same as 10 correct answers do for the kids. */
+  /** Finishing all reading cards grants 15 minutes, the same as 3 correct answers do for the kids. */
   function unlockByReading() {
     if (!isDadGate()) return false;
     const p = profile();
@@ -2253,7 +2254,7 @@
         const prevQ = Math.max(0, Number(fp.questionsTowardUnlock) || 0);
         Object.assign(fp, next || {});
         // Hangar / loadout patches must never clear an active flight lock.
-        // Only applyFlightGateAnswer (10 correct) unlocks.
+        // Only applyFlightGateAnswer (3 correct) unlocks.
         if (wasLocked && !fp.flightLocked) {
           fp.flightLocked = true;
           if (typeof (next || {}).questionsTowardUnlock !== 'number') {
@@ -2299,7 +2300,7 @@
         }
         if (result.shipId) fp.lastShipId = result.shipId;
         if (result.upgrades) fp.lastUpgrades = Object.assign({}, result.upgrades);
-        // Session timer expiry locks flight until 10 correct answers.
+        // Session timer expiry locks flight until 3 correct answers.
         // lockFlight and timeup both mean the gate — ko/limp-home must not lock.
         if (result.lockFlight || result.timeup) {
           fp.flightLocked = true;

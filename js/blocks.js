@@ -1078,7 +1078,7 @@
   /* ---------- shared play-clock lock screen ---------- */
   function lockShown() { return !!(UI && UI.lock && UI.lock.classList.contains('show')); }
   function renderLock() {
-    var done = global.PlayClock ? PlayClock.done() : 0, need = global.PlayClock ? PlayClock.QUESTIONS : 10;
+    var done = global.PlayClock ? PlayClock.done() : 0, need = global.PlayClock ? PlayClock.QUESTIONS : 3;
     if (opts.readingGate) {
       /* Dad (adult profile): unlock by daily reading instead of the kids' quiz */
       UI.lock.innerHTML = '<div class="bq-lock-card bq-lock-dad"><div class="bq-lock-emoji">📚</div><h2>Time for your daily reading!</h2>' +

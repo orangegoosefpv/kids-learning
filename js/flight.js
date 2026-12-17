@@ -5,7 +5,7 @@
   /** Shared play clock (see playclock.js): 15 min of active play across Space Fox Flyer + Block Quest. */
   const SESSION_SECONDS = (global.PlayClock && global.PlayClock.TOTAL) || 15 * 60;
   const WAVE_CYCLE_SECONDS = 120; // waves loop every 2 min of flying
-  const QUESTIONS_TO_UNLOCK = 10;
+  const QUESTIONS_TO_UNLOCK = 3;
   const GATE_SUBJECTS = ['Math', 'Reading', 'Spelling', 'Science'];
   /** Pull camera OUT so plane, bullets, and enemies are clearly visible. */
   const CAM_ZOOM = 0.48;
@@ -740,7 +740,7 @@
       const locked = isLocked();
       startBtn.disabled = locked;
       startBtn.classList.toggle('ready', !locked);
-      if (locked) startBtn.title = hooks.readingGate ? 'Flight locked — finish your daily reading first' : 'Flight locked — get 10 correct answers first';
+      if (locked) startBtn.title = hooks.readingGate ? 'Flight locked — finish your daily reading first' : 'Flight locked — get 3 correct answers first';
       else startBtn.removeAttribute('title');
     }
   }

@@ -1,14 +1,14 @@
 /* Shared PLAY CLOCK for Space Fox Flyer + Block Quest.
    - 15 minutes of ACTIVE gameplay per kid profile, combined across both games.
    - Stored on the kid's profile (profile.flight.playSecondsLeft) so it survives reloads / switching games.
-   - At 0 it flips the existing flight gate (flightLocked + questionsTowardUnlock): 10 CORRECT answers unlock both games
+   - At 0 it flips the existing flight gate (flightLocked + questionsTowardUnlock): 3 CORRECT answers unlock both games
      and the app resets the clock to 15:00 (see applyFlightGateAnswer in app.js). */
 (function (global) {
   'use strict';
   var TOTAL = 15 * 60;
   var WARN_AT = 60;
   var SAVE_EVERY = 4;
-  var QUESTIONS = 10;
+  var QUESTIONS = 3;
   var hooks = { getFp: null, save: null };
   var acc = 0;
   var listeners = [];

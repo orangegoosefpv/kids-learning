@@ -244,6 +244,8 @@
 
   /** Guest load — merges saved slots into the default slots (3 kids + Dad).
       Older saves have only the 3 kids: they load unchanged and Dad is added fresh in slot 3. */
+  const GATE_QUESTIONS_KIDS = 3;
+
   function loadGuest() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -269,6 +271,18 @@
           merged.profiles[KID_SLOTS] = mergeProfile(merged.profiles[KID_SLOTS], savedDad, KID_SLOTS);
           merged.profiles[KID_SLOTS].grade = 'adult';
           merged.profiles[KID_SLOTS].adult = true;
+        }
+      }
+      /* Gate change 10 -> 3 correct: a kid who was locked mid-quiz with 3+ correct already
+         meets the new goal, so unlock them with a fresh 15:00. Counts of 1-2 carry over.
+         The adult (Dad) reading gate is not affected. */
+      for (let i = 0; i < KID_SLOTS; i++) {
+        const pr = merged.profiles[i];
+        const f = pr && pr.flight;
+        if (f && f.flightLocked && !pr.adult && pr.grade !== 'adult' && (Number(f.questionsTowardUnlock) || 0) >= GATE_QUESTIONS_KIDS) {
+          f.flightLocked = false;
+          f.questionsTowardUnlock = 0;
+          f.playSecondsLeft = 900;
         }
       }
       merged.mode = 'guest';
@@ -385,7 +399,7 @@
     return !!(p && (p.adult || p.grade === 'adult'));
   }
 
-  /** True when the active profile unlocks play time by reading (Dad) instead of the 10-question quiz. */
+  /** True when the active profile unlocks play time by reading (Dad) instead of the 3-question quiz. */
   function isReadingGate(state) {
     return isAdultProfile(getProfile(state));
   }
