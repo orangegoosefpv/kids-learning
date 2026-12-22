@@ -17,7 +17,7 @@
     SAND = 18, SANDSTONE = 19, CACTUS = 20, SNOW = 21, ICE = 22, PINE = 23, COPPER = 24, GEM = 25, CRYSTAL = 26, DEEP = 27,
     FLOWER_R = 28, FLOWER_Y = 29, FLOWER_B = 30, MUSHROOM = 31, PUMPKIN = 32, GLASS = 33, BRICK = 34, STONEBRICK = 35,
     BOOKSHELF = 36, LANTERN = 37, PAINT_R = 38, PAINT_Y = 39, PAINT_B = 40, GOLDBLOCK = 41, DIAMONDBLOCK = 42, GEMBLOCK = 43,
-    JACKO = 44, COPPERBLOCK = 45, SNOWBRICK = 46;
+    JACKO = 44, COPPERBLOCK = 45, SNOWBRICK = 46, CLOUD = 47, TNT = 48, BOUNCE = 49;
 
   var BLOCKS = {};
   BLOCKS[GRASS] = { name: 'Grass', hard: 0.6, tier: 0, drop: 'dirt', solid: true };
@@ -66,19 +66,22 @@
   BLOCKS[JACKO] = { name: 'Pumpkin lamp', hard: 0.8, tier: 0, drop: 'jacko', solid: true, light: 8 };
   BLOCKS[COPPERBLOCK] = { name: 'Copper block', hard: 3, tier: 1, drop: 'copperblock', solid: true };
   BLOCKS[SNOWBRICK] = { name: 'Snow bricks', hard: 1, tier: 0, drop: 'snowbrick', solid: true };
+  BLOCKS[CLOUD] = { name: 'Sky cloud', hard: 0.35, tier: 0, drop: 'cloud', solid: true };
+  BLOCKS[TNT] = { name: 'Mega TNT', hard: 0.25, tier: 0, drop: 'tnt', solid: true, light: 4 };
+  BLOCKS[BOUNCE] = { name: 'Jump pad', hard: 0.4, tier: 0, drop: 'bounce', solid: true, light: 6 };
 
   var ITEM_BLOCK = { dirt: DIRT, cobble: COBBLE, wood: WOOD, planks: PLANKS, leaves: LEAVES, torch: TORCH, rainbow: RAINBOW, lamp: LAMP,
     sand: SAND, sandstone: SANDSTONE, cactus: CACTUS, snow: SNOW, ice: ICE, deep: DEEP, flower_r: FLOWER_R, flower_y: FLOWER_Y, flower_b: FLOWER_B,
     mushroom: MUSHROOM, pumpkin: PUMPKIN, glass: GLASS, brick: BRICK, stonebrick: STONEBRICK, bookshelf: BOOKSHELF, lantern: LANTERN,
     paint_r: PAINT_R, paint_y: PAINT_Y, paint_b: PAINT_B, goldblock: GOLDBLOCK, diamondblock: DIAMONDBLOCK, gemblock: GEMBLOCK, jacko: JACKO,
-    copperblock: COPPERBLOCK, snowbrick: SNOWBRICK };
+    copperblock: COPPERBLOCK, snowbrick: SNOWBRICK, cloud: CLOUD, tnt: TNT, bounce: BOUNCE };
   var ITEM_NAME = { dirt: 'Dirt', cobble: 'Cobblestone', wood: 'Log', planks: 'Planks', leaves: 'Leaves', torch: 'Torch', rainbow: 'Rainbow block',
     lamp: 'Lamp', apple: 'Apple', stick: 'Sticks', coal: 'Coal', iron: 'Iron', gold: 'Gold', diamond: 'Diamond',
     sand: 'Sand', sandstone: 'Sandstone', cactus: 'Cactus', snow: 'Snowy grass', ice: 'Ice', deep: 'Deep stone', flower_r: 'Red flower',
     flower_y: 'Yellow flower', flower_b: 'Blue flower', mushroom: 'Mushroom', pumpkin: 'Pumpkin', glass: 'Glass', brick: 'Bricks',
     stonebrick: 'Stone bricks', bookshelf: 'Bookshelf', lantern: 'Lantern', paint_r: 'Red block', paint_y: 'Yellow block', paint_b: 'Blue block',
     goldblock: 'Gold block', diamondblock: 'Diamond block', gemblock: 'Amethyst block', jacko: 'Pumpkin lamp', copperblock: 'Copper block',
-    snowbrick: 'Snow bricks', copper: 'Copper', gem: 'Amethyst', star: 'Star shard', pie: 'Pumpkin pie', stew: 'Mushroom soup' };
+    snowbrick: 'Snow bricks', copper: 'Copper', gem: 'Amethyst', star: 'Star shard', pie: 'Pumpkin pie', stew: 'Mushroom soup', cloud: 'Sky cloud', tnt: 'Mega TNT', bounce: 'Jump pad', wand: 'Lightning Wand' };
   var FOOD = { apple: 3, stew: 5, pie: 10 };
   var HOTBAR = ['dirt', 'cobble', 'planks', 'wood', 'leaves', 'torch', 'rainbow', 'lamp', 'apple']; // default hotbar (players can change it in the Bag)
   var AUTO_SLOTS = [6, 7];  // slots that get new blocks automatically while they are empty
@@ -128,6 +131,11 @@
     { id: 'stew', cat: 'food', name: 'Mushroom soup', out: { stew: 1 }, cost: { mushroom: 2 }, hint: 'Heals 5 hearts', xp: 2 },
     { id: 'pie', cat: 'food', name: 'Pumpkin pie', out: { pie: 1 }, cost: { pumpkin: 1, apple: 1 }, hint: 'Heals ALL your hearts', xp: 3, lvl: 2 }
   ];
+  RECIPES.push(
+    { id: 'tnt', cat: 'basic', name: 'Mega TNT x4', hint: 'BOOM! Blasts a big crater', cost: { coal: 2, sand: 2 }, out: { tnt: 4 }, xp: 14 },
+    { id: 'bounce', cat: 'basic', name: 'Jump Pad x2', hint: 'Boing! Launches you sky-high', cost: { planks: 2, rainbow: 1 }, out: { bounce: 2 }, xp: 14 },
+    { id: 'wand', cat: 'tools', name: 'Lightning Wand', hint: 'Shoots glowing zap bolts!', cost: { stick: 2, gold: 2 }, out: { wand: 1 }, xp: 35 }
+  );
   var RECIPE_CATS = [['basic', '🪵 Basics'], ['tools', '⛏️ Tools'], ['build', '🧱 Blocks'], ['food', '🍎 Food']];
 
   /* Quests: 5 tiers, 64 goals. The first 14 ids are the classic goals (old saves keep them). */
@@ -367,6 +375,16 @@
         x.fillStyle = mc[1]; x.fillRect(5, 5, 3, 1); x.fillRect(5, 5, 1, 3); break;
       case SNOWBRICK:
         fill('#f0f8ff'); x.fillStyle = '#c0d8ec'; x.fillRect(0, 7, 16, 1); x.fillRect(0, 15, 16, 1); x.fillRect(7, 0, 1, 7); x.fillRect(3, 8, 1, 7); x.fillRect(12, 8, 1, 7); break;
+      case CLOUD:
+        fill('#eef8ff'); x.fillStyle = '#ffffff'; x.fillRect(1, 1, 7, 4); x.fillRect(7, 3, 8, 4); x.fillRect(3, 6, 9, 4); x.fillStyle = '#cce4ff'; x.fillRect(0, 12, 16, 4); x.fillStyle = '#ffffff'; x.fillRect(2, 2, 6, 3); x.fillRect(9, 4, 5, 3); break;
+      case TNT:
+        fill('#d92626'); x.fillStyle = '#a81818'; for (i = 0; i < 16; i += 4) x.fillRect(i, 0, 1, 16);
+        x.fillStyle = '#fff5e6'; x.fillRect(0, 5, 16, 6);
+        x.fillStyle = '#1a1a2a'; x.fillRect(2, 6, 3, 1); x.fillRect(3, 6, 1, 4); x.fillRect(6, 6, 1, 4); x.fillRect(7, 7, 1, 1); x.fillRect(8, 6, 1, 4); x.fillRect(10, 6, 3, 1); x.fillRect(11, 6, 1, 4);
+        x.fillStyle = '#ffd93d'; x.fillRect(7, 1, 2, 3); break;
+      case BOUNCE:
+        fill('#251c47'); x.fillStyle = '#ff4fd8'; x.fillRect(0, 0, 16, 5); x.fillStyle = '#ffe14a'; x.fillRect(2, 1, 12, 2);
+        x.fillStyle = '#00e5ff'; x.fillRect(3, 6, 10, 2); x.fillRect(5, 9, 6, 2); x.fillRect(3, 12, 10, 2); break;
     }
     return c;
   }
@@ -414,6 +432,11 @@
       x.closePath(); x.fill(); x.fillStyle = '#fff7b0'; x.fillRect(7, 5, 2, 2);
     } else if (key === 'pie') {
       x.fillStyle = '#d08a3a'; x.fillRect(2, 8, 12, 5); x.fillStyle = '#f0b860'; x.fillRect(2, 7, 12, 2); x.fillStyle = '#ff8a1f'; x.fillRect(4, 9, 2, 2); x.fillRect(9, 10, 2, 2); x.fillStyle = '#8a5020'; x.fillRect(2, 13, 12, 1);
+    } else if (key === 'wand') {
+      for (var wi = 0; wi < 9; wi++) { x.fillStyle = '#7a4a22'; x.fillRect(2 + wi, 13 - wi, 2, 2); }
+      x.fillStyle = '#00e5ff'; x.fillRect(9, 2, 5, 5);
+      x.fillStyle = '#ffe14a'; x.fillRect(10, 3, 3, 3);
+      x.fillStyle = '#ffffff'; x.fillRect(11, 4, 1, 1); x.fillRect(8, 1, 1, 1); x.fillRect(14, 1, 1, 1); x.fillRect(14, 7, 1, 1);
     } else if (key === 'stew') {
       x.fillStyle = '#7a4a22'; x.fillRect(2, 8, 12, 5); x.fillRect(3, 13, 10, 1); x.fillStyle = '#c86a3a'; x.fillRect(3, 7, 10, 2); x.fillStyle = '#e8d8b0'; x.fillRect(5, 7, 2, 1); x.fillRect(9, 7, 2, 1);
     } else {
@@ -488,6 +511,12 @@
         case 'ore': noise(0.1, 0.08, 900); tone(1200, 1800, 0.12, 'sine', 0.06, 0.04); break;
         case 'trade': tone(660, 880, 0.1, 'sine', 0.06); tone(880, 1175, 0.12, 'sine', 0.06, 0.1); break;
         case 'biome': [440, 554, 659, 880].forEach(function (f, i) { tone(f, f, 0.22, 'sine', 0.06, i * 0.12); }); break;
+        case 'fly': tone(320, 760, 0.18, 'sine', 0.07); noise(0.16, 0.04, 1600); break;
+        case 'boom': noise(0.45, 0.18, 260); tone(140, 34, 0.42, 'sawtooth', 0.12); tone(90, 28, 0.35, 'triangle', 0.1, 0.04); break;
+        case 'zap': tone(1400, 340, 0.14, 'sawtooth', 0.07); tone(900, 1800, 0.09, 'square', 0.05, 0.03); break;
+        case 'boing': tone(220, 780, 0.22, 'sine', 0.09); tone(440, 980, 0.16, 'triangle', 0.06, 0.05); break;
+        case 'star': [880, 1175, 1568, 2093].forEach(function (f, i) { tone(f, f * 1.08, 0.2, 'sine', 0.07, i * 0.08); }); break;
+        case 'fanfare': [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.2, 'triangle', 0.09, i * 0.08); }); break;
       }
     } catch (e) {}
   }
@@ -755,6 +784,30 @@
     if (old) {
       for (y = 0; y < H1 - 2; y++) for (x = 0; x < LEGACY_W; x++) world[idx(x, y)] = old.world[y * W1 + x];
     }
+    // Floating Sky Islands (high above the world — awesome reason to fly!)
+    function skyIsland(cx, cy, rad) {
+      for (var ix = cx - rad; ix <= cx + rad; ix++) {
+        if (ix < 4 || ix >= W - 4) continue;
+        var d = Math.abs(ix - cx);
+        var th = d <= rad - 2 ? 2 : 1;
+        for (var dy = 0; dy < th; dy++) {
+          var iy = cy + dy;
+          if (iy < 3 || iy > 14) continue;
+          if (world[idx(ix, iy)] === AIR) world[idx(ix, iy)] = (dy === 0 && d <= Math.max(2, rad - 3)) ? RAINBOW : CLOUD;
+        }
+      }
+      if (cy - 1 >= 3) {
+        if (world[idx(cx, cy - 1)] === AIR) world[idx(cx, cy - 1)] = CHEST;
+        if (cx - 2 > 4 && world[idx(cx - 2, cy - 1)] === AIR) world[idx(cx - 2, cy - 1)] = LANTERN;
+        if (cx + 2 < W - 4 && world[idx(cx + 2, cy - 1)] === AIR) world[idx(cx + 2, cy - 1)] = BOUNCE;
+      }
+    }
+    // Starter Sky Island right above spawn so kids can fly up immediately!
+    skyIsland(SPAWN_X + 6, 10, 6);
+    for (var sx2 = 60; sx2 < W - 40; sx2 += 120 + ((rng() * 110) | 0)) {
+      if (Math.abs(sx2 - (SPAWN_X + 6)) < 45) continue;
+      skyIsland(sx2, 7 + ((rng() * 6) | 0), 4 + ((rng() * 4) | 0));
+    }
     return { world: world, surf: surf, biome: biome, villages: villages, zones: zones };
   }
   // loot for chests that come with the world (caves / villages): deeper = better
@@ -786,9 +839,9 @@
       inv: {}, pick: 0, sword: 0, armor: 0, sel: 0, hotbar: HOTBAR.slice(), flags: {}, stats: freshStats(), goals: {}, xp: 0, seen: {}, pet: '', skin: 'blue', vseen: {},
       t: 0.02, day: 1, muted: false, helpSeen: false, welcomed: false,
       spawn: { x: spawnX, y: gen.surf[SPAWN_X] },
-      player: { x: spawnX, y: gen.surf[SPAWN_X], vx: 0, vy: 0, w: 0.7, h: 1.8, face: 1, onGround: false, hp: 10, inv: 0, lastHurt: -99, swing: 0, regen: 0, anim: 0, inWater: false },
+      player: { x: spawnX, y: gen.surf[SPAWN_X], vx: 0, vy: 0, w: 0.7, h: 1.8, face: 1, onGround: false, hp: 10, inv: 0, lastHurt: -99, swing: 0, regen: 0, anim: 0, inWater: false, fly: false },
       petE: { x: spawnX - 1.2, y: gen.surf[SPAWN_X], vy: 0, face: 1, anim: 0 },
-      mobs: [], particles: [], floats: [], mining: null, camX: 0, camY: 0, time: 0, mobTimer: 2, caveTimer: 5,
+      mobs: [], particles: [], floats: [], tnts: [], bolts: [], meteors: [], meteorTimer: 38, bossTimer: 75, shake: 0, wandCd: 0, mining: null, camX: 0, camY: 0, time: 0, mobTimer: 2, caveTimer: 5,
       nightPhase: 0, nightDied: false, wasNight: false, dirty: false, lastSave: 0, paused: false, atkCd: 0, placeCd: 0, hurtFlash: 0, goalTimer: 0,
       touchMode: 'mine', stars: [], mobSeq: 1, lastBiome: -1, walkAcc: 0
     };
@@ -938,6 +991,17 @@
       }
       if (opts.onStars && got) { try { opts.onStars(got); } catch (e) {} }
       if (UI) { UI.gSig = ''; UI.hbSig = ''; }
+    }
+    if (!G.flags.bq3toys) {
+      G.flags.bq3toys = 1;
+      if (!have('wand')) G.inv.wand = 1;
+      if (have('tnt') < 6) G.inv.tnt = (G.inv.tnt || 0) + 6;
+      if (have('bounce') < 4) G.inv.bounce = (G.inv.bounce || 0) + 4;
+      G.seen.wand = 1; G.seen.tnt = 1; G.seen.bounce = 1;
+      // Place Wand and TNT onto empty/default hotbar slots so kids can play with them right away
+      if (G.hotbar[4] === 'leaves' && !have('leaves')) G.hotbar[4] = 'wand';
+      if (G.hotbar[7] === 'lamp' && !have('lamp')) G.hotbar[7] = 'tnt';
+      G.dirty = true;
     }
     G.lastLevel = levelOf(G.xp || 0);
   }
@@ -1189,6 +1253,12 @@
     else if (r < 0.75) { addItem('stick', 1 + ((Math.random() * 2) | 0)); floatText(m.x, m.y - 1, '+Sticks', '#e8c590'); }
     else if (r < 0.9) { addItem('coal', 1); floatText(m.x, m.y - 1, '+1 Coal', '#ccc'); }
     else { addItem(m.type === 'cslime' ? 'gem' : 'copper', 1); floatText(m.x, m.y - 1, m.type === 'cslime' ? '+1 Amethyst' : '+1 Copper', '#ffb07a'); }
+    if (m.type === 'boss') {
+      addItem('diamond', 3); addItem('gem', 3); addItem('star', 1); addItem('tnt', 4); addItem('rainbow', 12);
+      G.shake = Math.max(G.shake, 0.5); sfx('fanfare');
+      burst(m.x, m.y - 1, '#ffe14a', 40, 10); burst(m.x, m.y - 1, '#00e5ff', 30, 8);
+      toast('👑', 'You beat the Giant King Slime!', '💎3 💜3 ⭐1 🧨4 🌈12 · +120 XP', 'bq-goal');
+    }
     gainXP(m.xpv || XP.kill);
     checkGoals();
   }
@@ -1260,9 +1330,70 @@
     checkGoals();
   }
   function curItem() { return G.hotbar[G.sel]; }
+  function igniteTNT(x, y, remote) {
+    for (var i = 0; i < G.tnts.length; i++) if (G.tnts[i].x === x && G.tnts[i].y === y) return;
+    G.tnts.push({ x: x, y: y, t: 0.9 });
+    sfx('tick');
+    burst(x + 0.5, y + 0.2, '#ffe14a', 10, 4);
+    if (!remote && MP && MP.role === 'client') mpSend({ t: 'tnt', x: x, y: y });
+  }
+  function explodeTNT(tx, ty, fromNet) {
+    var rad = 3.2;
+    sfx('boom');
+    G.shake = Math.max(G.shake, 0.45);
+    burst(tx + 0.5, ty + 0.5, '#ff6b1a', 34, 9);
+    burst(tx + 0.5, ty + 0.5, '#ffe14a', 24, 7);
+    burst(tx + 0.5, ty + 0.5, '#ffffff', 14, 5);
+    if (!MP || MP.role === 'host') {
+      for (var dy = -4; dy <= 4; dy++) {
+        for (var dx = -4; dx <= 4; dx++) {
+          if (dx * dx + dy * dy > rad * rad) continue;
+          var bx = tx + dx, by = ty + dy;
+          if (bx < 1 || bx >= W - 1 || by < 1 || by >= H - 2) continue;
+          var b = getB(G, bx, by), def = BLOCKS[b];
+          if (!def || b === AIR || def.liquid || def.unbreakable || def.chest) continue;
+          if (b === TNT && !(dx === 0 && dy === 0)) { setB(G, bx, by, AIR); igniteTNT(bx, by, true); continue; }
+          setB(G, bx, by, AIR);
+          if (!fromNet && def.drop && Math.random() < 0.75) addItem(def.drop, 1);
+          G.stats.broken++;
+        }
+      }
+      // Also blast nearby monsters!
+      for (var mi = G.mobs.length - 1; mi >= 0; mi--) {
+        var m = G.mobs[mi], md = Math.hypot(m.x - (tx + 0.5), (m.y - m.h / 2) - (ty + 0.5));
+        if (md < 4.5) {
+          m.hp -= 8; m.hurtT = 0.25; m.vy = -8; m.vx = (m.x >= tx ? 1 : -1) * 7;
+          if (m.hp <= 0) {
+            G.mobs.splice(mi, 1);
+            if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: m.id, by: 0, x: r2(m.x), y: r2(m.y), ty: MOB_TYPES.indexOf(m.type) });
+            rewardKill(m);
+          }
+        }
+      }
+    }
+  }
+  function fireWand(wx, wy, remote) {
+    if (!remote && G.wandCd > 0) return false;
+    var p = G.player, sx = p.x + p.face * 0.4, sy = p.y - 1.1;
+    var dx = (wx != null ? wx : sx + p.face * 8) - sx, dy = (wy != null ? wy : sy) - sy;
+    var len = Math.hypot(dx, dy) || 1;
+    var spd = 22;
+    G.bolts.push({ x: sx, y: sy, vx: dx / len * spd, vy: dy / len * spd, life: 0.75, owner: remote ? 1 : 0 });
+    if (!remote) {
+      G.wandCd = 0.28; p.swing = 0.2;
+      sfx('zap');
+      burst(sx, sy, '#00e5ff', 8, 4);
+      if (MP) {
+        if (MP.role === 'client') mpSend({ t: 'zap', sx: r2(sx), sy: r2(sy), vx: r2(dx / len * spd), vy: r2(dy / len * spd) });
+        else mpBroadcast({ t: 'zap', sx: r2(sx), sy: r2(sy), vx: r2(dx / len * spd), vy: r2(dy / len * spd) });
+      }
+    }
+    return true;
+  }
   function placeBlock(tx, ty) {
     var key = curItem();
     if (FOOD[key]) { eat(); return true; }
+    if (key === 'wand') { return fireWand(tx + 0.5, ty + 0.5); }
     if (!have(key)) { if (G.placeCd <= 0) { toast('🎒', 'You have no ' + ITEM_NAME[key] + '!', 'Mine or craft some first.', 'bq-warn'); G.placeCd = 0.6; } return false; }
     var cur = getB(G, tx, ty);
     if (cur !== AIR && cur !== WATER) return false;
@@ -1279,6 +1410,7 @@
     setB(G, tx, ty, id); takeItem(key, 1); G.stats.placed++;
     if (MP && MP.role === 'client') mpSend({ t: 'plc', x: tx, y: ty, id: id });
     sfx('place'); p.swing = 0.2;
+    if (id === TNT) igniteTNT(tx, ty);
     burst(tx + 0.5, ty + 0.9, 'rgba(255,255,255,0.8)', 4, 1.5, 2);
     checkGoals();
     return true;
@@ -1296,7 +1428,18 @@
   var jumpLatch = false;
   var inputMode = 'none'; // 'key' while the keyboard was used last (shows the target cursor); 'ptr' for mouse/touch
   var kbPlaceEdge = false; // E/K/Z was just pressed (eat apples once per press)
-  function digHeld() { return !!(keys.f || keys.j || keys.x); }
+  var lastJumpTap = 0;
+  function toggleFly(force) {
+    if (!G || !G.player) return;
+    var p = G.player, next = force !== undefined ? !!force : !p.fly;
+    if (p.fly === next) return;
+    p.fly = next;
+    if (p.fly) { p.vy = -4.5; burst(p.x, p.y - 0.8, '#00e5ff', 14, 5); burst(p.x, p.y - 0.8, '#ffe14a', 10, 4); sfx('fly'); notify('🦋 Fly mode ON! Zip up to the Sky Islands!', 2000); }
+    else { sfx('fly'); }
+    if (UI && UI.flyBtn) UI.flyBtn.classList.toggle('on', p.fly);
+    if (UI && UI.hudFlyBtn) UI.hudFlyBtn.classList.toggle('on', p.fly);
+  }
+  function digHeld() { return !!(keys.j || keys.x); }
   function placeHeld() { return !!(keys.e || keys.k || keys.z); }
   function upHeld() { return !!(keys.w || keys.ArrowUp); }
   function downHeld() { return !!(keys.s || keys.ArrowDown); }
@@ -1311,9 +1454,10 @@
     if (!s.active || s.mag <= 0) { stk.dx = 0; stk.jump = false; btn.down = false; return; }
     var ax = Math.abs(s.rx);
     stk.dx = ax < STICK_WALK_DEAD ? 0 : (s.rx > 0 ? 1 : -1) * clamp(0.4 + (ax - STICK_WALK_DEAD) / 0.5 * 0.6, 0.4, 1);
-    stk.jump = s.ry < -STICK_JUMP;
+    var flying = !!(G && G.player && G.player.fly);
+    stk.jump = s.ry < -(flying ? 0.25 : STICK_JUMP);
     if (stk.jump && !was) jumpLatch = true;
-    btn.down = s.ry > STICK_DOWN && s.ry > ax * 0.8;
+    btn.down = flying ? s.ry > 0.25 : (s.ry > STICK_DOWN && s.ry > ax * 0.8);
   }
   function attachStick(root) {
     if (!global.KidsStick || !KidsStick.isTouch()) return;
@@ -1382,7 +1526,10 @@
       var m = mobAt(a.wx, a.wy, 0.3);
       var nv = ptr.mode === 'mine' && !m ? npcNear(a.wx, a.wy, 0.9, 1.3) : null;
       if (nv && Math.abs(nv.npc.x - p.x) < REACH + 1) { ptr.down = false; openTrade(nv); return; }
-      if (ptr.mode === 'mine') {
+      if (curItem() === 'wand' && have('wand')) {
+        fireWand(a.wx, a.wy);
+        if (a.wx > p.x + 0.2) p.face = 1; else if (a.wx < p.x - 0.2) p.face = -1;
+      } else if (ptr.mode === 'mine') {
         if (m && Math.abs(m.x - p.x) < REACH) { attack(m); G.mining = null; mining = true; }
         else { doMine(a.x, a.y, dt); mining = true; if (a.wx > p.x + 0.2) p.face = 1; else if (a.wx < p.x - 0.2) p.face = -1; }
       } else {
@@ -1391,12 +1538,13 @@
         mining = true;
       }
     }
-    if (btn.act || btn.down) {
+    if (btn.act || (btn.down && !p.fly)) {
       var mode = G.touchMode === 'place' && !btn.down ? 'place' : (btn.down ? 'down' : 'mine');
       var mob = mode === 'mine' ? mobNear(p.face, 2.4) : null;
       var nv2 = mode === 'mine' && !mob ? npcNear(p.x + p.face * 0.9, p.y - 0.9, 1.6, 1.4) : null;
       if (nv2) { btn.act = false; openTrade(nv2); return; }
-      if (mob) { attack(mob); G.mining = null; }
+      if (curItem() === 'wand' && have('wand') && btn.act) { fireWand(p.x + p.face * 8, p.y - 1.1); }
+      else if (mob) { attack(mob); G.mining = null; }
       else {
         var t = frontTarget(mode);
         if (mode === 'place') { if (G.placeCd <= 0) { if (placeBlock(t.x, t.y)) G.placeCd = 0.2; else G.placeCd = 0.1; } }
@@ -1423,7 +1571,7 @@
     if (!mining) G.mining = null;
   }
 
-  var KEY_HELD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'f', 'j', 'x', 'e', 'k', 'z'];
+  var KEY_HELD = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'a', 'd', 'w', 's', 'j', 'x', 'e', 'k', 'z'];
   function onKeyDown(e) {
     if (!G || !UI || !UI.root || !UI.root.getClientRects().length) return;
     var tag = (e.target && e.target.tagName || '').toLowerCase();
@@ -1442,6 +1590,7 @@
     if (kl === 'c') { togglePanel('craft'); e.preventDefault(); return; }
     if (kl === 'g') { togglePanel('goals', 'quests'); e.preventDefault(); return; }
     if (kl === 'b') { togglePanel('goals', 'bag'); e.preventDefault(); return; }
+    if (kl === 'f') { if (!e.repeat) toggleFly(); e.preventDefault(); return; }
     if (kl === 'm') { toggleMute(); return; }
     if (kl === 'p') { inputMode = 'key'; if (!e.repeat) saveNow('manual'); e.preventDefault(); return; }
     if (/^[1-9]$/.test(k)) { inputMode = 'key'; selectSlot(+k - 1); e.preventDefault(); return; }
@@ -1451,7 +1600,14 @@
       inputMode = 'key';
       var kk = kl === ' ' ? 'space' : kl;
       // ↑/W jumps, unless a dig/place key is held (then it aims upward instead)
-      if (kk === 'space' || ((kk === 'w' || kk === 'ArrowUp') && !aimHeld())) jumpLatch = true;
+      if (kk === 'space' || ((kk === 'w' || kk === 'ArrowUp') && !aimHeld())) {
+        jumpLatch = true;
+        if (!e.repeat) {
+          var nowT = performance.now();
+          if (nowT - lastJumpTap < 320) { toggleFly(); lastJumpTap = 0; }
+          else lastJumpTap = nowT;
+        }
+      }
       if ((kk === 'e' || kk === 'k' || kk === 'z') && !e.repeat) kbPlaceEdge = true;
       keys[kk] = true; e.preventDefault();
     }
@@ -1486,6 +1642,8 @@
     var row = el('div', 'bq-row');
     row.appendChild(hbtn('🔨 <span>Craft</span>', 'Craft (C)', function () { togglePanel('craft'); }, 'bq-btn-craft'));
     row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals', 'quests'); }, 'bq-btn-goals'));
+    UI.hudFlyBtn = hbtn('🦋 <span>Fly</span>', 'Toggle Fly mode (F or double-tap Jump)', function () { toggleFly(); }, 'bq-btn-fly');
+    row.appendChild(UI.hudFlyBtn);
     row.appendChild(hbtn('🎒 <span>Bag</span>', 'Bag, Book & Style (B)', function () { togglePanel('goals', 'bag'); }, 'bq-btn-bag'));
     UI.saveBtn = hbtn('💾 <span>Save</span>', 'Save world (P)', function () { saveNow('manual'); }, 'bq-btn-save'); row.appendChild(UI.saveBtn);
     UI.mpBtn = hbtn(mpHudLabel(), 'Play together', function () { togglePanel('mp'); }, 'bq-btn-mp'); row.appendChild(UI.mpBtn);
@@ -1518,6 +1676,9 @@
     var rcl = el('div', 'bq-tright');
     UI.modeBtn = el('button', 'bq-tbtn bq-tmode', '⛏️'); UI.modeBtn.type = 'button'; UI.modeBtn.setAttribute('aria-label', 'Toggle mine / place mode');
     UI.modeBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); setTouchMode(G.touchMode === 'mine' ? 'place' : 'mine'); });
+    UI.flyBtn = el('button', 'bq-tbtn bq-tfly', '🦋'); UI.flyBtn.type = 'button'; UI.flyBtn.setAttribute('aria-label', 'Toggle Fly mode');
+    UI.flyBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); inputMode = 'ptr'; toggleFly(); });
+    rcl.appendChild(UI.flyBtn);
     rcl.appendChild(UI.modeBtn);
     rcl.appendChild(tbtn('bq-tact', '⛏️', 'act', 'Mine / place / attack'));
     rcl.appendChild(tbtn('bq-tjump', '⤒', 'jump', 'Jump'));
@@ -1528,8 +1689,8 @@
     UI.help = el('div', 'bq-help',
       '<div class="bq-help-card"><h2>⛏️ Block Quest</h2>' +
       '<p class="bq-help-sub">Dig, build, craft, and survive the night!</p>' +
-      '<ul class="bq-keys"><li>⌨️ <b>Move</b> ← → · <b>Jump</b> ↑ / Space</li>' +
-      '<li><b>Dig / Fight</b> hold F (or J, X) · <b>Place</b> E (or K, Z)</li>' +
+      '<ul class="bq-keys"><li>⌨️ <b>Move</b> ← → / A D · <b>Jump</b> ↑ / Space · <b>🦋 Fly</b> press <b>F</b> or double-tap Jump!</li>' +
+      '<li><b>Dig / Fight</b> click or J / X · <b>Place / ⚡ Wand</b> right-click or E / K / Z</li>' +
       '<li><b>Aim</b> hold F or E, then ↑ or ↓ · <b>Pillar up</b> Space + E</li>' +
       '<li><b>Hotbar</b> 1–9, Q / R · <b>Craft</b> C · <b>Goals</b> G · <b>Bag</b> B · <b>Save</b> P</li>' +
       '<li>🖱️ Hold click to dig · right-click to place</li>' +
@@ -1664,9 +1825,9 @@
           return '<button type="button" class="bq-slot ' + (i === G.sel ? 'sel' : '') + '" data-slot="' + i + '"><img src="' + itemIcon(k) + '" alt=""><span class="n">' + (i + 1) + '</span><span class="c">' + have(k) + '</span></button>';
         }).join('') + '</div><div class="bq-items">';
         var ks = Object.keys(G.inv).filter(function (k) { return have(k) > 0 && ITEM_NAME[k]; });
-        ks.sort(function (a, b) { return (ITEM_BLOCK[b] || FOOD[b] ? 1 : 0) - (ITEM_BLOCK[a] || FOOD[a] ? 1 : 0) || BOOK_KEYS.indexOf(a) - BOOK_KEYS.indexOf(b); });
+        ks.sort(function (a, b) { return (ITEM_BLOCK[b] || FOOD[b] || b === 'wand' ? 1 : 0) - (ITEM_BLOCK[a] || FOOD[a] || a === 'wand' ? 1 : 0) || BOOK_KEYS.indexOf(a) - BOOK_KEYS.indexOf(b); });
         if (!ks.length) html += '<p class="bq-say">Your bag is empty. Go dig! ⛏️</p>';
-        ks.forEach(function (k) { var use = ITEM_BLOCK[k] || FOOD[k]; html += itemCell(k, use ? 'data-bag="' + k + '"' : 'disabled', use ? (G.hotbar.indexOf(k) >= 0 ? 'inbar' : '') : 'mat'); });
+        ks.forEach(function (k) { var use = ITEM_BLOCK[k] || FOOD[k] || k === 'wand'; html += itemCell(k, use ? 'data-bag="' + k + '"' : 'disabled', use ? (G.hotbar.indexOf(k) >= 0 ? 'inbar' : '') : 'mat'); });
         html += '</div>';
       } else if (tab === 'book') {
         var sn = seenN(G);
@@ -1738,7 +1899,7 @@
     });
   }
   function setHotbar(i, key) {
-    if (!(ITEM_BLOCK[key] || FOOD[key])) return;
+    if (!(ITEM_BLOCK[key] || FOOD[key] || key === 'wand')) return;
     var j = G.hotbar.indexOf(key);
     if (j >= 0 && j !== i) G.hotbar[j] = G.hotbar[i];
     G.hotbar[i] = key; G.dirty = true; UI.hbSig = '';
@@ -1833,12 +1994,28 @@
     for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) { var b = getB(G, xx, yy); if (BLOCKS[b] && BLOCKS[b].light >= 7) return true; }
     return false;
   }
-  var MOB_TYPES = ['zombie', 'slime', 'cslime'];
-  function mobShape(type) { return type === 'zombie' ? { w: 0.7, h: 1.8 } : type === 'cslime' ? { w: 1.0, h: 0.95 } : { w: 0.9, h: 0.85 }; }
+  var MOB_TYPES = ['zombie', 'slime', 'cslime', 'boss'];
+  function mobShape(type) { return type === 'zombie' ? { w: 0.7, h: 1.8 } : type === 'boss' ? { w: 2.3, h: 2.1 } : type === 'cslime' ? { w: 1.0, h: 0.95 } : { w: 0.9, h: 0.85 }; }
   function spawnMob(type, x, y) {
-    var z = type === 'zombie', cs = type === 'cslime', night = daylight(G.t) < 0.4, sh = mobShape(type);
-    var hp = z ? (night ? 9 : 6) : cs ? 8 : (night ? 6 : 4);   // night monsters are a bit tougher
-    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: sh.w, h: sh.h, hp: hp, maxhp: hp, face: 1, hurtT: 0, onGround: false, timer: Math.random() * 1.5, anim: 0, born: G.time, xpv: z ? 10 : cs ? 12 : 7 });
+    var z = type === 'zombie', cs = type === 'cslime', bs = type === 'boss', night = daylight(G.t) < 0.4, sh = mobShape(type);
+    var hp = bs ? 28 : z ? (night ? 9 : 6) : cs ? 8 : (night ? 6 : 4);   // night monsters are a bit tougher
+    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: sh.w, h: sh.h, hp: hp, maxhp: hp, face: 1, hurtT: 0, onGround: false, timer: bs ? 1.8 : Math.random() * 1.5, anim: 0, born: G.time, xpv: bs ? 120 : z ? 10 : cs ? 12 : 7 });
+  }
+  function spawnBossNear() {
+    if (G.mobs.some(function (m) { return m.type === 'boss'; })) return null;
+    var p = G.player, bx = clamp(Math.floor(p.x + (Math.random() < 0.5 ? 11 : -11)), 8, W - 8), by = G.surf[bx];
+    spawnMob('boss', bx + 0.5, by);
+    sfx('night');
+    notify('👑 Giant King Slime appeared! Zap it with your ⚡ Wand or ⚔️ Sword!', 4500);
+    return G.mobs[G.mobs.length - 1];
+  }
+  function spawnMeteor() {
+    var p = G.player, tx = clamp(Math.floor(p.x + (Math.random() < 0.5 ? 1 : -1) * (8 + Math.random() * 10)), 8, W - 8);
+    var ty = G.surf[tx];
+    G.meteors.push({ x: tx - 14, y: Math.max(1, ty - 22), tx: tx + 0.5, ty: ty, falling: true, life: 70 });
+    sfx('star');
+    notify('🌠 A Shooting Star fell nearby! Follow the golden beam!', 4200);
+    return G.meteors[G.meteors.length - 1];
   }
   function trySpawnSurface(anchor) {
     var p = anchor || G.player, side = Math.random() < 0.5 ? -1 : 1, x = Math.floor(p.x + side * (13 + Math.random() * 7));
@@ -1887,7 +2064,7 @@
       m.anim += dt; if (m.hurtT > 0) m.hurtT -= dt;
       var water = inWater(G, m);
       var surfaceMob = m.y < G.surf[clamp(Math.floor(m.x), 0, W - 1)] + 5;
-      if (surfaceMob && !night && dl > 0.6 && G.time - m.born > 1) {
+      if (m.type !== 'boss' && surfaceMob && !night && dl > 0.6 && G.time - m.born > 1) {
         m.burn = (m.burn || 0) + dt;
         if (Math.random() < dt * 6) burst(m.x, m.y - m.h / 2, '#ffd27a', 1, 2, -2);
         if (m.burn > 2.2) { burst(m.x, m.y - m.h / 2, '#ffffff', 10, 4); sfx('poof'); G.mobs.splice(i, 1); continue; }
@@ -1904,7 +2081,8 @@
         m.timer -= dt;
         if (m.onGround) {
           if (m.hurtT <= 0) m.vx *= 0.8;
-          if (m.timer <= 0 && dist < 22) { m.vy = -9.5; m.vx = (dx > 0 ? 1 : -1) * 3.6; m.face = dx > 0 ? 1 : -1; m.timer = 0.9 + Math.random() * 0.8; }
+          if (m.type === 'boss' && m.timer <= 0 && dist < 26) { m.vy = -12.5; m.vx = (dx > 0 ? 1 : -1) * 4.8; m.face = dx > 0 ? 1 : -1; m.timer = 2.0; sfx('boing'); G.shake = Math.max(G.shake, 0.2); burst(m.x, m.y, '#ffe14a', 14, 5); }
+          else if (m.timer <= 0 && dist < 22) { m.vy = -9.5; m.vx = (dx > 0 ? 1 : -1) * 3.6; m.face = dx > 0 ? 1 : -1; m.timer = 0.9 + Math.random() * 0.8; }
           else if (m.timer <= 0) { m.timer = 1.5; }
         }
         if (m.hitWall && m.onGround) m.vy = -9;
@@ -1950,11 +2128,16 @@
     if (!dir && stk.dx) dir = stk.dx; // joystick: analog walking speed
     var dirS = dir > 0 ? 1 : dir < 0 ? -1 : 0;
     p.inWater = inWater(G, p);
-    var spd = p.inWater ? WALK * 0.6 : WALK;
+    var spd = p.fly ? WALK * 1.9 : p.inWater ? WALK * 0.6 : WALK;
     if (p.inv > 0) p.inv -= dt;
     if (p.inv <= 0) p.vx = lerp(p.vx, dir * spd, Math.min(1, dt * 14)); else p.vx = lerp(p.vx, dir * spd * 0.6, Math.min(1, dt * 3));
     if (dir) p.face = dirS;
-    if (p.inWater) {
+    if (p.fly) {
+      var flyUp = jump || upHeld(), flyDown = downHeld() || btn.down;
+      var tv = (flyDown ? 1 : 0) - (flyUp ? 1 : 0);
+      p.vy = lerp(p.vy, tv ? tv * WALK * 1.7 : Math.sin(G.time * 4) * 0.35, Math.min(1, dt * 12));
+      if (Math.random() < dt * 20) G.particles.push({ x: p.x - p.face * 0.35 + (Math.random() - 0.5) * 0.3, y: p.y - 0.7 + (Math.random() - 0.5) * 0.4, vx: -p.vx * 0.25 + (Math.random() - 0.5), vy: 1 + Math.random() * 1.5, col: Math.random() < 0.5 ? '#00e5ff' : '#ffe14a', sz: 3 + Math.random() * 3, life: 0.35, g: 2 });
+    } else if (p.inWater) {
       p.vy += GRAV * 0.25 * dt; p.vy = Math.min(p.vy, 3.5);
       if (jump) p.vy = Math.max(p.vy - 40 * dt, -4.5);
     } else {
@@ -1962,12 +2145,18 @@
       p.vy += GRAV * dt; if (p.vy > 24) p.vy = 24;
     }
     // auto-hop single blocks while walking
-    if (dir && p.onGround && p.hitWall && !p.inWater) {
+    if (!p.fly && dir && p.onGround && p.hitWall && !p.inWater) {
       var fx = Math.floor(p.x + dirS * (p.w / 2 + 0.15)), fy = Math.floor(p.y - 0.05);
       if (isSolid(G, fx, fy) && !isSolid(G, fx, fy - 1) && !isSolid(G, fx, fy - 2) && !isSolid(G, Math.floor(p.x), fy - 2)) { p.vy = -JUMP_V; sfx('jump'); }
     }
     jumpLatch = false;
     moveEntity(G, p, dt);
+    if (p.y < 2.2) { p.y = 2.2; if (p.vy < 0) p.vy = 0; }
+    // Bouncy Jump Pad launch!
+    if (!p.fly && p.onGround && getB(G, Math.floor(p.x), Math.floor(p.y + 0.05)) === BOUNCE) {
+      p.vy = -19.5; p.onGround = false; sfx('boing');
+      burst(p.x, p.y, '#ff4fd8', 16, 6); burst(p.x, p.y, '#ffe14a', 12, 5);
+    }
     p.anim += Math.abs(p.vx) * dt * 1.8;
     if (p.swing > 0) p.swing -= dt;
     if (G.hurtFlash > 0) G.hurtFlash -= dt;
@@ -1979,6 +2168,74 @@
     updateLife(dt);
     updateActions(dt);
     if (!MP || MP.role === 'host') updateMobs(dt);
+    if (G.wandCd > 0) G.wandCd -= dt;
+    if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.4);
+    // Active TNT fuses
+    for (var ti = G.tnts.length - 1; ti >= 0; ti--) {
+      var tn = G.tnts[ti]; tn.t -= dt;
+      if (Math.random() < dt * 18) G.particles.push({ x: tn.x + 0.5, y: tn.y, vx: (Math.random() - 0.5) * 3, vy: -3 - Math.random() * 2, col: Math.random() < 0.5 ? '#ffe14a' : '#ff6b1a', sz: 3, life: 0.3, g: 8 });
+      if (tn.t <= 0) { G.tnts.splice(ti, 1); explodeTNT(tn.x, tn.y); }
+    }
+    // Magic Lightning Bolts
+    for (var bi2 = G.bolts.length - 1; bi2 >= 0; bi2--) {
+      var bl = G.bolts[bi2]; bl.life -= dt; bl.x += bl.vx * dt; bl.y += bl.vy * dt;
+      if (Math.random() < 0.85) G.particles.push({ x: bl.x, y: bl.y, vx: (Math.random() - 0.5) * 2, vy: (Math.random() - 0.5) * 2, col: Math.random() < 0.5 ? '#00e5ff' : '#ffe14a', sz: 4, life: 0.22, g: 0 });
+      var hit = false;
+      for (var mi2 = G.mobs.length - 1; mi2 >= 0; mi2--) {
+        var mm = G.mobs[mi2];
+        if (Math.abs(bl.x - mm.x) < mm.w * 0.75 + 0.5 && bl.y > mm.y - mm.h - 0.4 && bl.y < mm.y + 0.4) {
+          hit = true;
+          burst(mm.x, mm.y - mm.h / 2, '#00e5ff', 16, 6);
+          if (!bl.owner) {
+            if (MP && MP.role === 'client') { mpSend({ t: 'hit', id: mm.id, d: 4 }); mm.hurtT = 0.2; }
+            else {
+              mm.hp -= 4; mm.hurtT = 0.25; mm.vy = -5; mm.vx = (bl.vx >= 0 ? 1 : -1) * 5;
+              if (mm.hp <= 0) {
+                G.mobs.splice(mi2, 1);
+                if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: mm.id, by: 0, x: r2(mm.x), y: r2(mm.y), ty: MOB_TYPES.indexOf(mm.type) });
+                rewardKill(mm);
+              }
+            }
+          }
+          break;
+        }
+      }
+      if (hit || bl.life <= 0 || isSolid(G, Math.floor(bl.x), Math.floor(bl.y))) {
+        burst(bl.x, bl.y, '#ffe14a', 10, 4); G.bolts.splice(bi2, 1);
+      }
+    }
+    // Shooting Star Meteor Drops + Giant King Slime Boss timer
+    if (!MP || MP.role === 'host') {
+      G.meteorTimer -= dt;
+      if (G.meteorTimer <= 0) { G.meteorTimer = 48 + Math.random() * 22; spawnMeteor(); }
+      G.bossTimer -= dt;
+      if (G.bossTimer <= 0) { G.bossTimer = 95 + Math.random() * 40; if (Math.random() < 0.65) spawnBossNear(); }
+    }
+    for (var si2 = G.meteors.length - 1; si2 >= 0; si2--) {
+      var st2 = G.meteors[si2];
+      if (st2.falling) {
+        var sdx = st2.tx - st2.x, sdy = st2.ty - st2.y, sdist = Math.hypot(sdx, sdy);
+        if (sdist < 0.6) {
+          st2.x = st2.tx; st2.y = st2.ty; st2.falling = false;
+          G.shake = Math.max(G.shake, 0.25); sfx('boom');
+          burst(st2.x, st2.y - 0.5, '#ffe14a', 26, 7); burst(st2.x, st2.y - 0.5, '#ff4fd8', 18, 6);
+        } else {
+          st2.x += sdx / sdist * 18 * dt; st2.y += sdy / sdist * 18 * dt;
+          G.particles.push({ x: st2.x, y: st2.y, vx: -2, vy: -1, col: Math.random() < 0.5 ? '#ffe14a' : '#ff4fd8', sz: 5, life: 0.35, g: 0 });
+        }
+      } else {
+        st2.life -= dt;
+        if (Math.hypot(p.x - st2.x, (p.y - 0.8) - (st2.y - 0.5)) < 1.8) {
+          G.meteors.splice(si2, 1);
+          addItem('star', 1); addItem('gold', 3); addItem('diamond', 1); addItem('tnt', 2);
+          sfx('fanfare'); gainXP(35, true);
+          burst(st2.x, st2.y - 0.5, '#ffe14a', 30, 8);
+          toast('🌠', 'Shooting Star collected!', '⭐1 🟡3 💎1 🧨2 · +35 XP', 'bq-goal');
+          continue;
+        }
+        if (st2.life <= 0) G.meteors.splice(si2, 1);
+      }
+    }
     // particles & floats
     for (var i = G.particles.length - 1; i >= 0; i--) { var q = G.particles[i]; q.life -= dt; if (q.life <= 0) { G.particles.splice(i, 1); continue; } q.vy += q.g * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
     for (i = G.floats.length - 1; i >= 0; i--) { var f = G.floats[i]; f.life -= dt; f.y -= dt * 0.9; if (f.life <= 0) G.floats.splice(i, 1); }
@@ -1986,7 +2243,7 @@
     var T = UI.T, vw = UI.canvas.width / T, vh = UI.canvas.height / T;
     var tx = p.x - vw / 2, ty = p.y - 1 - vh / 2 - 0.5;
     G.camX = lerp(G.camX, tx, Math.min(1, dt * 7)); G.camY = lerp(G.camY, ty, Math.min(1, dt * 7));
-    G.camX = clamp(G.camX, 0, Math.max(0, W - vw)); G.camY = clamp(G.camY, -6, Math.max(0, H - vh + 3.2));
+    G.camX = clamp(G.camX, 0, Math.max(0, W - vw)); G.camY = clamp(G.camY, -10, Math.max(0, H - vh + 3.2));
     // goals + autosave
     G.goalTimer -= dt;
     if (G.goalTimer <= 0) { G.goalTimer = 0.6; checkGoals(); }
@@ -2069,6 +2326,17 @@
     var u = T / 16, f = p.face, walk = Math.abs(p.vx) > 0.5 && p.onGround ? Math.sin(p.anim * 3) : 0;
     var blink = p.inv > 0 && Math.floor(G.time * 14) % 2 === 0;
     if (blink) c.globalAlpha = 0.45;
+    if (p.fly) {
+      var flap = Math.sin(G.time * 18) * 4 * u;
+      c.save();
+      c.fillStyle = 'rgba(0,229,255,0.85)';
+      c.beginPath(); c.moveTo(sx - 3 * u, sy - 16 * u); c.lineTo(sx - 16 * u, sy - 23 * u + flap); c.lineTo(sx - 12 * u, sy - 10 * u + flap * 0.5); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(sx + 3 * u, sy - 16 * u); c.lineTo(sx + 16 * u, sy - 23 * u + flap); c.lineTo(sx + 12 * u, sy - 10 * u + flap * 0.5); c.closePath(); c.fill();
+      c.fillStyle = 'rgba(255,225,74,0.85)';
+      c.beginPath(); c.moveTo(sx - 3 * u, sy - 15 * u); c.lineTo(sx - 11 * u, sy - 19 * u + flap * 0.7); c.lineTo(sx - 8 * u, sy - 12 * u); c.closePath(); c.fill();
+      c.beginPath(); c.moveTo(sx + 3 * u, sy - 15 * u); c.lineTo(sx + 11 * u, sy - 19 * u + flap * 0.7); c.lineTo(sx + 8 * u, sy - 12 * u); c.closePath(); c.fill();
+      c.restore();
+    }
     var legW = 4 * u;
     c.fillStyle = '#3b3f9a'; c.fillRect(sx - 4 * u + walk * 3 * u * -1, sy - 9 * u, legW, 9 * u); c.fillRect(sx + 0 * u + walk * 3 * u, sy - 9 * u, legW, 9 * u);
     c.fillStyle = '#2a2a33'; c.fillRect(sx - 4 * u - walk * 3 * u, sy - 2 * u, legW, 2 * u); c.fillRect(sx + walk * 3 * u, sy - 2 * u, legW, 2 * u);
@@ -2108,7 +2376,7 @@
     c.globalAlpha = 1;
   }
   function drawSlime(c, T, sx, sy, m) {
-    var u = T / 16, sq = m.onGround ? 1 + Math.sin(m.anim * 5) * 0.05 : 1 - clamp(m.vy, -8, 8) * 0.02, big = m.type === 'cslime' ? 1.15 : 1;
+    var u = T / 16, bs = m.type === 'boss', sq = m.onGround ? 1 + Math.sin(m.anim * 5) * (bs && m.timer < 0.45 ? 0.16 : 0.05) : 1 - clamp(m.vy, -8, 8) * 0.02, big = bs ? 2.5 : m.type === 'cslime' ? 1.15 : 1;
     var w = 13 * u * (2 - sq) * big, h = 11 * u * sq * big;
     if (m.hurtT > 0) c.globalAlpha = 0.6;
     c.fillStyle = m.type === 'cslime' ? '#a46aff' : '#4fcf4f'; c.beginPath(); c.moveTo(sx - w / 2, sy); c.quadraticCurveTo(sx - w / 2, sy - h * 1.15, sx, sy - h * 1.1); c.quadraticCurveTo(sx + w / 2, sy - h * 1.15, sx + w / 2, sy); c.closePath(); c.fill();
@@ -2116,6 +2384,12 @@
     c.fillStyle = m.type === 'cslime' ? '#2a1250' : '#17361a'; c.fillRect(sx - w * 0.22, sy - h * 0.6, 2.4 * u, 3 * u); c.fillRect(sx + w * 0.1, sy - h * 0.6, 2.4 * u, 3 * u);
     c.fillStyle = '#fff'; c.fillRect(sx - w * 0.22 + (m.face > 0 ? u : 0), sy - h * 0.58, u, u); c.fillRect(sx + w * 0.1 + (m.face > 0 ? u : 0), sy - h * 0.58, u, u);
     if (m.type === 'cslime') { c.fillStyle = '#ffe14a'; c.fillRect(sx - u, sy - h * 1.05, 2 * u, 2 * u); }
+    if (bs) {
+      if (m.onGround && m.timer < 0.45) { c.strokeStyle = 'rgba(255,225,74,0.85)'; c.lineWidth = 3; c.beginPath(); c.ellipse(sx, sy, w * 0.65, 4 * u, 0, 0, Math.PI * 2); c.stroke(); }
+      c.fillStyle = '#ffd93d'; c.fillRect(sx - 9 * u, sy - h * 1.18, 18 * u, 5 * u);
+      c.fillRect(sx - 9 * u, sy - h * 1.32, 4 * u, 3 * u); c.fillRect(sx - 2 * u, sy - h * 1.36, 4 * u, 4 * u); c.fillRect(sx + 5 * u, sy - h * 1.32, 4 * u, 3 * u);
+      c.fillStyle = '#ff3b52'; c.fillRect(sx - 1 * u, sy - h * 1.14, 2 * u, 2 * u);
+    }
     c.globalAlpha = 1;
   }
   /* ---------- villages, pets, biomes ---------- */
@@ -2223,7 +2497,8 @@
     var c = UI.ctx, w = UI.canvas.width, h = UI.canvas.height, T = UI.T;
     c.imageSmoothingEnabled = false;
     drawSky(c, w, h);
-    var cx = Math.round(G.camX * T), cy = Math.round(G.camY * T);
+    var shx = G.shake > 0 ? Math.round((Math.random() - 0.5) * G.shake * T * 0.9) : 0, shy = G.shake > 0 ? Math.round((Math.random() - 0.5) * G.shake * T * 0.9) : 0;
+    var cx = Math.round(G.camX * T) + shx, cy = Math.round(G.camY * T) + shy;
     var x0 = Math.floor(cx / T), x1 = Math.ceil((cx + w) / T), y0 = Math.max(0, Math.floor(cy / T)), y1 = Math.min(H - 1, Math.ceil((cy + h) / T));
     var lights = [], now = G.time;
     for (var y = y0; y <= y1; y++) for (var x = Math.max(0, x0); x <= Math.min(W - 1, x1); x++) {
@@ -2314,6 +2589,45 @@
         c.fillStyle = 'rgba(255,255,255,' + 0.9 * a2 + ')'; c.fillRect(sx2 - r2, sy2 - 1, r2 * 2, 2); c.fillRect(sx2 - 1, sy2 - r2, 2, r2 * 2);
       }
     }
+    // Flashing TNT fuses
+    for (var ti2 = 0; ti2 < G.tnts.length; ti2++) {
+      var tn2 = G.tnts[ti2];
+      if (Math.floor(tn2.t * 14) % 2 === 0) { c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(tn2.x * T - cx, tn2.y * T - cy, T, T); }
+    }
+    // Glowing Magic Bolts
+    for (var bi3 = 0; bi3 < G.bolts.length; bi3++) {
+      var bl2 = G.bolts[bi3], bx2 = bl2.x * T - cx, by2 = bl2.y * T - cy;
+      c.save(); c.shadowColor = '#00e5ff'; c.shadowBlur = 14;
+      c.fillStyle = '#00e5ff'; c.beginPath(); c.arc(bx2, by2, T * 0.28, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(bx2, by2, T * 0.16, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    // Shooting Stars & Golden Beacon Beams
+    for (var si3 = 0; si3 < G.meteors.length; si3++) {
+      var st3 = G.meteors[si3], sx3 = st3.x * T - cx, sy3 = (st3.y - 0.5) * T - cy;
+      if (!st3.falling) {
+        var bg = c.createLinearGradient(sx3, 0, sx3, sy3);
+        bg.addColorStop(0, 'rgba(255,225,74,0)'); bg.addColorStop(1, 'rgba(255,225,74,0.38)');
+        c.fillStyle = bg; c.fillRect(sx3 - T * 0.35, 0, T * 0.7, sy3);
+      }
+      c.save(); c.shadowColor = '#ffe14a'; c.shadowBlur = 16;
+      c.fillStyle = '#ffe14a'; c.beginPath(); c.arc(sx3, sy3 + Math.sin(G.time * 6) * 4, T * 0.38, 0, Math.PI * 2); c.fill();
+      c.fillStyle = '#ffffff'; c.beginPath(); c.arc(sx3, sy3 + Math.sin(G.time * 6) * 4, T * 0.18, 0, Math.PI * 2); c.fill();
+      c.restore();
+    }
+    // Giant King Slime Boss bar when nearby
+    for (var bsi = 0; bsi < G.mobs.length; bsi++) {
+      var bm = G.mobs[bsi];
+      if (bm.type === 'boss' && Math.abs(bm.x - G.player.x) < 28) {
+        var bw = Math.min(w * 0.55, 280), bx3 = (w - bw) / 2, by3 = Math.max(82, h * 0.14);
+        c.fillStyle = 'rgba(10,12,34,0.85)'; c.fillRect(bx3 - 6, by3 - 20, bw + 12, 32);
+        c.strokeStyle = '#ffd93d'; c.lineWidth = 2; c.strokeRect(bx3 - 6, by3 - 20, bw + 12, 32);
+        c.fillStyle = '#ffd93d'; c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('👑 Giant King Slime', w / 2, by3 - 5);
+        c.fillStyle = '#3a1a30'; c.fillRect(bx3, by3, bw, 8);
+        c.fillStyle = '#ff4fd8'; c.fillRect(bx3, by3, bw * clamp(bm.hp / bm.maxhp, 0, 1), 8);
+        break;
+      }
+    }
     drawLifeFx(c, T, cx, cy, w, h);
     mpDrawTags(c, T, cx, cy);
     if (G.hurtFlash > 0) { c.fillStyle = 'rgba(255,0,0,' + clamp(G.hurtFlash, 0, 0.35) * 0.9 + ')'; c.fillRect(0, 0, w, h); }
@@ -2324,7 +2638,7 @@
     var aim = keyAim(), p = G.player;
     var mob = aim === 'front' ? mobNear(p.face, 2.4) : null;
     var dig = keyDigTarget(aim), place = null, key = curItem();
-    if (key !== 'apple' && have(key)) place = keyPlaceTarget(aim);
+    if (!FOOD[key] && key !== 'wand' && have(key)) place = keyPlaceTarget(aim);
     return { aim: aim, mob: mob, dig: dig, place: place };
   }
   function drawKeyCursor(c, T, cx, cy) {
@@ -2359,7 +2673,7 @@
      a joiner's inventory/tools/goals come along and go home with them, but their solo WORLD is never touched. */
   var PEER_VER = '1.5.5', PEER_SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
   var PEER_SRC = ['https://unpkg.com/peerjs@' + PEER_VER + '/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@' + PEER_VER + '/dist/peerjs.min.js'];
-  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 2, CODE_CH = '123456789', CODE_LEN = 4;
+  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 3, CODE_CH = '123456789', CODE_LEN = 4;
   var PCOL = ['#ff8a1f', '#00e5ff', '#ff4fd8', '#39ff88'];
   var BACKPACK = ['inv', 'pick', 'sword', 'sel', 'flags', 'stats', 'goals', 'muted', 'armor', 'hotbar', 'xp', 'seen', 'pet', 'skin'];
   var MP = null;
@@ -2396,7 +2710,21 @@
     return peerLoading;
   }
   function peerOpts() {
-    var o = { debug: 0, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun2.l.google.com:19302' }] } };
+    var o = {
+      debug: 0,
+      pingInterval: 5000,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun.cloudflare.com:3478' },
+          { urls: 'stun:stun.relay.metered.ca:80' },
+          { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+          { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+        ]
+      }
+    };
     try { // test / dev only: ?peerhost=localhost:9000 uses a local PeerJS server instead of the free public broker
       var q = new URLSearchParams(global.location.search).get('peerhost');
       if (q && /^(localhost|127\.0\.0\.1):\d{2,5}$/.test(q)) { var hp = q.split(':'); o.host = hp[0]; o.port = +hp[1]; o.path = '/'; o.secure = false; }
@@ -2412,14 +2740,25 @@
   function mkMP(role, peer, code) { return { role: role, peer: peer, code: code, myId: 0, myCi: 0, players: {}, conn: null, sendT: 0, snapT: 0, chkT: 1, outEdits: [], loading: false, hostName: '', lastHost: performance.now() }; }
   function mpEach(fn) { if (!MP) return; Object.keys(MP.players).forEach(function (k) { fn(MP.players[k]); }); }
   function mpCount() { return MP ? 1 + Object.keys(MP.players).length : 0; }
-  function sendC(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) {} }
+  function sendC(conn, msg) {
+    if (!conn) return;
+    if (conn.open) { try { conn.send(msg); } catch (e) {} return; }
+    if (!conn._bqQ) {
+      conn._bqQ = [];
+      conn.on('open', function () {
+        var q = conn._bqQ || []; conn._bqQ = null;
+        for (var i = 0; i < q.length; i++) { try { if (conn.open) conn.send(q[i]); } catch (e) {} }
+      });
+    }
+    if (conn._bqQ.length < 40) conn._bqQ.push(msg);
+  }
   function mpSend(msg) { if (MP && MP.role === 'client') sendC(MP.conn, msg); }
   function mpBroadcast(msg) { if (MP && MP.role === 'host') mpEach(function (q) { sendC(q.conn, msg); }); }
   function mobById(id) { for (var i = 0; i < G.mobs.length; i++) if (G.mobs[i].id === id) return G.mobs[i]; return null; }
   function holdingSword(p) { return G.mobs.some(function (m) { return Math.abs(m.x - p.x) < 3; }) || G.atkCd > 0.1; }
   function myRow() {
     var p = G.player, mi = G.mining && G.mining.need < 90 && G.mining.p > 0 ? [G.mining.x, G.mining.y, Math.round(G.mining.p / G.mining.need * 100)] : 0;
-    return [MP ? MP.myId : 0, r2(p.x), r2(p.y), r2(p.vx), r2(p.vy), p.face, p.onGround ? 1 : 0, p.swing > 0 ? 1 : 0, holdingSword(p) ? 1 : 0, G.pick, G.sword, mi, p.hp, G.pet ? PETS.indexOf(petOf(G.pet)) + 1 : 0, G.armor | 0];
+    return [MP ? MP.myId : 0, r2(p.x), r2(p.y), r2(p.vx), r2(p.vy), p.face, p.onGround ? 1 : 0, p.swing > 0 ? 1 : 0, holdingSword(p) ? 1 : 0, G.pick, G.sword, mi, p.hp, G.pet ? PETS.indexOf(petOf(G.pet)) + 1 : 0, G.armor | 0, p.fly ? 1 : 0];
   }
   function mpSetRow(q, r) {
     var x = +r[1], y = +r[2]; if (!isFinite(x) || !isFinite(y)) return;
@@ -2427,7 +2766,7 @@
     if (!q.has || Math.abs(x - q.x) > 4 || Math.abs(y - q.y) > 4) { q.x = x; q.y = y; }
     q.has = true; q.tx = x; q.ty = y; q.vx = clamp(+r[3] || 0, -30, 30); q.vy = clamp(+r[4] || 0, -30, 30); q.face = r[5] < 0 ? -1 : 1; q.onGround = !!r[6];
     if (r[7]) q.swing = Math.max(q.swing, 0.2); q.hs = r[8] ? 1 : 0; q.pk = clamp(r[9] | 0, 0, 4); q.swd = clamp(r[10] | 0, 0, 4);
-    q.mine = Array.isArray(r[11]) ? [r[11][0] | 0, r[11][1] | 0, clamp(r[11][2] | 0, 0, 100)] : 0; q.hp = r[12] | 0; q.pet = clamp(r[13] | 0, 0, PETS.length); q.arm = clamp(r[14] | 0, 0, 4); q.age = 0;
+    q.mine = Array.isArray(r[11]) ? [r[11][0] | 0, r[11][1] | 0, clamp(r[11][2] | 0, 0, 100)] : 0; q.hp = r[12] | 0; q.pet = clamp(r[13] | 0, 0, PETS.length); q.arm = clamp(r[14] | 0, 0, 4); q.fly = !!r[15]; q.age = 0;
   }
   function mpSmooth(q, dt) {
     if (q.hinv > 0) q.hinv -= dt;
@@ -2480,7 +2819,7 @@
         if (tok !== mpToken || !G) return;
         var code = newCode(), peer, opened = false, dead = false;
         try { peer = new Peer(MP_PREFIX + code, peerOpts()); } catch (e) { mpFail('broker'); return; }
-        var to = setTimeout(function () { if (!opened) { dead = true; try { peer.destroy(); } catch (e) {} if (tok === mpToken) mpFail('broker'); } }, 15000);
+        var to = setTimeout(function () { if (!opened) { dead = true; try { peer.destroy(); } catch (e) {} if (tok === mpToken) mpFail('broker'); } }, 25000);
         peer.on('open', function () {
           if (dead) return;
           opened = true; clearTimeout(to);
@@ -2525,7 +2864,7 @@
       mpFlushEdits();
       sendC(conn, { t: 'w', v: MP_PROTO, you: id, seed: G.seed, lg: G.legacy ? 1 : 0, sx: r2(G.spawn.x), sy: r2(G.spawn.y), hx: r2(G.player.x), hy: r2(G.player.y), tm: G.t, d: G.day, host: myName() });
       var e = mpWorldEdits();
-      for (var k = 0; k < e.length; k += 6000) sendC(conn, { t: 'e', l: e.slice(k, k + 6000) });
+      for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
       sendC(conn, { t: 'r' });
       mpBroadcast({ t: 'ro', l: rosterRows() });
       MP.snapT = 0;
@@ -2540,6 +2879,8 @@
     else if (d.t === 'plc') hostRemotePlace(q, d.x | 0, d.y | 0, d.id | 0);
     else if (d.t === 'hit') hostRemoteHit(q, d.id | 0, d.d | 0);
     else if (d.t === 'chest') hostRemoteChest(q, d.x | 0, d.y | 0);
+    else if (d.t === 'tnt') { var tx2 = d.x | 0, ty2 = d.y | 0; if (mpNear(q, tx2, ty2, 3)) { igniteTNT(tx2, ty2, true); mpBroadcast({ t: 'tnt', x: tx2, y: ty2 }); } }
+    else if (d.t === 'zap') { mpBroadcast(d); G.bolts.push({ x: +d.sx || q.x, y: +d.sy || q.y - 1, vx: clamp(+d.vx || 0, -30, 30), vy: clamp(+d.vy || 0, -30, 30), life: 0.75, owner: 1 }); sfx('zap'); }
     else if (d.t === 'emo') mpEmote(q, d.e, true);
     else if (d.t === 'bye') mpDropConn(conn, d.why === 'time' ? 'time' : 'left');
   }
@@ -2601,7 +2942,7 @@
   function mpSnapshot() {
     var mobs = G.mobs.map(function (m) { if (!m.id) m.id = G.mobSeq++; return [m.id, MOB_TYPES.indexOf(m.type), r2(m.x), r2(m.y), r2(m.vx), r2(m.vy), m.face, m.hp, m.maxhp, m.hurtT > 0 ? 1 : 0, m.onGround ? 1 : 0]; });
     var ps = [myRow()];
-    mpEach(function (q) { if (q.has) ps.push([q.id, r2(q.tx), r2(q.ty), r2(q.vx), r2(q.vy), q.face, q.onGround ? 1 : 0, q.swing > 0 ? 1 : 0, q.hs, q.pk, q.swd, q.mine, q.hp, q.pet || 0, q.arm || 0]); });
+    mpEach(function (q) { if (q.has) ps.push([q.id, r2(q.tx), r2(q.ty), r2(q.vx), r2(q.vy), q.face, q.onGround ? 1 : 0, q.swing > 0 ? 1 : 0, q.hs, q.pk, q.swd, q.mine, q.hp, q.pet || 0, q.arm || 0, q.fly ? 1 : 0]); });
     return { t: 's', tm: Math.round(G.t * 10000) / 10000, d: G.day, m: mobs, p: ps };
   }
   function mpHostEnd(why) {
@@ -2627,13 +2968,21 @@
       if (tok !== mpToken || !G) return;
       var peer, conn = null, done = false, failed = false;
       try { peer = new Peer(peerOpts()); } catch (e) { mpFail('broker'); return; }
-      var to = setTimeout(function () { fail('timeout'); }, 15000);
-      function fail(why) { if (done || failed) return; failed = true; clearTimeout(to); try { peer.destroy(); } catch (e) {} if (tok === mpToken) mpFail(why, code); }
+      var to = setTimeout(function () { fail('timeout'); }, 25000), hiRetry = null;
+      function fail(why) { if (done || failed) return; failed = true; clearTimeout(to); clearTimeout(hiRetry); try { peer.destroy(); } catch (e) {} if (tok === mpToken) mpFail(why, code); }
       peer.on('open', function () {
         if (failed) return;
         if (tok !== mpToken || !G) { fail('closed'); return; }
+        mpUI.msg = 'Connecting to host ' + code + '…'; if (UI.panel === 'mp') renderPanel();
         conn = peer.connect(MP_PREFIX + code, { reliable: true, serialization: 'json' });
-        conn.on('open', function () { sendC(conn, { t: 'hi', v: MP_PROTO, n: myName(), a: myAv() }); });
+        var sendHi = function () {
+          if (done || failed) return;
+          mpUI.msg = 'Loading host’s world…'; if (UI.panel === 'mp') renderPanel();
+          sendC(conn, { t: 'hi', v: MP_PROTO, n: myName(), a: myAv() });
+          hiRetry = setTimeout(function () { if (!done && !failed && conn && conn.open) sendC(conn, { t: 'hi', v: MP_PROTO, n: myName(), a: myAv() }); }, 3500);
+        };
+        conn.on('open', sendHi);
+        if (conn.open) sendHi();
         conn.on('data', function (d) {
           if (!d || typeof d !== 'object' || failed) return;
           if (!done) {
@@ -2723,6 +3072,8 @@
         else { burst(info.x, info.y - info.h / 2, mobColor(info), 18, 5); if (Math.abs(info.x - G.player.x) < 16) sfx('poof'); }
         break;
       case 'loot': giveLoot(d.x | 0, d.y | 0, chestLoot(G.seed, d.x | 0, d.y | 0), true); break;
+      case 'tnt': igniteTNT(d.x | 0, d.y | 0, true); break;
+      case 'zap': G.bolts.push({ x: +d.sx || 0, y: +d.sy || 0, vx: clamp(+d.vx || 0, -30, 30), vy: clamp(+d.vy || 0, -30, 30), life: 0.75, owner: 1 }); sfx('zap'); break;
       case 'emo': q = MP.players[d.id | 0]; if (q) mpEmote(q, d.e, false); break;
       case 'end': mpClientEnd(d.why === 'time' ? 'time' : d.why === 'left' ? 'left' : 'stop'); break;
     }
@@ -3031,7 +3382,12 @@
     mineAt: function (x, y, secs) { var n = Math.ceil((secs || 3) / 0.05); for (var i = 0; i < n && getB(G, x, y) !== AIR; i++) doMine(x, y, 0.05); return getB(G, x, y); },
     giveLoot: function (x, y) { return chestLoot(G.seed, x, y); },
     legacyXP: function (d) { return legacyXP(d); },
-    level: function () { return playerLevel(); }
+    level: function () { return playerLevel(); },
+    toggleFly: function (v) { toggleFly(v); return G.player.fly; },
+    fireWand: function (x, y) { return fireWand(x, y); },
+    explodeTNT: function (x, y) { explodeTNT(x, y); },
+    spawnMeteor: function () { return spawnMeteor(); },
+    spawnBoss: function () { return spawnBossNear(); }
   };
 
   global.BlocksGame = { refreshLockUi: refreshLockUi, start: start, stop: stop, exit: exitGame, isActive: function () { return !!G; }, _test: TEST, GOALS: GOALS, RECIPES: RECIPES, PETS: PETS, SKINS: SKINS };

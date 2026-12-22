@@ -2733,3 +2733,9 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .bq-is-touch .bq-toast.bq-note { border-color: #ffd93d; }
 .bq-is-touch .bq-toast, .bq-is-touch .bq-toasts { pointer-events: none; }
 .bq-is-touch .bq-toast.bq-out { transform: translateY(-6px); }
+
+/* ---- Block Quest 3: Fly button ---- */
+.bq-btn-fly { background: #6be8ff; }
+.bq-btn-fly.on { background: #ffd93d; box-shadow: 0 0 12px #ffd93d; }
+.bq-tfly { background: rgba(0, 200, 255, 0.85); border-color: #fff; }
+.bq-tfly.on { background: #ffd93d; color: #1b1b2f; box-shadow: 0 0 16px #ffd93d; }
