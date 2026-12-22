@@ -741,3 +741,9 @@ html.kl-touch #flight-panel-fly.kl-fs .flight-controls { padding: 0 calc(14px + 
 /* ---- Block Quest 3 (Tron): Fly button ---- */
 .bq-btn-fly, .bq-tfly { background: rgba(0,229,255,.18); color: #fff; border-color: var(--tr-cyan); box-shadow: 0 0 12px rgba(0,229,255,.55); }
 .bq-btn-fly.on, .bq-tfly.on { background: rgba(255,138,31,.3); border-color: var(--tr-orange); color: #fff; box-shadow: 0 0 16px rgba(255,138,31,.85); }
+
+/* ---- Block Quest 4 (Tron) ---- */
+.bq-btn-boost { background: rgba(255,225,74,.2); color: var(--tr-yellow); border-color: var(--tr-yellow); box-shadow: 0 0 12px rgba(255,225,74,.5); }
+.bq-btn-boost.on { background: rgba(255,79,216,.35); color: #fff; border-color: #ff4fd8; box-shadow: 0 0 16px #ff4fd8; }
+.bq-quiz-q, .bq-fact { background: rgba(0,229,255,.08); border-color: var(--tr-cyan); }
+.bq-quiz-btn { background: rgba(0,229,255,.18); color: #fff; border: 2px solid var(--tr-cyan); box-shadow: 0 0 12px rgba(0,229,255,.45); }

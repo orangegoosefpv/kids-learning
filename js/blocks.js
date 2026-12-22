@@ -17,7 +17,7 @@
     SAND = 18, SANDSTONE = 19, CACTUS = 20, SNOW = 21, ICE = 22, PINE = 23, COPPER = 24, GEM = 25, CRYSTAL = 26, DEEP = 27,
     FLOWER_R = 28, FLOWER_Y = 29, FLOWER_B = 30, MUSHROOM = 31, PUMPKIN = 32, GLASS = 33, BRICK = 34, STONEBRICK = 35,
     BOOKSHELF = 36, LANTERN = 37, PAINT_R = 38, PAINT_Y = 39, PAINT_B = 40, GOLDBLOCK = 41, DIAMONDBLOCK = 42, GEMBLOCK = 43,
-    JACKO = 44, COPPERBLOCK = 45, SNOWBRICK = 46, CLOUD = 47, TNT = 48, BOUNCE = 49;
+    JACKO = 44, COPPERBLOCK = 45, SNOWBRICK = 46, CLOUD = 47, TNT = 48, BOUNCE = 49, VAULT = 50;
 
   var BLOCKS = {};
   BLOCKS[GRASS] = { name: 'Grass', hard: 0.6, tier: 0, drop: 'dirt', solid: true };
@@ -69,6 +69,7 @@
   BLOCKS[CLOUD] = { name: 'Sky cloud', hard: 0.35, tier: 0, drop: 'cloud', solid: true };
   BLOCKS[TNT] = { name: 'Mega TNT', hard: 0.25, tier: 0, drop: 'tnt', solid: true, light: 4 };
   BLOCKS[BOUNCE] = { name: 'Jump pad', hard: 0.4, tier: 0, drop: 'bounce', solid: true, light: 6 };
+  BLOCKS[VAULT] = { name: 'Brain Vault', hard: 0.08, tier: 0, solid: false, vault: true, light: 9 };
 
   var ITEM_BLOCK = { dirt: DIRT, cobble: COBBLE, wood: WOOD, planks: PLANKS, leaves: LEAVES, torch: TORCH, rainbow: RAINBOW, lamp: LAMP,
     sand: SAND, sandstone: SANDSTONE, cactus: CACTUS, snow: SNOW, ice: ICE, deep: DEEP, flower_r: FLOWER_R, flower_y: FLOWER_Y, flower_b: FLOWER_B,
@@ -225,13 +226,30 @@
     { id: 'rainbow', name: 'Rainbow', col: 'rainbow', hi: '#ffffff', lvl: 22 }
   ];
   var PETS = [
-    { id: 'dog', name: 'Puppy', icon: '🐶', body: '#c98a4a', ear: '#7a4a22', lvl: 3 }, { id: 'cat', name: 'Kitty', icon: '🐱', body: '#f0a040', ear: '#c06a10', lvl: 5 },
+    { id: 'dog', name: 'Puppy', icon: '🐶', body: '#c98a4a', ear: '#7a4a22', lvl: 1, perk: 'Sniffs chests' }, { id: 'owl', name: 'Wise Owl', icon: '🦉', body: '#9b6b3e', ear: '#ffd23a', lvl: 2, perk: '+15s Brain Boost' }, { id: 'cat', name: 'Kitty', icon: '🐱', body: '#f0a040', ear: '#c06a10', lvl: 5 },
     { id: 'bunny', name: 'Bunny', icon: '🐰', body: '#f4f4f4', ear: '#ffb0c8', lvl: 7 }, { id: 'fox', name: 'Fox', icon: '🦊', body: '#ff7a1a', ear: '#2a1a10', lvl: 10 },
     { id: 'chick', name: 'Chick', icon: '🐤', body: '#ffe14a', ear: '#ff9a1a', lvl: 13 }, { id: 'panda', name: 'Panda', icon: '🐼', body: '#ffffff', ear: '#1a1a1a', lvl: 16 },
     { id: 'axo', name: 'Axolotl', icon: '🦎', body: '#ff9ad0', ear: '#ff4fa0', lvl: 19 }, { id: 'dragon', name: 'Baby dragon', icon: '🐉', body: '#3fd07a', ear: '#ffd23a', lvl: 24 }
   ];
   var BIOMES = { forest: { name: 'Forest', icon: '🌳' }, meadow: { name: 'Flower meadow', icon: '🌼' }, desert: { name: 'Desert', icon: '🌵' }, snow: { name: 'Snowy land', icon: '❄️' }, ocean: { name: 'Ocean', icon: '🌊' } };
   var BIOME_IDS = ['forest', 'meadow', 'desert', 'snow', 'ocean'];
+  var FACTS = {
+    forest:  { icon: '🌳', title: 'Forests', text: 'Trees drink water through their roots and make fresh oxygen for us to breathe!' },
+    meadow:  { icon: '🌼', title: 'Flower Meadows', text: 'Bees visit up to 2,000 flowers a day, carrying pollen so new seeds can grow!' },
+    desert:  { icon: '🌵', title: 'Deserts', text: 'Cacti store rainwater inside their thick stems so they can survive dry desert summers!' },
+    snow:    { icon: '❄️', title: 'Snowy Lands', text: 'Every snowflake is an ice crystal with 6 sides, and almost no two look exactly alike!' },
+    ocean:   { icon: '🌊', title: 'Oceans', text: 'Oceans cover over 70% of Earth and hold more than half of all living species!' },
+    sky:     { icon: '☁️', title: 'Sky Clouds', text: 'Clouds look fluffy, but they are made of billions of tiny floating water droplets and ice crystals!' },
+    coal:    { icon: '⚫', title: 'Coal', text: 'Coal formed from giant prehistoric plants pressed deep underground for 300 million years!' },
+    copper:  { icon: '🟠', title: 'Copper', text: 'Copper carries electricity super well — it is inside wires, phones, and even the Statue of Liberty!' },
+    iron:    { icon: '⚪', title: 'Iron', text: 'Earth’s giant core is mostly iron, and iron even gives our red blood cells their color!' },
+    gold:    { icon: '🟡', title: 'Gold', text: 'Gold never rusts and is so bendy that 1 ounce can be hammered into a giant thin sheet!' },
+    diamond: { icon: '💎', title: 'Diamonds', text: 'Diamonds are the hardest natural mineral on Earth, squeezed deep underground by intense heat!' },
+    gem:     { icon: '💜', title: 'Amethyst', text: 'Amethyst is a purple quartz crystal that grows inside hollow volcanic rocks called geodes!' },
+    crystal: { icon: '🔮', title: 'Deep Crystals', text: 'Crystals grow when mineral atoms lock together in neat repeating geometric patterns!' },
+    meteor:  { icon: '🌠', title: 'Shooting Stars', text: 'Shooting stars are tiny space rocks burning up brightly as they zoom into Earth’s sky!' }
+  };
+  var FACT_KEYS = Object.keys(FACTS);
   var XP = { goal: 0, kill: 8, chest: 25, biome: 30, trade: 6, discover: 5, night: 20, village: 30 };
 
   /* ---------- tiny helpers ---------- */
@@ -385,6 +403,10 @@
       case BOUNCE:
         fill('#251c47'); x.fillStyle = '#ff4fd8'; x.fillRect(0, 0, 16, 5); x.fillStyle = '#ffe14a'; x.fillRect(2, 1, 12, 2);
         x.fillStyle = '#00e5ff'; x.fillRect(3, 6, 10, 2); x.fillRect(5, 9, 6, 2); x.fillRect(3, 12, 10, 2); break;
+      case VAULT:
+        fill('#2d165e'); x.fillStyle = '#ffd93d'; x.fillRect(1, 2, 14, 13); x.fillStyle = '#a465ff'; x.fillRect(2, 3, 12, 11);
+        x.fillStyle = '#00e5ff'; x.fillRect(2, 7, 12, 2); x.fillStyle = '#ffe14a'; x.fillRect(6, 5, 4, 6);
+        x.fillStyle = '#ffffff'; x.fillRect(7, 6, 2, 2); x.fillRect(3, 4, 2, 1); x.fillRect(11, 4, 2, 1); break;
     }
     return c;
   }
@@ -517,6 +539,7 @@
         case 'boing': tone(220, 780, 0.22, 'sine', 0.09); tone(440, 980, 0.16, 'triangle', 0.06, 0.05); break;
         case 'star': [880, 1175, 1568, 2093].forEach(function (f, i) { tone(f, f * 1.08, 0.2, 'sine', 0.07, i * 0.08); }); break;
         case 'fanfare': [523, 659, 784, 1047, 1319, 1568].forEach(function (f, i) { tone(f, f, 0.2, 'triangle', 0.09, i * 0.08); }); break;
+        case 'ring': var rf = 523 * Math.pow(1.122, clamp((G && G.ringCombo) || 1, 1, 10) - 1); tone(rf, rf * 1.25, 0.16, 'sine', 0.09); tone(rf * 1.5, rf * 1.5, 0.14, 'triangle', 0.06, 0.05); break;
       }
     } catch (e) {}
   }
@@ -784,8 +807,8 @@
     if (old) {
       for (y = 0; y < H1 - 2; y++) for (x = 0; x < LEGACY_W; x++) world[idx(x, y)] = old.world[y * W1 + x];
     }
-    // Floating Sky Islands (high above the world — awesome reason to fly!)
-    function skyIsland(cx, cy, rad) {
+    // Floating Sky Castles & Cloud Temples + Rainbow Sky Rings!
+    function skyIsland(cx, cy, rad, castle) {
       for (var ix = cx - rad; ix <= cx + rad; ix++) {
         if (ix < 4 || ix >= W - 4) continue;
         var d = Math.abs(ix - cx);
@@ -796,19 +819,39 @@
           if (world[idx(ix, iy)] === AIR) world[idx(ix, iy)] = (dy === 0 && d <= Math.max(2, rad - 3)) ? RAINBOW : CLOUD;
         }
       }
+      if (castle && cy - 4 >= 2) {
+        // Cloud castle pillars + rainbow arch!
+        for (var py2 = cy - 3; py2 <= cy - 1; py2++) {
+          if (world[idx(cx - 3, py2)] === AIR) world[idx(cx - 3, py2)] = CLOUD;
+          if (world[idx(cx + 3, py2)] === AIR) world[idx(cx + 3, py2)] = CLOUD;
+        }
+        for (var ax2 = cx - 3; ax2 <= cx + 3; ax2++) if (world[idx(ax2, cy - 4)] === AIR) world[idx(ax2, cy - 4)] = RAINBOW;
+      }
       if (cy - 1 >= 3) {
-        if (world[idx(cx, cy - 1)] === AIR) world[idx(cx, cy - 1)] = CHEST;
+        if (world[idx(cx, cy - 1)] === AIR) world[idx(cx, cy - 1)] = castle ? VAULT : CHEST;
         if (cx - 2 > 4 && world[idx(cx - 2, cy - 1)] === AIR) world[idx(cx - 2, cy - 1)] = LANTERN;
         if (cx + 2 < W - 4 && world[idx(cx + 2, cy - 1)] === AIR) world[idx(cx + 2, cy - 1)] = BOUNCE;
       }
     }
-    // Starter Sky Island right above spawn so kids can fly up immediately!
-    skyIsland(SPAWN_X + 6, 10, 6);
-    for (var sx2 = 60; sx2 < W - 40; sx2 += 120 + ((rng() * 110) | 0)) {
+    // Starter Sky Castle right above spawn + a ground Brain Vault nearby so kids can discover it fast!
+    skyIsland(SPAWN_X + 6, 10, 7, true);
+    var vgx = SPAWN_X + 9, vgy = surf[vgx] - 1;
+    if (vgy > 4 && world[idx(vgx, vgy)] === AIR) world[idx(vgx, vgy)] = VAULT;
+    var rings = [];
+    // Welcoming Sky Ring arc right above spawn!
+    [[SPAWN_X - 8, 13], [SPAWN_X - 2, 9], [SPAWN_X + 16, 8], [SPAWN_X + 25, 10], [SPAWN_X + 34, 8]].forEach(function (pt, ri) {
+      rings.push({ id: ri, x: pt[0], y: pt[1], cd: 0 });
+    });
+    for (var sx2 = 60; sx2 < W - 40; sx2 += 110 + ((rng() * 100) | 0)) {
       if (Math.abs(sx2 - (SPAWN_X + 6)) < 45) continue;
-      skyIsland(sx2, 7 + ((rng() * 6) | 0), 4 + ((rng() * 4) | 0));
+      var sy2 = 7 + ((rng() * 6) | 0);
+      skyIsland(sx2, sy2, 5 + ((rng() * 3) | 0), rng() < 0.55);
+      rings.push({ id: rings.length, x: sx2 - 14, y: Math.max(5, sy2 - 1), cd: 0 });
+      rings.push({ id: rings.length, x: sx2 + 14, y: Math.max(5, sy2 - 2), cd: 0 });
     }
-    return { world: world, surf: surf, biome: biome, villages: villages, zones: zones };
+    // Also tuck Brain Vaults into villages
+    villages.forEach(function (v) { var vx2 = v.x + 12, vy2 = v.y - 1; if (vy2 > 4 && world[idx(vx2, vy2)] === AIR) world[idx(vx2, vy2)] = VAULT; });
+    return { world: world, surf: surf, biome: biome, villages: villages, zones: zones, rings: rings };
   }
   // loot for chests that come with the world (caves / villages): deeper = better
   function chestLoot(seed, x, y) {
@@ -835,13 +878,13 @@
     var gen = generate(seed, !!legacy);
     var spawnX = SPAWN_X + 0.5;
     var g = {
-      seed: seed, legacy: !!legacy, world: gen.world, base: new Uint8Array(gen.world), surf: gen.surf, biome: gen.biome, villages: gen.villages,
-      inv: {}, pick: 0, sword: 0, armor: 0, sel: 0, hotbar: HOTBAR.slice(), flags: {}, stats: freshStats(), goals: {}, xp: 0, seen: {}, pet: '', skin: 'blue', vseen: {},
+      seed: seed, legacy: !!legacy, world: gen.world, base: new Uint8Array(gen.world), surf: gen.surf, biome: gen.biome, villages: gen.villages, rings: gen.rings || [],
+      inv: {}, pick: 0, sword: 0, armor: 0, sel: 0, hotbar: HOTBAR.slice(), flags: {}, stats: freshStats(), goals: {}, xp: 0, seen: {}, facts: {}, pet: '', skin: 'blue', vseen: {},
       t: 0.02, day: 1, muted: false, helpSeen: false, welcomed: false,
       spawn: { x: spawnX, y: gen.surf[SPAWN_X] },
       player: { x: spawnX, y: gen.surf[SPAWN_X], vx: 0, vy: 0, w: 0.7, h: 1.8, face: 1, onGround: false, hp: 10, inv: 0, lastHurt: -99, swing: 0, regen: 0, anim: 0, inWater: false, fly: false },
       petE: { x: spawnX - 1.2, y: gen.surf[SPAWN_X], vy: 0, face: 1, anim: 0 },
-      mobs: [], particles: [], floats: [], tnts: [], bolts: [], meteors: [], meteorTimer: 38, bossTimer: 75, shake: 0, wandCd: 0, mining: null, camX: 0, camY: 0, time: 0, mobTimer: 2, caveTimer: 5,
+      mobs: [], particles: [], floats: [], tnts: [], bolts: [], meteors: [], meteorTimer: 38, bossTimer: 75, shake: 0, wandCd: 0, boostT: 0, ringCombo: 0, ringTimer: 0, petCd: 2.5, strikeFx: null, mining: null, camX: 0, camY: 0, time: 0, mobTimer: 2, caveTimer: 5,
       nightPhase: 0, nightDied: false, wasNight: false, dirty: false, lastSave: 0, paused: false, atkCd: 0, placeCd: 0, hurtFlash: 0, goalTimer: 0,
       touchMode: 'mine', stars: [], mobSeq: 1, lastBiome: -1, walkAcc: 0
     };
@@ -857,7 +900,7 @@
     var p = G.player;
     return {
       v: 2, gv: GEN_VER, seed: G.seed, legacy: G.legacy ? 1 : 0, edits: edits, inv: G.inv, pick: G.pick, sword: G.sword, armor: G.armor, sel: G.sel, hotbar: G.hotbar,
-      flags: G.flags, stats: G.stats, goals: G.goals, xp: G.xp, seen: G.seen, pet: G.pet, skin: G.skin, vseen: G.vseen, welcomed: !!G.welcomed,
+      flags: G.flags, stats: G.stats, goals: G.goals, xp: G.xp, seen: G.seen, facts: G.facts || {}, pet: G.pet, skin: G.skin, vseen: G.vseen, welcomed: !!G.welcomed,
       t: G.t, day: G.day, muted: G.muted, helpSeen: G.helpSeen, px: p.x, py: p.y, hp: p.hp, ts: Date.now()
     };
   }
@@ -956,6 +999,7 @@
     if (d.v === 1) Object.keys(g.inv).forEach(function (k) { g.seen[k] = 1; });
     g.pet = PETS.some(function (p) { return p.id === d.pet; }) ? d.pet : ''; g.skin = SKINS.some(function (s) { return s.id === d.skin; }) ? d.skin : 'blue';
     g.vseen = d.vseen && typeof d.vseen === 'object' ? d.vseen : {};
+    g.facts = (d.facts && typeof d.facts === 'object') ? d.facts : {};
     g.t = typeof d.t === 'number' ? d.t : 0.02; g.day = d.day || 1; g.muted = !!d.muted; g.helpSeen = !!d.helpSeen;
     if (typeof d.px === 'number' && typeof d.py === 'number') {
       g.player.x = clamp(d.px, 2, W - 2); g.player.y = clamp(d.py, 2, H - 2);
@@ -1003,6 +1047,7 @@
       if (G.hotbar[7] === 'lamp' && !have('lamp')) G.hotbar[7] = 'tnt';
       G.dirty = true;
     }
+    if (!G.pet && !G.flags.bq4pet) { G.flags.bq4pet = 1; G.pet = 'dog'; G.dirty = true; }
     G.lastLevel = levelOf(G.xp || 0);
   }
 
@@ -1056,6 +1101,7 @@
   /* ---------- XP & levels ---------- */
   function gainXP(n, quiet) {
     if (!G || !n) return;
+    if (G && G.boostT > 0) n = Math.round(n * 2);
     G.xp = (G.xp || 0) + n; G.dirty = true;
     var lv = levelOf(G.xp);
     if (lv > (G.lastLevel || 1)) { var from = G.lastLevel || 1; G.lastLevel = lv; levelUp(lv, from); }
@@ -1155,6 +1201,156 @@
     G._chk = true;
     try { GOALS.forEach(function (goal) { if (!G.goals[goal.id] && goal.test(G)) unlockGoal(goal); }); } finally { G._chk = false; }
   }
+  /* ---------- Educational Fun: Grade-Matched Quizzes, Brain Vaults, Brain Boost, Discovery Facts ---------- */
+  function discoverFact(key) {
+    if (!G || !FACTS[key]) return;
+    if (!G.facts) G.facts = {};
+    if (G.facts[key]) return;
+    G.facts[key] = 1; G.dirty = true;
+    var f = FACTS[key];
+    toast('🔬', 'Fun Fact: ' + f.title + '!', f.text + ' (+10 XP)', 'bq-goal');
+    gainXP(10, true);
+  }
+  function makeQuizQuestion() {
+    var gr = (opts && opts.readingGate) ? 'adult' : ((opts && opts.grade) || 'grade2');
+    function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+    function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
+    if (gr === 'prek') {
+      if (Math.random() < 0.5) {
+        var emojis = [['🍎', 'apples'], ['⭐', 'stars'], ['🐸', 'frogs'], ['🦋', 'butterflies'], ['🌈', 'rainbows']];
+        var em = pick(emojis), cnt = 2 + ((Math.random() * 5) | 0);
+        var opts3 = [String(cnt)];
+        while (opts3.length < 3) { var w = String(clamp(cnt + ((Math.random() < 0.5 ? -1 : 1) * (1 + ((Math.random() * 2) | 0))), 1, 9)); if (opts3.indexOf(w) < 0) opts3.push(w); }
+        return { q: em[0].repeat(cnt) + '  How many ' + em[1] + '?', a: String(cnt), ch: shuf(opts3), hint: 'Count them slowly with your finger: 1, 2, 3…' };
+      }
+      var pk = pick([
+        { q: '🍌 What color is a banana?', a: 'Yellow 💛', ch: ['Yellow 💛', 'Blue 💙', 'Purple 💜'], hint: 'Bananas are bright like the sun!' },
+        { q: '🐮 Which animal says MOO?', a: 'Cow 🐮', ch: ['Cow 🐮', 'Duck 🦆', 'Cat 🐱'], hint: 'It lives on a farm and gives milk!' },
+        { q: '🔺 How many sides does a triangle have?', a: '3', ch: ['3', '4', '2'], hint: 'Count the corners: 1, 2, 3!' },
+        { q: '🐶 "Dog" starts with which letter?', a: 'D', ch: ['D', 'M', 'S'], hint: 'Say D-d-dog out loud!' },
+        { q: '🐸 Which animal hops and says RIBBIT?', a: 'Frog 🐸', ch: ['Frog 🐸', 'Fish 🐟', 'Bear 🐻'], hint: 'It is green and loves ponds!' },
+        { q: '☀️ When do we see the bright sun?', a: 'Daytime ☀️', ch: ['Daytime ☀️', 'Bedtime 🌙', 'Underground ⛏️'], hint: 'We wake up when the sun comes up!' }
+      ]);
+      return { q: pk.q, a: pk.a, ch: shuf(pk.ch), hint: pk.hint };
+    }
+    if (gr === 'grade2') {
+      if (Math.random() < 0.55) {
+        var add = Math.random() < 0.65;
+        var a = add ? 6 + ((Math.random() * 19) | 0) : 14 + ((Math.random() * 18) | 0);
+        var b = add ? 4 + ((Math.random() * 14) | 0) : 3 + ((Math.random() * 11) | 0);
+        var ans = add ? a + b : a - b;
+        var c2 = [String(ans)];
+        while (c2.length < 4) { var w2 = String(Math.max(1, ans + ((Math.random() < 0.5 ? -1 : 1) * (1 + ((Math.random() * 4) | 0))))); if (c2.indexOf(w2) < 0) c2.push(w2); }
+        return { q: '🧮 What is ' + a + (add ? ' + ' : ' − ') + b + '?', a: String(ans), ch: shuf(c2), hint: add ? 'Start at ' + a + ' and count up ' + b + '!' : 'Start at ' + a + ' and count back ' + b + '!' };
+      }
+      var g2 = pick([
+        { q: '🌱 What do plants need from the sky to make food?', a: 'Sunlight ☀️', ch: ['Sunlight ☀️', 'Rocks 🪨', 'Shoes 👟', 'Metal 🔩'], hint: 'Green leaves soak up bright rays!' },
+        { q: '🕷️ How many legs does a spider have?', a: '8', ch: ['8', '6', '4', '10'], hint: 'More than an insect (6)!' },
+        { q: '📖 Which word is spelled right?', a: 'friend', ch: ['friend', 'frend', 'freind', 'frind'], hint: 'Remember: fri-END!' },
+        { q: '🔢 Count by 5s: 5, 10, 15, ___?', a: '20', ch: ['20', '18', '25', '16'], hint: 'Add 5 to 15!' },
+        { q: '❄️ Frozen water is called…', a: 'Ice', ch: ['Ice', 'Steam', 'Sand', 'Mud'], hint: 'You put cubes of it in cold drinks!' },
+        { q: '🌍 What is the star closest to Earth?', a: 'The Sun ☀️', ch: ['The Sun ☀️', 'The Moon 🌙', 'Mars 🔴', 'Jupiter 🟠'], hint: 'It lights up our daytime sky!' }
+      ]);
+      return { q: g2.q, a: g2.a, ch: shuf(g2.ch), hint: g2.hint };
+    }
+    if (gr === 'grade3') {
+      if (Math.random() < 0.55) {
+        var mul = Math.random() < 0.65;
+        var m1 = 3 + ((Math.random() * 7) | 0), m2 = 3 + ((Math.random() * 7) | 0);
+        var prod = m1 * m2, ans3 = mul ? prod : m1;
+        var q3 = mul ? '✖️ What is ' + m1 + ' × ' + m2 + '?' : '➗ What is ' + prod + ' ÷ ' + m2 + '?';
+        var c3 = [String(ans3)];
+        while (c3.length < 4) { var w3 = String(Math.max(1, ans3 + ((Math.random() < 0.5 ? -1 : 1) * (1 + ((Math.random() * 5) | 0))))); if (c3.indexOf(w3) < 0) c3.push(w3); }
+        return { q: q3, a: String(ans3), ch: shuf(c3), hint: mul ? 'Think of ' + m1 + ' groups of ' + m2 + '!' : 'What times ' + m2 + ' equals ' + prod + '?' };
+      }
+      var g3 = pick([
+        { q: '🪐 Which planet is known as the Red Planet?', a: 'Mars', ch: ['Mars', 'Venus', 'Saturn', 'Neptune'], hint: 'Its rusty red dust gives it that nickname!' },
+        { q: '🍎 What invisible force pulls things toward Earth?', a: 'Gravity', ch: ['Gravity', 'Magnetism', 'Wind', 'Friction'], hint: 'It keeps our feet on the ground!' },
+        { q: '📚 What does the word "enormous" mean?', a: 'Huge', ch: ['Huge', 'Tiny', 'Fast', 'Quiet'], hint: 'Like a giant dinosaur!' },
+        { q: '🍕 What is half (1/2) of 16?', a: '8', ch: ['8', '6', '4', '10'], hint: 'Split 16 into 2 equal groups!' },
+        { q: '🌋 Hot melted rock underground is called…', a: 'Magma', ch: ['Magma', 'Granite', 'Fossil', 'Quartz'], hint: 'When it erupts out, it becomes lava!' },
+        { q: '🧭 Which direction does the sun rise?', a: 'East', ch: ['East', 'West', 'North', 'South'], hint: 'The opposite of West!' }
+      ]);
+      return { q: g3.q, a: g3.a, ch: shuf(g3.ch), hint: g3.hint };
+    }
+    // adult (Dad)
+    if (Math.random() < 0.35) {
+      var a4 = 12 + ((Math.random() * 14) | 0), b4 = 6 + ((Math.random() * 9) | 0), ans4 = a4 * b4;
+      var c4 = [String(ans4)];
+      while (c4.length < 4) { var w4 = String(ans4 + ((Math.random() < 0.5 ? -1 : 1) * (2 + ((Math.random() * 12) | 0)))); if (c4.indexOf(w4) < 0) c4.push(w4); }
+      return { q: '🧮 Quick mental math: ' + a4 + ' × ' + b4 + ' = ?', a: String(ans4), ch: shuf(c4), hint: 'Break it into ' + (a4 - (a4 % 10)) + '×' + b4 + ' + ' + (a4 % 10) + '×' + b4 + '.' };
+    }
+    var ad = pick([
+      { q: '🚀 In what year did Apollo 11 land on the Moon?', a: '1969', ch: ['1969', '1965', '1972', '1961'], hint: 'The very end of the 1960s.' },
+      { q: '🧪 What is the chemical symbol for Tungsten?', a: 'W', ch: ['W', 'Tu', 'Tg', 'Tn'], hint: 'Named after the mineral wolframite.' },
+      { q: '🌊 Which ocean is the deepest on Earth?', a: 'Pacific', ch: ['Pacific', 'Atlantic', 'Indian', 'Arctic'], hint: 'Home to the Mariana Trench.' },
+      { q: '📖 What does "ubiquitous" mean?', a: 'Found everywhere', ch: ['Found everywhere', 'Extremely rare', 'Short-lived', 'Hidden'], hint: 'Think smartphones today.' },
+      { q: '⚡ Roughly how fast does light travel in a vacuum?', a: '300,000 km/s', ch: ['300,000 km/s', '30,000 km/s', '3,000 km/s', '1,000,000 km/s'], hint: 'About 186,000 miles per second.' },
+      { q: '🏛️ Which ancient civilization built Machu Picchu?', a: 'Inca', ch: ['Inca', 'Maya', 'Aztec', 'Olmec'], hint: 'High in the Andes mountains of Peru.' }
+    ]);
+    return { q: ad.q, a: ad.a, ch: shuf(ad.ch), hint: ad.hint };
+  }
+  function openQuiz(kind, payload) {
+    if (!G || lockShown()) return;
+    UI.quiz = { kind: kind, payload: payload || {}, q: makeQuizQuestion(), wrong: '' };
+    togglePanel('quiz');
+  }
+  function openBrainVault(x, y) {
+    if (getB(G, x, y) !== VAULT) return;
+    openQuiz('vault', { x: x, y: y });
+  }
+  function triggerBrainStrike() {
+    var boss = null;
+    for (var i = 0; i < G.mobs.length; i++) if ((G.mobs[i].type === 'boss' || G.mobs[i].type === 'dragon') && Math.abs(G.mobs[i].x - G.player.x) < 28) { boss = G.mobs[i]; break; }
+    if (!boss) return;
+    openQuiz('strike', { id: boss.id });
+  }
+  function finishQuizSuccess() {
+    var qz = UI.quiz; if (!qz) return;
+    var kind = qz.kind, pl = qz.payload || {};
+    var owlBonus = G.pet === 'owl' ? 1.25 : 1;
+    closePanel();
+    if (kind === 'vault') {
+      if (getB(G, pl.x, pl.y) === VAULT) {
+        setB(G, pl.x, pl.y, AIR); G.dirty = true;
+        if (MP && MP.role === 'client') mpSend({ t: 'vault', x: pl.x, y: pl.y });
+      }
+      addItem('diamond', 2); addItem('gem', 2); addItem('tnt', 3); addItem('rainbow', 8); addItem('star', 1);
+      G.stats.chests = (G.stats.chests || 0) + 1;
+      var xpV = Math.round(60 * owlBonus);
+      gainXP(xpV, true); sfx('fanfare'); G.shake = Math.max(G.shake, 0.35);
+      burst(pl.x + 0.5, pl.y + 0.5, '#ffe14a', 32, 9); burst(pl.x + 0.5, pl.y + 0.5, '#00e5ff', 24, 7);
+      if (opts.onStars) opts.onStars(1);
+      toast('🏆', 'Brain Vault Unlocked!', '💎2 💜2 🧨3 🌈8 ⭐1 · +' + xpV + ' XP', 'bq-goal');
+      checkGoals();
+    } else if (kind === 'boost') {
+      var secs = G.pet === 'owl' ? 75 : 60;
+      G.boostT = Math.max(G.boostT || 0, secs);
+      toggleFly(true);
+      var xpB = Math.round(25 * owlBonus);
+      gainXP(xpB, true); sfx('fanfare');
+      burst(G.player.x, G.player.y - 1, '#00e5ff', 28, 8); burst(G.player.x, G.player.y - 1, '#ffe14a', 24, 7);
+      toast('⚡', 'BRAIN BOOST ACTIVE!', secs + 's of Super Turbo Flight, 2× XP & Turbo Wand!', 'bq-goal');
+    } else if (kind === 'strike') {
+      var bm = mobById(pl.id);
+      if (!bm) for (var i = 0; i < G.mobs.length; i++) if (G.mobs[i].type === 'boss' || G.mobs[i].type === 'dragon') { bm = G.mobs[i]; break; }
+      if (bm) {
+        G.strikeFx = { x: bm.x, y: bm.y - bm.h / 2, t: 0.75 };
+        G.shake = Math.max(G.shake, 0.55); sfx('boom'); sfx('fanfare');
+        burst(bm.x, bm.y - bm.h / 2, '#00e5ff', 36, 10); burst(bm.x, bm.y - bm.h / 2, '#ffe14a', 32, 9);
+        if (MP && MP.role === 'client') { mpSend({ t: 'hit', id: bm.id, d: 12 }); bm.hurtT = 0.35; }
+        else {
+          bm.hp -= 12; bm.hurtT = 0.35; bm.vy = -8;
+          if (bm.hp <= 0) {
+            var idxB = G.mobs.indexOf(bm); if (idxB >= 0) G.mobs.splice(idxB, 1);
+            if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: bm.id, by: 0, x: r2(bm.x), y: r2(bm.y), ty: MOB_TYPES.indexOf(bm.type) });
+            rewardKill(bm);
+          }
+        }
+        toast('⚡', 'MEGA BRAIN STRIKE!', '12 massive rainbow lightning damage!', 'bq-goal');
+      }
+    }
+  }
   function openChest(x, y) {
     var natural = G.base[y * W + x] === CHEST;
     if (MP && MP.role === 'client') {
@@ -1253,7 +1449,7 @@
     else if (r < 0.75) { addItem('stick', 1 + ((Math.random() * 2) | 0)); floatText(m.x, m.y - 1, '+Sticks', '#e8c590'); }
     else if (r < 0.9) { addItem('coal', 1); floatText(m.x, m.y - 1, '+1 Coal', '#ccc'); }
     else { addItem(m.type === 'cslime' ? 'gem' : 'copper', 1); floatText(m.x, m.y - 1, m.type === 'cslime' ? '+1 Amethyst' : '+1 Copper', '#ffb07a'); }
-    if (m.type === 'boss') {
+    if (m.type === 'boss' || m.type === 'dragon') {
       addItem('diamond', 3); addItem('gem', 3); addItem('star', 1); addItem('tnt', 4); addItem('rainbow', 12);
       G.shake = Math.max(G.shake, 0.5); sfx('fanfare');
       burst(m.x, m.y - 1, '#ffe14a', 40, 10); burst(m.x, m.y - 1, '#00e5ff', 30, 8);
@@ -1296,6 +1492,7 @@
     if (!def || b === AIR || def.liquid) { G.mining = null; return; }
     if (!inReach(tx, ty)) { G.mining = null; return; }
     if (def.unbreakable) { if (!G.mining || G.mining.warn !== 'bed') { toast('🧱', 'Bedrock is unbreakable!', ''); } G.mining = { x: tx, y: ty, p: 0, need: 99, warn: 'bed' }; return; }
+    if (def.vault) { openBrainVault(tx, ty); G.mining = null; return; }
     if (def.chest) { openChest(tx, ty); G.mining = null; return; }
     if (def.tier > G.pick) {
       if (!G.mining || G.mining.x !== tx || G.mining.y !== ty || G.mining.warn !== 'tier') {
@@ -1324,6 +1521,8 @@
     if (b === LEAVES || b === PINE) { var r = Math.random(); drop = r < 0.55 ? 'leaves' : r < 0.8 ? 'stick' : r < 0.9 ? 'apple' : null; }
     if (drop) { addItem(drop, 1); sfx('pickup'); floatText(tx + 0.5, ty, '+1 ' + ITEM_NAME[drop], def.ore ? '#7ff6ff' : '#fff'); }
     if (natural) gainXP(def.xp || 1);
+    if (def.ore && def.drop && FACTS[def.drop]) discoverFact(def.drop);
+    if (b === CLOUD) discoverFact('sky');
     // a torch / flower on top of a broken block would float — pop it
     var above = getB(G, tx, ty - 1), ad = BLOCKS[above];
     if (ad && (above === TORCH || ad.deco) && !isSolid(G, tx - 1, ty - 1) && !isSolid(G, tx + 1, ty - 1)) { setB(G, tx, ty - 1, AIR); if (ad.drop) addItem(ad.drop, 1); }
@@ -1380,7 +1579,7 @@
     var spd = 22;
     G.bolts.push({ x: sx, y: sy, vx: dx / len * spd, vy: dy / len * spd, life: 0.75, owner: remote ? 1 : 0 });
     if (!remote) {
-      G.wandCd = 0.28; p.swing = 0.2;
+      G.wandCd = G.boostT > 0 ? 0.16 : 0.28; p.swing = 0.2;
       sfx('zap');
       burst(sx, sy, '#00e5ff', 8, 4);
       if (MP) {
@@ -1644,6 +1843,8 @@
     row.appendChild(hbtn('🏆 <span>Goals</span>', 'Goals (G)', function () { togglePanel('goals', 'quests'); }, 'bq-btn-goals'));
     UI.hudFlyBtn = hbtn('🦋 <span>Fly</span>', 'Toggle Fly mode (F or double-tap Jump)', function () { toggleFly(); }, 'bq-btn-fly');
     row.appendChild(UI.hudFlyBtn);
+    UI.boostBtn = hbtn('⚡ <span>Boost</span>', 'Brain Boost: 60s Super Flight + 2x XP!', function () { openQuiz('boost'); }, 'bq-btn-boost');
+    row.appendChild(UI.boostBtn);
     row.appendChild(hbtn('🎒 <span>Bag</span>', 'Bag, Book & Style (B)', function () { togglePanel('goals', 'bag'); }, 'bq-btn-bag'));
     UI.saveBtn = hbtn('💾 <span>Save</span>', 'Save world (P)', function () { saveNow('manual'); }, 'bq-btn-save'); row.appendChild(UI.saveBtn);
     UI.mpBtn = hbtn(mpHudLabel(), 'Play together', function () { togglePanel('mp'); }, 'bq-btn-mp'); row.appendChild(UI.mpBtn);
@@ -1661,6 +1862,9 @@
     UI.hotbar = el('div', 'bq-hotbar'); root.appendChild(UI.hotbar);
     UI.toasts = el('div', 'bq-toasts'); root.appendChild(UI.toasts);
     UI.banner = el('div', 'bq-banner'); root.appendChild(UI.banner);
+    UI.strikeBtn = el('button', 'bq-strike-btn', '⚡ Brain Strike!'); UI.strikeBtn.type = 'button';
+    UI.strikeBtn.addEventListener('click', function (e) { e.stopPropagation(); triggerBrainStrike(); });
+    root.appendChild(UI.strikeBtn);
     // touch controls
     var tc = el('div', 'bq-touch');
     function tbtn(cls, label, key, extra) {
@@ -1792,6 +1996,13 @@
           '<button type="button" class="bq-craft" data-craft="' + r.id + '"' + (ok ? '' : ' disabled') + '>' + (owned ? 'Have it ✓' : locked ? '🔒 Level ' + r.lvl : ok ? 'Craft!' : 'Need more') + '</button></div>';
       });
       html += '</div></div>';
+    } else if (UI.panel === 'quiz' && UI.quiz) {
+      var qz = UI.quiz, title = qz.kind === 'vault' ? '🏆 Brain Vault Challenge!' : qz.kind === 'strike' ? '⚡ Mega Brain Strike!' : '⚡ Brain Boost Power-Up!';
+      var sub = qz.kind === 'vault' ? 'Answer 1 question to burst open the treasure vault!' : qz.kind === 'strike' ? 'Answer 1 question to zap the boss with rainbow lightning!' : 'Answer 1 question for 60s of Super Turbo Flight & 2× XP!';
+      html = '<div class="bq-panel bq-quiz"><div class="bq-panel-h"><h3>' + title + '</h3><button type="button" class="bq-x" data-close>✖</button></div>' +
+        '<p class="bq-say">' + sub + '</p><div class="bq-quiz-q">' + esc(qz.q.q) + '</div>' +
+        (qz.wrong ? '<div class="bq-quiz-hint">💡 ' + esc(qz.wrong) + '</div>' : '') +
+        '<div class="bq-quiz-ch">' + qz.q.ch.map(function (ch, idx2) { return '<button type="button" class="bq-quiz-btn" data-qa="' + idx2 + '">' + esc(ch) + '</button>'; }).join('') + '</div></div>';
     } else if (UI.panel === 'trade') {
       var v = UI.tradeV;
       html = '<div class="bq-panel bq-trade"><div class="bq-panel-h"><h3>🏘️ ' + v.npc.name + '’s shop</h3><button type="button" class="bq-x" data-close>✖ Close</button></div>' +
@@ -1834,6 +2045,13 @@
         html += '<p class="bq-say">📖 ' + sn + ' / ' + BOOK_KEYS.length + ' discovered · 🌍 ' + nb(G) + '/5 lands · 🏘️ ' + st(G, 'villages') + ' villages · 🗝️ ' + st(G, 'chests') + ' hidden chests</p>';
         html += '<div class="bq-lands">' + BIOME_IDS.map(function (b) { var s2 = G.stats.biomes && G.stats.biomes[b]; return '<span class="' + (s2 ? 'on' : '') + '">' + (s2 ? BIOMES[b].icon + ' ' + BIOMES[b].name : '❔ ???') + '</span>'; }).join('') + '</div><div class="bq-items">';
         BOOK_KEYS.forEach(function (k) { var s3 = G.seen[k]; html += s3 ? itemCell(k, 'disabled', 'seen') : '<button type="button" class="bq-item unseen" disabled><span class="q">?</span><b>???</b></button>'; });
+        var fGot = G.facts ? Object.keys(G.facts).length : 0;
+        html += '</div><h4 class="bq-tier">🔬 Science & Nature Fun Facts (' + fGot + '/' + FACT_KEYS.length + ')</h4><div class="bq-facts">';
+        FACT_KEYS.forEach(function (fk) {
+          var gotF = G.facts && G.facts[fk], fc = FACTS[fk];
+          html += gotF ? '<div class="bq-fact"><b>' + fc.icon + ' ' + fc.title + '</b><small>' + fc.text + '</small></div>'
+                       : '<div class="bq-fact locked"><b>❔ ???</b><small>Explore & mine to discover this fact!</small></div>';
+        });
         html += '</div>';
       } else {
         html += '<h4 class="bq-tier">👕 Outfits</h4><div class="bq-items">' + SKINS.map(function (s) {
@@ -1853,6 +2071,12 @@
     w.addEventListener('click', function (e) { if (e.target === w) closePanel(); }, { once: true });
     function each(sel, fn) { Array.prototype.forEach.call(w.querySelectorAll(sel), function (b) { b.addEventListener('click', function () { fn(b); }); }); }
     each('[data-craft]', function (b) { craft(b.getAttribute('data-craft')); renderPanel(); });
+    each('[data-qa]', function (b) {
+      if (!UI.quiz) return;
+      var pickA = UI.quiz.q.ch[+b.getAttribute('data-qa')];
+      if (pickA === UI.quiz.q.a) { finishQuizSuccess(); }
+      else { sfx('hurt'); UI.quiz.wrong = 'Almost! ' + UI.quiz.q.hint; renderPanel(); }
+    });
     each('[data-cat]', function (b) { UI.craftCat = b.getAttribute('data-cat'); renderPanel(); });
     each('[data-tab]', function (b) { UI.tab = b.getAttribute('data-tab'); renderPanel(); });
     each('[data-trade]', function (b) { doTrade(UI.tradeV, +b.getAttribute('data-trade')); renderPanel(); });
@@ -1956,6 +2180,10 @@
       var pl = PlayClock.isLocked() ? 0 : PlayClock.left(), ps = 'p' + Math.ceil(pl);
       if (ps !== UI.pSig) { UI.pSig = ps; UI.playClock.innerHTML = '⏱️ <span class="bq-lbl">Play time</span> <b>' + PlayClock.format(pl) + '</b>' + (pl > 0 && pl <= PlayClock.WARN_AT ? ' ⚠️' : ''); UI.playClock.classList.toggle('bq-low', pl <= PlayClock.WARN_AT); }
     }
+    if (UI.boostBtn) {
+      var bs2 = G.boostT > 0 ? 'b' + Math.ceil(G.boostT) : 'b0';
+      if (bs2 !== UI.bSig) { UI.bSig = bs2; UI.boostBtn.classList.toggle('on', G.boostT > 0); UI.boostBtn.innerHTML = G.boostT > 0 ? '⚡ <span>' + Math.ceil(G.boostT) + 's</span>' : '⚡ <span>Boost</span>'; }
+    }
     sig = MP ? 'mp' + MP.role + mpCount() + (MP.loading ? 'l' : '') : 'mp0';
     if (sig !== UI.mpSig && UI.mpBtn) { UI.mpSig = sig; UI.mpBtn.innerHTML = mpHudLabel(); UI.mpBtn.classList.toggle('bq-mp-on', !!MP); }
     var done = Object.keys(G.goals).length, next = nextGoal(), lp = levelProgress(G.xp || 0);
@@ -1994,12 +2222,20 @@
     for (var yy = y0; yy <= y1; yy++) for (var xx = x0; xx <= x1; xx++) { var b = getB(G, xx, yy); if (BLOCKS[b] && BLOCKS[b].light >= 7) return true; }
     return false;
   }
-  var MOB_TYPES = ['zombie', 'slime', 'cslime', 'boss'];
-  function mobShape(type) { return type === 'zombie' ? { w: 0.7, h: 1.8 } : type === 'boss' ? { w: 2.3, h: 2.1 } : type === 'cslime' ? { w: 1.0, h: 0.95 } : { w: 0.9, h: 0.85 }; }
+  var MOB_TYPES = ['zombie', 'slime', 'cslime', 'boss', 'dragon'];
+  function mobShape(type) { return type === 'zombie' ? { w: 0.7, h: 1.8 } : type === 'boss' ? { w: 2.3, h: 2.1 } : type === 'dragon' ? { w: 2.6, h: 1.6 } : type === 'cslime' ? { w: 1.0, h: 0.95 } : { w: 0.9, h: 0.85 }; }
   function spawnMob(type, x, y) {
-    var z = type === 'zombie', cs = type === 'cslime', bs = type === 'boss', night = daylight(G.t) < 0.4, sh = mobShape(type);
-    var hp = bs ? 28 : z ? (night ? 9 : 6) : cs ? 8 : (night ? 6 : 4);   // night monsters are a bit tougher
-    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: sh.w, h: sh.h, hp: hp, maxhp: hp, face: 1, hurtT: 0, onGround: false, timer: bs ? 1.8 : Math.random() * 1.5, anim: 0, born: G.time, xpv: bs ? 120 : z ? 10 : cs ? 12 : 7 });
+    var z = type === 'zombie', cs = type === 'cslime', bs = type === 'boss', dr = type === 'dragon', night = daylight(G.t) < 0.4, sh = mobShape(type);
+    var hp = dr ? 32 : bs ? 28 : z ? (night ? 9 : 6) : cs ? 8 : (night ? 6 : 4);
+    G.mobs.push({ id: G.mobSeq = (G.mobSeq || 1) + 1, type: type, x: x, y: y, vx: 0, vy: 0, w: sh.w, h: sh.h, hp: hp, maxhp: hp, face: 1, hurtT: 0, onGround: false, timer: (bs || dr) ? 1.8 : Math.random() * 1.5, anim: 0, born: G.time, xpv: dr ? 150 : bs ? 120 : z ? 10 : cs ? 12 : 7 });
+  }
+  function spawnDragonNear() {
+    if (G.mobs.some(function (m) { return m.type === 'dragon'; })) return null;
+    var p = G.player, bx = clamp(Math.floor(p.x + (Math.random() < 0.5 ? 12 : -12)), 8, W - 8);
+    spawnMob('dragon', bx + 0.5, Math.max(6, Math.min(12, p.y - 3)));
+    sfx('night');
+    notify('🐉 Sky Crystal Dragon swooped in! Fly up & use ⚡ Brain Strike or your Wand!', 4500);
+    return G.mobs[G.mobs.length - 1];
   }
   function spawnBossNear() {
     if (G.mobs.some(function (m) { return m.type === 'boss'; })) return null;
@@ -2064,12 +2300,22 @@
       m.anim += dt; if (m.hurtT > 0) m.hurtT -= dt;
       var water = inWater(G, m);
       var surfaceMob = m.y < G.surf[clamp(Math.floor(m.x), 0, W - 1)] + 5;
-      if (m.type !== 'boss' && surfaceMob && !night && dl > 0.6 && G.time - m.born > 1) {
+      if (m.type !== 'boss' && m.type !== 'dragon' && surfaceMob && !night && dl > 0.6 && G.time - m.born > 1) {
         m.burn = (m.burn || 0) + dt;
         if (Math.random() < dt * 6) burst(m.x, m.y - m.h / 2, '#ffd27a', 1, 2, -2);
         if (m.burn > 2.2) { burst(m.x, m.y - m.h / 2, '#ffffff', 10, 4); sfx('poof'); G.mobs.splice(i, 1); continue; }
       }
       if (Math.hypot(dx, dy) > 45) { G.mobs.splice(i, 1); continue; }
+      if (m.type === 'dragon') {
+        m.face = dx > 0 ? 1 : -1;
+        m.vx = lerp(m.vx, clamp(dx * 0.6, -5.5, 5.5), Math.min(1, dt * 3));
+        var wantY = clamp(p.y - 3.5 + Math.sin(G.time * 2.5) * 1.8, 4, G.surf[clamp(Math.floor(m.x), 0, W - 1)] - 2);
+        m.vy = lerp(m.vy, clamp((wantY - m.y) * 2.5, -4, 4), Math.min(1, dt * 4));
+        m.x = clamp(m.x + m.vx * dt, 2, W - 2); m.y = clamp(m.y + m.vy * dt, 3, H - 5);
+        m.anim += dt * 6;
+        if (Math.random() < dt * 10) G.particles.push({ x: m.x - m.face, y: m.y - 0.8, vx: -m.face * 2, vy: 0.5, col: '#c08aff', sz: 4, life: 0.35, g: 0 });
+        continue;
+      }
       if (m.type === 'zombie') {
         var want = 0; if (dist < 20 && Math.abs(dy) < 14) { want = dx > 0 ? 1 : -1; if (dist < 0.6) want = 0; }
         else if (dist >= 20) { m.timer -= dt; if (m.timer <= 0) { m.timer = 1.5 + Math.random() * 2; m.wander = Math.random() < 0.4 ? 0 : (Math.random() < 0.5 ? -1 : 1); } want = m.wander || 0; }
@@ -2128,14 +2374,15 @@
     if (!dir && stk.dx) dir = stk.dx; // joystick: analog walking speed
     var dirS = dir > 0 ? 1 : dir < 0 ? -1 : 0;
     p.inWater = inWater(G, p);
-    var spd = p.fly ? WALK * 1.9 : p.inWater ? WALK * 0.6 : WALK;
+    var boostMul = G.boostT > 0 ? 1.45 : 1;
+    var spd = p.fly ? WALK * 1.9 * boostMul : p.inWater ? WALK * 0.6 : WALK;
     if (p.inv > 0) p.inv -= dt;
     if (p.inv <= 0) p.vx = lerp(p.vx, dir * spd, Math.min(1, dt * 14)); else p.vx = lerp(p.vx, dir * spd * 0.6, Math.min(1, dt * 3));
     if (dir) p.face = dirS;
     if (p.fly) {
       var flyUp = jump || upHeld(), flyDown = downHeld() || btn.down;
       var tv = (flyDown ? 1 : 0) - (flyUp ? 1 : 0);
-      p.vy = lerp(p.vy, tv ? tv * WALK * 1.7 : Math.sin(G.time * 4) * 0.35, Math.min(1, dt * 12));
+      p.vy = lerp(p.vy, tv ? tv * WALK * 1.7 * boostMul : Math.sin(G.time * 4) * 0.35, Math.min(1, dt * 12));
       if (Math.random() < dt * 20) G.particles.push({ x: p.x - p.face * 0.35 + (Math.random() - 0.5) * 0.3, y: p.y - 0.7 + (Math.random() - 0.5) * 0.4, vx: -p.vx * 0.25 + (Math.random() - 0.5), vy: 1 + Math.random() * 1.5, col: Math.random() < 0.5 ? '#00e5ff' : '#ffe14a', sz: 3 + Math.random() * 3, life: 0.35, g: 2 });
     } else if (p.inWater) {
       p.vy += GRAV * 0.25 * dt; p.vy = Math.min(p.vy, 3.5);
@@ -2187,9 +2434,10 @@
           hit = true;
           burst(mm.x, mm.y - mm.h / 2, '#00e5ff', 16, 6);
           if (!bl.owner) {
-            if (MP && MP.role === 'client') { mpSend({ t: 'hit', id: mm.id, d: 4 }); mm.hurtT = 0.2; }
+            var wdmg = G.boostT > 0 ? 6 : 4;
+            if (MP && MP.role === 'client') { mpSend({ t: 'hit', id: mm.id, d: wdmg }); mm.hurtT = 0.2; }
             else {
-              mm.hp -= 4; mm.hurtT = 0.25; mm.vy = -5; mm.vx = (bl.vx >= 0 ? 1 : -1) * 5;
+              mm.hp -= wdmg; mm.hurtT = 0.25; mm.vy = -5; mm.vx = (bl.vx >= 0 ? 1 : -1) * 5;
               if (mm.hp <= 0) {
                 G.mobs.splice(mi2, 1);
                 if (MP && MP.role === 'host') mpBroadcast({ t: 'k', id: mm.id, by: 0, x: r2(mm.x), y: r2(mm.y), ty: MOB_TYPES.indexOf(mm.type) });
@@ -2231,6 +2479,7 @@
           sfx('fanfare'); gainXP(35, true);
           burst(st2.x, st2.y - 0.5, '#ffe14a', 30, 8);
           toast('🌠', 'Shooting Star collected!', '⭐1 🟡3 💎1 🧨2 · +35 XP', 'bq-goal');
+          discoverFact('meteor');
           continue;
         }
         if (st2.life <= 0) G.meteors.splice(si2, 1);
@@ -2416,6 +2665,7 @@
       if (!G.stats.biomes[name]) {
         G.stats.biomes[name] = 1; G.dirty = true;
         if (G.time > 1.5 || name !== 'forest') { sfx('biome'); toast(BIOMES[name].icon, 'New land: ' + BIOMES[name].name + '!', '+' + XP.biome + ' XP', 'bq-goal'); gainXP(XP.biome, true); }
+        discoverFact(name);
         checkGoals();
       }
     }
@@ -2423,19 +2673,76 @@
     var v = villageAt(p.x);
     if (v && !G.vseen[v.id] && Math.abs(p.y - v.y) < 12) visitVillage(v);
     // pet follows you (hops over blocks, teleports if left behind)
+    if (G.boostT > 0) G.boostT = Math.max(0, G.boostT - dt);
+    if (G.strikeFx && (G.strikeFx.t -= dt) <= 0) G.strikeFx = null;
+    if (G.ringTimer > 0) { G.ringTimer -= dt; if (G.ringTimer <= 0) G.ringCombo = 0; }
+    // Sky Rings collision & combo boost!
+    var rgs = G.rings || [];
+    for (var ri = 0; ri < rgs.length; ri++) {
+      var rg = rgs[ri];
+      if (rg.cd > 0) { rg.cd = Math.max(0, rg.cd - dt); continue; }
+      if (Math.hypot(p.x - rg.x, (p.y - 0.9) - rg.y) < 1.85) {
+        rg.cd = 25;
+        G.ringCombo = Math.min(10, (G.ringCombo || 0) + 1);
+        G.ringTimer = 7;
+        p.vx += p.face * 5; p.vy = Math.min(p.vy, -3);
+        sfx('ring');
+        var rxp = 15 * G.ringCombo;
+        gainXP(rxp, true);
+        burst(rg.x, rg.y, '#ffe14a', 20, 7); burst(rg.x, rg.y, '#00e5ff', 16, 6);
+        floatText(rg.x, rg.y - 1, '🌈 Ring ×' + G.ringCombo + '! +' + rxp + ' XP', '#ffe14a');
+      }
+    }
     if (G.pet) {
       var e = G.petE; if (!e.w) { e.w = 0.6; e.h = 0.7; e.vx = 0; }
-      var tx = p.x - p.face * 1.3, dx = tx - e.x;
-      if (Math.abs(p.x - e.x) > 10 || Math.abs(p.y - e.y) > 8) { e.x = p.x - p.face; e.y = p.y; e.vy = 0; var gd = 0; while (collides(G, e) && gd++ < 20) e.y -= 1; }
-      e.vx = Math.abs(dx) > 0.4 ? clamp(dx * 4, -WALK * 1.3, WALK * 1.3) : e.vx * 0.8;
-      if (Math.abs(e.vx) > 0.2) e.face = e.vx > 0 ? 1 : -1;
-      e.vy += GRAV * dt * (inWater(G, e) ? 0.3 : 1); if (e.vy > 20) e.vy = 20;
-      if (inWater(G, e)) e.vy = Math.min(e.vy, -1);
-      moveEntity(G, e, dt);
-      if (e.hitWall && e.onGround) e.vy = -10;
-      e.anim += dt * (Math.abs(e.vx) > 0.3 ? 10 : 2);
+      var tx = p.x - p.face * 1.4, dx = tx - e.x;
+      if (p.fly || G.pet === 'owl' || G.pet === 'dragon') {
+        var tyP = p.y - (p.fly ? 0.5 : 1.1) + Math.sin(G.time * 5) * 0.25;
+        e.x = lerp(e.x, tx, Math.min(1, dt * 6)); e.y = lerp(e.y, tyP, Math.min(1, dt * 6));
+        e.face = Math.abs(dx) > 0.2 ? (dx > 0 ? 1 : -1) : p.face; e.flying = true;
+        e.anim += dt * 10;
+      } else {
+        e.flying = false;
+        if (Math.abs(p.x - e.x) > 10 || Math.abs(p.y - e.y) > 8) { e.x = p.x - p.face; e.y = p.y; e.vy = 0; var gd = 0; while (collides(G, e) && gd++ < 20) e.y -= 1; }
+        e.vx = Math.abs(dx) > 0.4 ? clamp(dx * 4, -WALK * 1.3, WALK * 1.3) : e.vx * 0.8;
+        if (Math.abs(e.vx) > 0.2) e.face = e.vx > 0 ? 1 : -1;
+        e.vy += GRAV * dt * (inWater(G, e) ? 0.3 : 1); if (e.vy > 20) e.vy = 20;
+        if (inWater(G, e)) e.vy = Math.min(e.vy, -1);
+        moveEntity(G, e, dt);
+        if (e.hitWall && e.onGround) e.vy = -10;
+        e.anim += dt * (Math.abs(e.vx) > 0.3 ? 10 : 2);
+      }
+      // Active pet perks!
+      G.petCd = (G.petCd || 0) - dt;
+      if (G.petCd <= 0) {
+        G.petCd = 2.6;
+        if (G.pet === 'dragon' && G.mobs.length) {
+          var nearM = null, bd = 11;
+          for (var dmi = 0; dmi < G.mobs.length; dmi++) { var dd = Math.hypot(G.mobs[dmi].x - e.x, G.mobs[dmi].y - e.y); if (dd < bd) { bd = dd; nearM = G.mobs[dmi]; } }
+          if (nearM) { var fdx = nearM.x - e.x, fdy = (nearM.y - nearM.h / 2) - (e.y - 0.5), fl = Math.hypot(fdx, fdy) || 1; G.bolts.push({ x: e.x, y: e.y - 0.5, vx: fdx / fl * 16, vy: fdy / fl * 16, life: 0.65, owner: 0 }); sfx('zap'); }
+        } else if (G.pet === 'dog') {
+          var px0 = Math.floor(p.x), py0 = Math.floor(p.y);
+          outerD: for (var rdx = -10; rdx <= 10; rdx++) for (var rdy = -8; rdy <= 8; rdy++) {
+            var rb = getB(G, px0 + rdx, py0 + rdy);
+            if (rb === CHEST || rb === VAULT) { burst(px0 + rdx + 0.5, py0 + rdy + 0.5, '#ffe14a', 6, 3); break outerD; }
+          }
+        }
+      }
     }
     if (G.levelFlash > 0) G.levelFlash -= dt;
+  }
+  function drawDragon(c, T, sx, sy, m) {
+    var u = T / 16, f = m.face, fl = Math.sin(m.anim * 2.2) * 8 * u;
+    if (m.hurtT > 0) c.globalAlpha = 0.6;
+    c.save(); c.translate(sx, sy - 10 * u); c.scale(f, 1);
+    c.fillStyle = 'rgba(0,229,255,0.85)';
+    c.beginPath(); c.moveTo(-4 * u, -4 * u); c.lineTo(-22 * u, -18 * u + fl); c.lineTo(-10 * u, 2 * u + fl * 0.4); c.closePath(); c.fill();
+    c.fillStyle = '#7b3fe4'; c.fillRect(-16 * u, -5 * u, 24 * u, 11 * u);
+    c.fillRect(6 * u, -11 * u, 12 * u, 10 * u);
+    c.fillStyle = '#ffd93d'; c.fillRect(8 * u, -15 * u, 3 * u, 4 * u); c.fillRect(13 * u, -14 * u, 3 * u, 3 * u);
+    c.fillStyle = '#00e5ff'; c.fillRect(13 * u, -8 * u, 3 * u, 3 * u);
+    c.fillStyle = '#ff4fd8'; c.fillRect(-24 * u, -2 * u + Math.sin(m.anim) * 3 * u, 9 * u, 4 * u);
+    c.restore(); c.globalAlpha = 1;
   }
   function drawPet(c, T, sx, sy, pet, face, anim) {
     var u = T / 16, f = face || 1, hop = Math.abs(Math.sin(anim)) * 1.5 * u;
@@ -2446,7 +2753,10 @@
     c.fillStyle = pet.ear; c.fillRect(2 * u, -13 * u, 2 * u, 2 * u); c.fillRect(6 * u, -13 * u, 2 * u, 2 * u); // ears
     if (pet.id === 'bunny') { c.fillRect(2.5 * u, -16 * u, 1.5 * u, 4 * u); c.fillRect(6 * u, -16 * u, 1.5 * u, 4 * u); }
     if (pet.id === 'panda') { c.fillRect(-5 * u, -7 * u, 3 * u, 5 * u); c.fillRect(3 * u, -9 * u, 1.5 * u, 1.5 * u); }
-    if (pet.id === 'dragon') { c.fillStyle = pet.ear; c.fillRect(-3 * u, -10 * u + Math.sin(anim * 2) * u, 4 * u, 3 * u); }
+    if (pet.id === 'dragon' || pet.id === 'owl' || (G && G.player && G.player.fly)) {
+      c.fillStyle = pet.id === 'owl' ? '#f5e6c8' : 'rgba(255,255,255,0.85)';
+      c.fillRect(-4 * u, -11 * u + Math.sin(anim * 2.5) * 2.5 * u, 5 * u, 3 * u);
+    }
     c.fillStyle = pet.body; c.fillRect(-7 * u, -7 * u + Math.sin(anim) * u, 2 * u, 2 * u);  // tail
     c.fillStyle = '#1a1a2a'; c.fillRect(5.5 * u, -9 * u, 1.5 * u, 1.5 * u);                 // eye
     c.fillStyle = '#ff8aa0'; c.fillRect(7 * u, -7 * u, 1 * u, 1 * u);                       // nose
@@ -2545,7 +2855,7 @@
       }
     }
     // entities
-    G.mobs.forEach(function (m) { var sx = m.x * T - cx, sy = m.y * T - cy; if (m.type === 'zombie') drawZombie(c, T, sx, sy, m); else drawSlime(c, T, sx, sy, m);
+    G.mobs.forEach(function (m) { var sx = m.x * T - cx, sy = m.y * T - cy; if (m.type === 'zombie') drawZombie(c, T, sx, sy, m); else if (m.type === 'dragon') drawDragon(c, T, sx, sy, m); else drawSlime(c, T, sx, sy, m);
       if (m.hp < m.maxhp) { var bw = T * 0.9, bx = sx - bw / 2, by = sy - m.h * T - 8; c.fillStyle = '#000'; c.fillRect(bx - 1, by - 1, bw + 2, 6); c.fillStyle = '#ff4d4d'; c.fillRect(bx, by, bw * m.hp / m.maxhp, 4); } });
     drawVillagers(c, T, cx, cy, w);
     if (G.pet) { var mypet = petOf(G.pet); if (mypet) drawPet(c, T, G.petE.x * T - cx, G.petE.y * T - cy, mypet, G.petE.face, G.petE.anim); }
@@ -2615,19 +2925,52 @@
       c.fillStyle = '#ffffff'; c.beginPath(); c.arc(sx3, sy3 + Math.sin(G.time * 6) * 4, T * 0.18, 0, Math.PI * 2); c.fill();
       c.restore();
     }
-    // Giant King Slime Boss bar when nearby
+    // High-sky magical Aurora glow when flying up near Sky Castles!
+    if (G.camY < 10) {
+      var aa = clamp((10 - G.camY) / 14, 0, 0.35);
+      var ag = c.createLinearGradient(0, 0, w, h * 0.35);
+      ag.addColorStop(0, 'rgba(0,229,255,' + aa + ')'); ag.addColorStop(0.5, 'rgba(164,101,255,' + aa + ')'); ag.addColorStop(1, 'rgba(57,255,136,' + aa + ')');
+      c.fillStyle = ag; c.fillRect(0, 0, w, h * 0.28);
+    }
+    // Glowing Rainbow Sky Rings!
+    var rgs2 = G.rings || [];
+    for (var ri2 = 0; ri2 < rgs2.length; ri2++) {
+      var rg2 = rgs2[ri2], rx = rg2.x * T - cx, ry = rg2.y * T - cy;
+      if (rx < -T * 3 || rx > w + T * 3 || ry < -T * 3 || ry > h + T * 3) continue;
+      c.save(); c.globalAlpha = rg2.cd > 0 ? 0.22 : 0.92;
+      c.strokeStyle = 'hsl(' + Math.round((G.time * 120 + ri2 * 40) % 360) + ',95%,62%)';
+      c.shadowColor = '#ffe14a'; c.shadowBlur = rg2.cd > 0 ? 0 : 14;
+      c.lineWidth = Math.max(4, T * 0.16);
+      c.beginPath(); c.ellipse(rx, ry, T * 0.55, T * 1.15, 0, 0, Math.PI * 2); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(rx, ry, T * 0.42, T * 0.98, 0, 0, Math.PI * 2); c.stroke();
+      c.restore();
+    }
+    // Giant Rainbow Brain Strike lightning bolt!
+    if (G.strikeFx) {
+      var sfxX = G.strikeFx.x * T - cx, sfxY = G.strikeFx.y * T - cy;
+      c.save(); c.globalAlpha = clamp(G.strikeFx.t * 1.6, 0, 1);
+      c.strokeStyle = '#00e5ff'; c.shadowColor = '#ffe14a'; c.shadowBlur = 24; c.lineWidth = T * 0.7;
+      c.beginPath(); c.moveTo(sfxX, 0); c.lineTo(sfxX - T * 0.3, sfxY * 0.4); c.lineTo(sfxX + T * 0.3, sfxY * 0.7); c.lineTo(sfxX, sfxY); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = T * 0.24; c.stroke(); c.restore();
+    }
+    // Boss bar (King Slime or Sky Crystal Dragon) + toggleable ⚡ Brain Strike button!
+    var bossNear = null;
     for (var bsi = 0; bsi < G.mobs.length; bsi++) {
       var bm = G.mobs[bsi];
-      if (bm.type === 'boss' && Math.abs(bm.x - G.player.x) < 28) {
+      if ((bm.type === 'boss' || bm.type === 'dragon') && Math.abs(bm.x - G.player.x) < 28) {
+        bossNear = bm;
         var bw = Math.min(w * 0.55, 280), bx3 = (w - bw) / 2, by3 = Math.max(82, h * 0.14);
-        c.fillStyle = 'rgba(10,12,34,0.85)'; c.fillRect(bx3 - 6, by3 - 20, bw + 12, 32);
+        c.fillStyle = 'rgba(10,12,34,0.88)'; c.fillRect(bx3 - 6, by3 - 20, bw + 12, 32);
         c.strokeStyle = '#ffd93d'; c.lineWidth = 2; c.strokeRect(bx3 - 6, by3 - 20, bw + 12, 32);
-        c.fillStyle = '#ffd93d'; c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center'; c.fillText('👑 Giant King Slime', w / 2, by3 - 5);
+        c.fillStyle = '#ffd93d'; c.font = 'bold 13px system-ui, sans-serif'; c.textAlign = 'center';
+        c.fillText(bm.type === 'dragon' ? '🐉 Sky Crystal Dragon' : '👑 Giant King Slime', w / 2, by3 - 5);
         c.fillStyle = '#3a1a30'; c.fillRect(bx3, by3, bw, 8);
-        c.fillStyle = '#ff4fd8'; c.fillRect(bx3, by3, bw * clamp(bm.hp / bm.maxhp, 0, 1), 8);
+        c.fillStyle = bm.type === 'dragon' ? '#00e5ff' : '#ff4fd8'; c.fillRect(bx3, by3, bw * clamp(bm.hp / bm.maxhp, 0, 1), 8);
         break;
       }
     }
+    if (UI.strikeBtn) UI.strikeBtn.classList.toggle('show', !!bossNear && !G.paused);
     drawLifeFx(c, T, cx, cy, w, h);
     mpDrawTags(c, T, cx, cy);
     if (G.hurtFlash > 0) { c.fillStyle = 'rgba(255,0,0,' + clamp(G.hurtFlash, 0, 0.35) * 0.9 + ')'; c.fillRect(0, 0, w, h); }
@@ -2673,7 +3016,7 @@
      a joiner's inventory/tools/goals come along and go home with them, but their solo WORLD is never touched. */
   var PEER_VER = '1.5.5', PEER_SRI = 'sha384-x0YgkOr/3UOZP2CRDxGW9e0Q+2Qjyr3uJrm4xU32Y7ZCNAo7Cc7bjhrZMi/dwczu';
   var PEER_SRC = ['https://unpkg.com/peerjs@' + PEER_VER + '/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@' + PEER_VER + '/dist/peerjs.min.js'];
-  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 3, CODE_CH = '123456789', CODE_LEN = 4;
+  var MP_PREFIX = 'klab-bq-', MP_MAX = 4, MP_PROTO = 4, CODE_CH = '123456789', CODE_LEN = 4;
   var PCOL = ['#ff8a1f', '#00e5ff', '#ff4fd8', '#39ff88'];
   var BACKPACK = ['inv', 'pick', 'sword', 'sel', 'flags', 'stats', 'goals', 'muted', 'armor', 'hotbar', 'xp', 'seen', 'pet', 'skin'];
   var MP = null;
@@ -2879,6 +3222,7 @@
     else if (d.t === 'plc') hostRemotePlace(q, d.x | 0, d.y | 0, d.id | 0);
     else if (d.t === 'hit') hostRemoteHit(q, d.id | 0, d.d | 0);
     else if (d.t === 'chest') hostRemoteChest(q, d.x | 0, d.y | 0);
+    else if (d.t === 'vault') { var vx3 = d.x | 0, vy3 = d.y | 0; if (getB(G, vx3, vy3) === VAULT && mpNear(q, vx3, vy3, 3)) setB(G, vx3, vy3, AIR); }
     else if (d.t === 'tnt') { var tx2 = d.x | 0, ty2 = d.y | 0; if (mpNear(q, tx2, ty2, 3)) { igniteTNT(tx2, ty2, true); mpBroadcast({ t: 'tnt', x: tx2, y: ty2 }); } }
     else if (d.t === 'zap') { mpBroadcast(d); G.bolts.push({ x: +d.sx || q.x, y: +d.sy || q.y - 1, vx: clamp(+d.vx || 0, -30, 30), vy: clamp(+d.vy || 0, -30, 30), life: 0.75, owner: 1 }); sfx('zap'); }
     else if (d.t === 'emo') mpEmote(q, d.e, true);
@@ -3209,7 +3553,7 @@
       }).join('') + '</ul>';
     }
     if (MP && MP.role === 'host') {
-      h += '<div class="bq-mp-lbl">Your game code</div><div class="bq-mp-code" data-code="' + MP.code + '">' + MP.code.split('').map(function (ch) { return '<span>' + ch + '</span>'; }).join('') + '</div>';
+      h += '<div class="bq-mp-lbl">Your game code</div><div class="bq-mp-code" data-code="' + MP.code + '">' + MP.code.split('').map(function (ch) { return '<span>' + ch + '</span>'; }).join('') + '</div><button type="button" class="bq-mp-copy" data-mp="copy">📋 Copy code</button>';
       h += '<div class="bq-mp-sub">' + (mpCount() > 1 ? mpCount() + ' players' : 'Friends tap 🔑 Join and type this code') + '</div>' + plist();
       h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="end">⏹ End game</button></div>' + emo;
     } else if (MP) {
@@ -3248,6 +3592,7 @@
       else if (a === 'join') { mpUI.view = 'join'; mpUI.err = ''; renderPanel(); }
       else if (a === 'dojoin') mpJoin(inp ? inp.value : mpUI.code);
       else if (a === 'back' || a === 'cancel') { mpToken++; mpUI.view = 'menu'; mpUI.err = ''; renderPanel(); }
+      else if (a === 'copy') { try { navigator.clipboard && navigator.clipboard.writeText(MP.code); } catch (err) {} t.textContent = '✓ Copied ' + MP.code + '!'; }
       else if (a === 'play') closePanel();
       else if (a === 'end' || a === 'leave') { mpLeave(); if (UI.panel === 'mp') renderPanel(); }
     };
@@ -3387,7 +3732,13 @@
     fireWand: function (x, y) { return fireWand(x, y); },
     explodeTNT: function (x, y) { explodeTNT(x, y); },
     spawnMeteor: function () { return spawnMeteor(); },
-    spawnBoss: function () { return spawnBossNear(); }
+    spawnBoss: function () { return spawnBossNear(); },
+    spawnDragon: function () { return spawnDragonNear(); },
+    openQuiz: function (kind, pl) { openQuiz(kind, pl); return UI.quiz; },
+    answerQuiz: function () { if (UI.quiz) finishQuizSuccess(); },
+    quizState: function () { return UI.quiz; },
+    discoverFact: function (k) { discoverFact(k); },
+    rings: function () { return G.rings; }
   };
 
   global.BlocksGame = { refreshLockUi: refreshLockUi, start: start, stop: stop, exit: exitGame, isActive: function () { return !!G; }, _test: TEST, GOALS: GOALS, RECIPES: RECIPES, PETS: PETS, SKINS: SKINS };
