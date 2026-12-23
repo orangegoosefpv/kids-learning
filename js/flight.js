@@ -413,8 +413,34 @@
   }
 
   /** Dad (adult profile): swap the subject buttons for one "Start reading" button. */
+  /* BQ5: the unlock quiz is shown right here — exactly 3 questions (Question 1 of 3 … 3 of 3), grade-matched (Dad: adult). */
+  let fq = null, fqDone = -1, fqWrong = '';
+  function fqEsc(t) { return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function renderFlightQuiz(links) {
+    if (!links || !global.BlocksGame || !BlocksGame.quizQuestion) return;
+    const done = questionsDone(), need = QUESTIONS_TO_UNLOCK;
+    if (!fq || fqDone !== done) { fq = BlocksGame.quizQuestion(grade, !!(hooks && hooks.adult)); fqDone = done; fqWrong = ''; }
+    links.dataset.quiz = '1';
+    links.innerHTML = '<div class="flight-quiz"><div class="flight-quiz-n">Question ' + Math.min(need, done + 1) + ' of ' + need + '</div>' +
+      '<div class="bq-quiz-q">' + fqEsc(fq.q) + '</div>' + (fqWrong ? '<div class="bq-quiz-hint">💡 ' + fqEsc(fqWrong) + '</div>' : '') +
+      '<div class="bq-quiz-ch">' + fq.ch.map((c, i) => '<button type="button" class="bq-quiz-btn" data-fq="' + i + '">' + fqEsc(c) + '</button>').join('') + '</div></div>';
+    links.querySelectorAll('[data-fq]').forEach(b => b.addEventListener('click', () => {
+      const pick = fq.ch[Number(b.dataset.fq)];
+      if (pick === fq.a) {
+        fqWrong = '';
+        if (hooks.onGateCorrect) hooks.onGateCorrect(fq.q);
+        fq = null;
+        if (global.KidsAudio && KidsAudio.click) KidsAudio.click();
+      } else fqWrong = 'Almost! ' + fq.hint + ' Try again!';
+      updateLockBanner();
+      const gate = $('#flight-results-gate');
+      if (gate && !gate.classList.contains('hidden')) renderFlightQuiz(gate.querySelector('.flight-lock-links'));
+      if (!isLocked()) { renderMenu(); }
+    }));
+  }
   function applyReadingGateLinks(links) {
     if (!links) return;
+    if (isLocked() && global.BlocksGame && BlocksGame.quizQuestion) { renderFlightQuiz(links); return; }
     if (hooks.readingGate) {
       if (links.dataset.dadGate === '1') return;
       links.dataset.dadGate = '1';

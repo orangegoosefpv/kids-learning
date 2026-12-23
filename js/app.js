@@ -2208,7 +2208,9 @@
         KidsStorage.addStars(state, n);
         updateChrome();
       },
-      readingGate: isDadGate(),
+      onGateCorrect: (prompt) => { trackAnswer('Brain break', prompt || 'Brain break', true, 'unlock quiz'); return applyFlightGateAnswer('Math', true); },
+      readingGate: false, adult: !!(KidsStorage.isAdultProfile && KidsStorage.isAdultProfile(profile())),
+      onGateCorrect: (prompt) => { trackAnswer('Brain break', prompt || 'Brain break', true, 'unlock quiz'); const r = applyFlightGateAnswer('Math', true); if (window.FlightGame && FlightGame.refreshLockUi) FlightGame.refreshLockUi(); return r; },
       onOpenSubject: (subject) => {
         const key = String(subject || '').toLowerCase();
         KidsAudio.click && KidsAudio.click();
@@ -2275,7 +2277,7 @@
       onPrompt: (text) => {
         setReadAloud(text || '', { auto: isPrek() });
       },
-      readingGate: isDadGate(),
+      readingGate: false, adult: !!(KidsStorage.isAdultProfile && KidsStorage.isAdultProfile(profile())),
       onOpenSubject: (subject) => {
         const key = String(subject || '').toLowerCase();
         KidsAudio.click && KidsAudio.click();

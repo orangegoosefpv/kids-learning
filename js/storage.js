@@ -401,7 +401,8 @@
 
   /** True when the active profile unlocks play time by reading (Dad) instead of the 3-question quiz. */
   function isReadingGate(state) {
-    return isAdultProfile(getProfile(state));
+    /* BQ5: Dad now uses the same 3-question unlock quiz as the kids (solo + multiplayer). */
+    return false;
   }
 
   function gradeLabel(grade) {

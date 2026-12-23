@@ -2757,3 +2757,18 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .bq-fact small { display: block; color: #e8ecff; font-size: 12px; line-height: 1.3; }
 .bq-fact.locked { opacity: 0.45; }
 .bq-mp-copy { margin: 4px auto 8px; display: inline-block; font-family: inherit; font-weight: 900; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 2px solid #00e5ff; background: rgba(0,229,255,0.16); color: #fff; cursor: pointer; }
+
+/* ---- Block Quest 5 ---- */
+.bq-team { z-index: 12; }
+.bq-team-card { background: #14183a; color: #fff; border: 4px solid #ffd93d; border-radius: 18px; padding: 14px 18px; max-width: min(94%, 540px); max-height: 94%; overflow: auto; text-align: center; }
+.bq-team-card h2 { margin: 2px 0 6px; font-size: clamp(1.2rem, 3.4vh, 1.8rem); }
+.bq-team-card p { margin: 4px 0 8px; font-size: clamp(13px, 2vh, 17px); }
+.bq-team-list { margin: 10px 0 6px; display: grid; gap: 4px; text-align: left; }
+.bq-team-list > b { text-align: center; color: #ffe27a; }
+.bq-team-row { display: flex; justify-content: space-between; background: #232857; border: 2px solid #3a4090; border-radius: 10px; padding: 5px 10px; font-weight: 800; }
+.bq-team-row.ok { border-color: #7bed9f; background: #1f3a3a; }
+.bq-lock-quiz .bq-quiz-q { margin-top: 6px; }
+.bq-mp-custom { display: block; margin: 12px auto 0; background: none; border: 0; color: #aab2e8; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; opacity: 0.8; }
+.flight-quiz { width: 100%; }
+.flight-quiz-n { font-weight: 900; margin-bottom: 4px; }
+.flight-lock-links[data-quiz="1"] { display: block; }
