@@ -2,9 +2,9 @@
 (function (global) {
   'use strict';
   var SX = 80, SY = 40, SZ = 80, CS = 16, SEA = 9;
-  var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5, PLANKS = 6, WATER = 7, SAND = 8, GOLD = 9, DIAMOND = 10, RAINBOW = 11, CLOUD = 12, TNT = 13, VAULT = 14, SNOW = 15, ICE = 16, SANDSTONE = 17, CACTUS = 18, FLOWER = 19, BRICK = 20, GLASS = 21, LANTERN = 22, JUMPPAD = 23, CRYSTAL = 24, WAND = 25, PINE = 26;
-  var NAMES = ['', 'Grass', 'Dirt', 'Stone', 'Wood', 'Leaves', 'Planks', 'Water', 'Sand', 'Gold Ore', 'Diamond Ore', 'Rainbow', 'Cloud', 'Mega TNT', 'Brain Vault', 'Snow', 'Ice', 'Sandstone', 'Cactus', 'Flower', 'Brick', 'Glass', 'Glow Lantern', 'Jump Pad', 'Rainbow Crystal', 'Lightning Wand', 'Pine'];
-  var HOTBAR = [WAND, GRASS, STONE, WOOD, PLANKS, BRICK, GLASS, RAINBOW, LANTERN, JUMPPAD, TNT];
+  var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5, PLANKS = 6, WATER = 7, SAND = 8, GOLD = 9, DIAMOND = 10, RAINBOW = 11, CLOUD = 12, TNT = 13, VAULT = 14, SNOW = 15, ICE = 16, SANDSTONE = 17, CACTUS = 18, FLOWER = 19, BRICK = 20, GLASS = 21, LANTERN = 22, JUMPPAD = 23, CRYSTAL = 24, WAND = 25, PINE = 26, SWORD = 27, ROCKET = 28;
+  var NAMES = ['', 'Grass', 'Dirt', 'Stone', 'Wood', 'Leaves', 'Planks', 'Water', 'Sand', 'Gold Ore', 'Diamond Ore', 'Rainbow', 'Cloud', 'Mega TNT', 'Brain Vault', 'Snow', 'Ice', 'Sandstone', 'Cactus', 'Flower', 'Brick', 'Glass', 'Glow Lantern', 'Jump Pad', 'Rainbow Crystal', 'Lightning Wand', 'Pine', 'Diamond Sword', 'Rocket Launcher'];
+  var HOTBAR = [SWORD, WAND, ROCKET, GRASS, STONE, WOOD, BRICK, GLASS, RAINBOW, LANTERN, JUMPPAD, TNT];
   var THREE_SRC = ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', 'https://unpkg.com/three@0.160.0/build/three.min.js'];
   var opts = {}, G = null, UI = null, renderer = null, scene = null, camera = null, raf = 0, running = false, threeLoading = null;
   var keys = {}, touch = false, stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, look = { id: null, x: 0, y: 0 }, drag = null, lastSpace = 0;
@@ -35,6 +35,12 @@
       } else if (kind === 'good') {
         o.type = 'triangle'; o.frequency.setValueAtTime(520, t); o.frequency.setValueAtTime(780, t + 0.12); o.frequency.setValueAtTime(1040, t + 0.24);
         g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
+      } else if (kind === 'hit') {
+        o.type = 'square'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+        g.gain.setValueAtTime(0.25, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      } else if (kind === 'rocket') {
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(200, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.3);
+        g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
       } else if (kind === 'boing' || kind === 'chime' || kind === 'zap') {
         o.type = kind === 'zap' ? 'sawtooth' : 'sine';
         o.frequency.setValueAtTime(kind === 'boing' ? 220 : kind === 'zap' ? 1400 : 660, t);
@@ -371,18 +377,24 @@
     var wx = (-sy * f + cy * s), wz = (-cy * f - sy * s);
     var inWater = getB(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z)) === WATER;
     if (p.fly) {
-      var sp = G.boost > 0 ? 15 : 7.5, k = Math.min(1, dt * 8);
+      var sp = (G.boost > 0 ? 15 : 7.5) * (G.tank ? 1.3 : 1), k = Math.min(1, dt * 8);
       p.vx += (wx * sp - p.vx) * k; p.vz += (wz * sp - p.vz) * k;
       var up = (keys[' '] || G.btnUp ? 1 : 0) - (keys.shift || keys.c || G.btnDown ? 1 : 0);
       p.vy += (up * 6 - p.vy) * k;
     } else {
-      var sp2 = inWater ? 3 : 4.6, k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
+      var sp2 = inWater ? 3 : (G.tank ? 7.5 : 4.6), k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
       p.vx += (wx * sp2 - p.vx) * k2; p.vz += (wz * sp2 - p.vz) * k2;
       p.vy -= (inWater ? 8 : 24) * dt; if (p.vy < -30) p.vy = -30;
       if (inWater && p.vy < -3) p.vy = -3;
       if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) p.vy = inWater ? 4.5 : 8.2;
     }
-    moveAxis(p, 'x', p.vx * dt); moveAxis(p, 'z', p.vz * dt);
+    var hx0 = moveAxis(p, 'x', p.vx * dt), hz0 = moveAxis(p, 'z', p.vz * dt);
+    if (G.tank && (hx0 || hz0) && p.onGround !== false) { // tank auto-steps up 1-block slopes
+      var ox = p.x, oy = p.y, oz = p.z;
+      p.y += 1.05;
+      if (!collides(p.x, p.y, p.z)) { if (hx0) moveAxis(p, 'x', p.vx * dt * 2 + (p.vx > 0 ? 0.2 : -0.2)); if (hz0) moveAxis(p, 'z', p.vz * dt * 2 + (p.vz > 0 ? 0.2 : -0.2)); }
+      else p.y = oy;
+    }
     var wasDown = p.vy < 0;
     var hitY = moveAxis(p, 'y', p.vy * dt);
     p.onGround = hitY && wasDown;
@@ -438,7 +450,12 @@
   function addInv(id, n) { G.inv[id] = (G.inv[id] || 0) + n; renderHotbar(); }
   function breakBlock() {
     if (!G || G.paused) return;
-    if (HOTBAR[G.sel] === WAND) { fireWand(); return; }
+    if (G.tank) { fireShell(); return; }
+    var sel = HOTBAR[G.sel];
+    if (sel === WAND) { fireWand(); return; }
+    if (sel === ROCKET) { fireRocket(); return; }
+    var mob = mobInFront(sel === SWORD ? 6 : 5.5, sel === SWORD ? 0.35 : 0.5);
+    if (mob) { hitMob(mob, sel === SWORD ? 5 : 2); swing(); return; }
     swing();
     var t = raycast(6); if (!t) return;
     if (t.id === TNT) { explode(t.x, t.y, t.z); return; }
@@ -450,9 +467,12 @@
   function swing() { if (G) G.swingT = 0.25; }
   function placeBlock() {
     if (!G || G.paused) return;
+    if (G.tank) { fireShell(); return; }
+    var id = HOTBAR[G.sel];
+    if (id === WAND) { fireWand(); return; }
+    if (id === ROCKET) { fireRocket(); return; }
     var t = raycast(6); if (!t) return;
-    var id = HOTBAR[G.sel], x = t.px, y = t.py, z = t.pz;
-    if (id === WAND) return;
+    var x = t.px, y = t.py, z = t.pz;
     if (!inW(x, y, z)) return;
     var cur = getB(x, y, z); if (cur !== AIR && cur !== WATER) return;
     // don't place inside the player
@@ -461,6 +481,7 @@
     setB(x, y, z, id); snd('place'); swing();
     if (id === TNT) G.fuses.push({ x: x, y: y, z: z, t: 1.5 });
   }
+  function isRanged() { var id = HOTBAR[G.sel]; return G.tank || id === WAND || id === ROCKET; }
   function explode(x, y, z) {
     var R = 3;
     setB(x, y, z, AIR);
@@ -475,6 +496,7 @@
     }
     rebuildAll(); G.dirty = true;
     burst(x, y, z, '#ffb13a', 18, 9); snd('boom');
+    if (G.slimes) G.slimes.slice().forEach(function (m) { if (Math.hypot(m.x - x - 0.5, m.y + m.size * 0.4 - y - 0.5, m.z - z - 0.5) < 5.5 + m.size * 0.5) hitMob(m, 12); });
     G.shake = 0.5;
     var p = G.player, d = Math.hypot(p.x - x, p.y - y, p.z - z);
     if (d < 5) { p.vy += 6; }
@@ -499,7 +521,7 @@
   }
   function renderVault(msg) {
     var q = G.vault.q;
-    UI.vault.innerHTML = '<div class="bq-lock-card b3-card"><h2>🧠✨ Brain Vault!</h2><div class="bq-quiz-q">' + esc(q.q) + '</div>' +
+    UI.vault.innerHTML = '<div class="bq-lock-card b3-card"><h2>' + (G.vault.strike ? '⚡ Brain Strike!' : '🧠✨ Brain Vault!') + '</h2><div class="bq-quiz-q">' + esc(q.q) + '</div>' +
       (msg ? '<div class="bq-quiz-hint">💡 ' + esc(msg) + '</div>' : '') +
       '<div class="bq-quiz-ch">' + q.ch.map(function (c, i) { return '<button type="button" class="bq-quiz-btn" data-vq="' + i + '">' + esc(c) + '</button>'; }).join('') + '</div></div>';
   }
@@ -546,17 +568,23 @@
     UI.clock = el('div', 'b3-clock', '⏱️'); UI.top.appendChild(UI.clock);
     UI.flyTag = el('div', 'b3-flytag', '🦋 Flying'); UI.top.appendChild(UI.flyTag);
     UI.dayBtn = el('button', 'b3-icon b3-day', '☀️'); UI.dayBtn.setAttribute('aria-label', 'Day / night'); UI.top.appendChild(UI.dayBtn);
+    UI.viewBtn = el('button', 'b3-icon b3-view', '🎥'); UI.viewBtn.setAttribute('aria-label', 'Third-person view'); UI.top.appendChild(UI.viewBtn);
+    UI.tankBtn = el('button', 'b3-icon b3-tank', '🛡️'); UI.tankBtn.setAttribute('aria-label', 'Tank'); UI.top.appendChild(UI.tankBtn);
     UI.fsBtn = el('button', 'b3-icon b3-fs', '⛶'); UI.fsBtn.setAttribute('aria-label', 'Fullscreen'); UI.top.appendChild(UI.fsBtn);
     var help = el('button', 'b3-icon', '❓'); help.setAttribute('aria-label', 'Help and menu'); UI.top.appendChild(help);
     var home = el('button', 'b3-icon', '🏠'); home.setAttribute('aria-label', 'Home'); UI.top.appendChild(home);
     root.appendChild(UI.top);
     help.addEventListener('click', function () { toggleMenu(); });
     UI.dayBtn.addEventListener('click', function () { G.nightLock = G.nightLock === 2 ? 1 : 2; });
+    UI.viewBtn.addEventListener('click', function () { toggleView(); });
+    UI.tankBtn.addEventListener('click', function () { toggleTank(); });
     if (global.KidsFS) KidsFS.bindButton(UI.fsBtn, root, function () { resize(); setTimeout(resize, 150); setTimeout(resize, 400); });
     home.addEventListener('click', function () { exitGame(); });
     UI.note = el('div', 'b3-note'); root.appendChild(UI.note);
     UI.combo = el('div', 'b3-combo'); root.appendChild(UI.combo);
-    UI.boss = el('div', 'b3-boss', '<b>👑 Giant King Slime</b><div class="b3-boss-bar"><i></i></div>'); root.appendChild(UI.boss);
+    UI.boss = el('div', 'b3-boss', '<b>👑 Giant King Slime</b><div class="b3-boss-bar"><i></i></div><button type="button" class="b3-strike" data-strike>⚡ Brain Strike!</button>'); root.appendChild(UI.boss);
+    UI.boss.querySelector('[data-strike]').addEventListener('pointerdown', function (e) { e.preventDefault(); e.stopPropagation(); brainStrike(); });
+    UI.pops = el('div', 'b3-pops'); root.appendChild(UI.pops);
     UI.hotbar = el('div', 'b3-hotbar'); root.appendChild(UI.hotbar);
     UI.stick = el('div', 'b3-stick', '<div class="b3-knob"></div>'); root.appendChild(UI.stick);
     UI.btns = el('div', 'b3-btns');
@@ -564,12 +592,14 @@
       '<button type="button" class="b3-btn b3-place" data-b="place">🧱<span>Place</span></button>' +
       '<button type="button" class="b3-btn b3-jump" data-b="jump">⤒<span>Jump</span></button>' +
       '<button type="button" class="b3-btn b3-fly" data-b="fly">🦋<span>Fly</span></button>' +
-      '<button type="button" class="b3-btn b3-down" data-b="down">⤓<span>Down</span></button>';
+      '<button type="button" class="b3-btn b3-down" data-b="down">⤓<span>Down</span></button>' +
+      '<button type="button" class="b3-btn b3-tankb" data-b="tank">🛡️<span>Tank</span></button>';
     root.appendChild(UI.btns);
     UI.btns.addEventListener('pointerdown', function (e) {
       var b = e.target.closest('[data-b]'); if (!b) return; e.preventDefault(); e.stopPropagation();
       var a = b.getAttribute('data-b');
       if (a === 'break') breakBlock(); else if (a === 'place') placeBlock(); else if (a === 'fly') toggleFly();
+      else if (a === 'tank') toggleTank();
       else if (a === 'jump') G.btnUp = true; else if (a === 'down') G.btnDown = true;
     });
     var release = function () { if (G) { G.btnUp = false; G.btnDown = false; } };
@@ -581,7 +611,8 @@
       var b = e.target.closest('[data-vq]'); if (!b || !G.vault) return;
       var q = G.vault.q;
       if (q.ch[+b.getAttribute('data-vq')] === q.a) {
-        var t = G.vault.t; G.vault = null; UI.vault.classList.remove('show'); G.paused = false;
+        var t = G.vault.t, strike = G.vault.strike; G.vault = null; UI.vault.classList.remove('show'); G.paused = false;
+        if (strike) { doBrainStrike(); return; }
         setB(t.x, t.y, t.z, AIR); addInv(RAINBOW, 4); addInv(DIAMOND, 0);
         burst(t.x, t.y, t.z, '#ff6ad5', 14, 5); burst(t.x, t.y, t.z, '#4ff0ff', 10, 5); snd('good');
         G.rewards = (G.rewards || 0) + 1;
@@ -630,6 +661,8 @@
     if (k === 'escape') { toggleMenu(); return; }
     if (UI.menu.classList.contains('show')) return;
     if (k === 'f') { toggleFly(); return; }
+    if (k === 't') { toggleTank(); return; }
+    if (k === 'v') { toggleView(); return; }
     if (k === 'e') { placeBlock(); return; }
     if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1; if (si < HOTBAR.length) { G.sel = si; renderHotbar(); } return; }
     if (k === ' ') {
@@ -752,13 +785,14 @@
     if (!G.paused && !lockShown()) {
       if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateCombat(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
     var p = G.player;
-    camera.position.set(p.x, p.y + EYE, p.z);
     camera.rotation.set(p.pitch, p.yaw, 0);
+    updateCameraView(dt);
+    updateAvatar(dt);
     if (G.shake > 0) { G.shake -= dt; camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; }
     var t = G.paused ? null : raycast(6);
     if (t) { G.hl.visible = true; G.hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); } else G.hl.visible = false;
@@ -866,7 +900,7 @@
       if (m.hp <= 0) {
         scene.remove(m.g); G.slimes.splice(i, 1);
         burst(Math.floor(m.x), Math.floor(m.y), Math.floor(m.z), m.king ? '#ffd23a' : '#5fd35f', m.king ? 40 : 10, m.king ? 8 : 4);
-        if (m.king) { G.king = null; addInv(RAINBOW, 10); snd('good'); notify('👑 King Slime defeated! +10 Rainbow blocks 🌈 +5 ⭐'); if (opts.onStars) opts.onStars(5); }
+        if (m.king) { G.king = null; G.kingRespawn = 25; RB.forEach(function (c) { burst(Math.floor(m.x), Math.floor(m.y + 1), Math.floor(m.z), c, 10, 9); }); popup(m.x, m.y + 3, m.z, '👑 DEFEATED!', '#ffe14a'); addInv(RAINBOW, 10); snd('good'); notify('👑 King Slime defeated! +10 Rainbow blocks 🌈 +5 ⭐'); if (opts.onStars) opts.onStars(5); }
         else { snd('good'); if (Math.random() < 0.5) addInv(RAINBOW, 1); }
         continue;
       }
@@ -891,7 +925,7 @@
       m.g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
       m.g.position.set(m.x, m.y, m.z);
       m.g.rotation.y = -m.dir + Math.PI / 2;
-      if (m.hurt > 0) { m.hurt -= dt; m.body.material.emissive = new THREE.Color(m.hurt > 0 ? '#ffffff' : '#000000'); }
+      if (m.hurt > 0) { m.hurt -= dt; m.body.material.emissive = new THREE.Color(m.hurt > 0 ? '#ff2020' : '#000000'); }
       // gentle bump: small knockback, no damage (kid friendly)
       var pd = Math.hypot(p.x - m.x, p.z - m.z);
       if (pd < m.size * 0.6 + 0.3 && Math.abs(p.y - m.y) < m.size && m.bumpT == null) { p.vx += (p.x - m.x) * 6; p.vz += (p.z - m.z) * 6; p.vy = Math.max(p.vy, 4); m.bumpT = 1; }
@@ -927,7 +961,9 @@
     var lg = new THREE.BufferGeometry().setFromPoints(pts);
     var line = new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#9ff6ff' }));
     scene.add(line); G.bolts.push({ l: line, t: 0.18 });
-    if (hitS) { hurtSlime(hitS, 3); burst(Math.floor(hitS.x), Math.floor(hitS.y), Math.floor(hitS.z), '#9ff6ff', 8, 4); G.wandHits = (G.wandHits || 0) + 1; }
+    if (!hitS && G.wandBlock) { var near = mobInFront(30, 0.9); if (near) { var wb = G.wandBlock; var wd = Math.hypot(wb[0] + 0.5 - ox, wb[1] + 0.5 - oy, wb[2] + 0.5 - oz); var md = Math.hypot(near.x - ox, near.y + near.size * 0.4 - oy, near.z - oz); if (md - near.size * 0.5 < wd) { hitS = near; G.wandBlock = null; } } }
+    if (!hitS && !G.wandBlock) { var aa = mobInFront(30, 0.9); if (aa) { hitS = aa; hx = aa.x; hy = aa.y + aa.size * 0.4; hz = aa.z; } }
+    if (hitS) { hitMob(hitS, 4); burst(Math.floor(hitS.x), Math.floor(hitS.y), Math.floor(hitS.z), '#9ff6ff', 8, 4); G.wandHits = (G.wandHits || 0) + 1; }
     else if (G.wandBlock) {
       var b = G.wandBlock; G.wandBlock = null;
       if (b[3] === VAULT) openVault({ x: b[0], y: b[1], z: b[2] });
@@ -947,6 +983,15 @@
     var stick = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.07), new THREE.MeshLambertMaterial({ color: '#5b3fd6' }));
     var tip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: '#ffe14a' }));
     tip.position.y = 0.3; G.heldWand.add(stick); G.heldWand.add(tip);
+    G.heldSword = new THREE.Group();
+    var sb = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.75, 0.14), new THREE.MeshBasicMaterial({ color: '#7ff0ff' })); sb.position.y = 0.45;
+    var sg = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.07, 0.16), new THREE.MeshBasicMaterial({ color: '#ffd23a' })); sg.position.y = 0.06;
+    G.heldSword.add(sb); G.heldSword.add(sg);
+    G.heldRocket = new THREE.Group();
+    var rt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.9), new THREE.MeshLambertMaterial({ color: '#3f7f3f' }));
+    var rr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.12), new THREE.MeshBasicMaterial({ color: '#ff5a3a' })); rr.position.z = -0.48;
+    G.heldRocket.add(rt); G.heldRocket.add(rr);
+    G.held.add(G.heldSword); G.held.add(G.heldRocket);
     G.held.add(G.heldBlock); G.held.add(G.heldWand);
     [G.heldBlock, stick, tip].forEach(function (m) { m.material.depthTest = false; m.material.depthWrite = false; m.renderOrder = 10; });
     G.held.position.set(0.42, -0.36, -0.8); G.held.rotation.set(0.2, -0.5, 0.1);
@@ -955,9 +1000,9 @@
   }
   function updateHeld(dt) {
     if (!G.held) return;
-    var id = HOTBAR[G.sel], wand = id === WAND;
-    G.heldBlock.visible = !wand; G.heldWand.visible = wand;
-    if (!wand && G.heldSel !== id) {
+    var id = HOTBAR[G.sel], wand = id === WAND, sword = id === SWORD, rocket = id === ROCKET;
+    G.heldBlock.visible = !wand && !sword && !rocket; G.heldWand.visible = wand; G.heldSword.visible = sword; G.heldRocket.visible = rocket;
+    if (!wand && !sword && !rocket && G.heldSel !== id) {
       G.heldSel = id;
       var tile = faceTiles(id)[2], tt = TILE[tile], uv = G.heldBlock.geometry.getAttribute('uv');
       var u0 = tt[0] / 128, u1 = (tt[0] + 16) / 128, v1 = 1 - tt[1] / 64, v0 = 1 - (tt[1] + 16) / 64;
@@ -970,6 +1015,275 @@
     var sw = 0; if (G.swingT > 0) { G.swingT -= dt; sw = Math.sin((1 - G.swingT / 0.25) * Math.PI); }
     G.held.position.set(0.42 - sw * 0.12 + Math.sin(G.bob) * 0.015, -0.36 + Math.abs(Math.cos(G.bob)) * 0.02 - sw * 0.1, -0.8 - sw * 0.15);
     G.held.rotation.set(0.2 - sw * 0.9, -0.5 + sw * 0.3, 0.1);
+  }
+
+
+  /* ---------- BQ3D-3: combat, weapons, tank, third-person ---------- */
+  function lookVec() { var p = G.player, cp = Math.cos(p.pitch); return [-Math.sin(p.yaw) * cp, Math.sin(p.pitch), -Math.cos(p.yaw) * cp]; }
+  function mobInFront(range, minDot) {
+    var p = G.player, d = lookVec(), best = null, bs = -1;
+    var ox = p.x, oy = p.y + EYE * 0.8, oz = p.z;
+    G.slimes.forEach(function (m) {
+      var mx = m.x - ox, my = m.y + m.size * 0.4 - oy, mz = m.z - oz, dist = Math.hypot(mx, my, mz);
+      if (dist > range + m.size * 0.5) return;
+      var dot = dist > 0.01 ? (mx * d[0] + my * d[1] + mz * d[2]) / dist : 1;
+      if (dot < minDot && dist > m.size) return;
+      var score = dot + (m.king ? 0.1 : 0);
+      if (score > bs) { bs = score; best = m; }
+    });
+    return best;
+  }
+  function popup(x, y, z, text, color) { G.pops.push({ x: x, y: y, z: z, text: text, color: color || '#fff', t: 0.9 }); }
+  function hitMob(m, dmg) {
+    if (!m || m.hp <= 0) return;
+    m.hp -= dmg; m.hurt = 0.25; m.vy = Math.max(m.vy, 4.5);
+    var p = G.player, dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1;
+    m.vx += dx / d * 4; m.vz += dz / d * 4;
+    burst(Math.floor(m.x), Math.floor(m.y + m.size * 0.4), Math.floor(m.z), '#ff5a5a', 6, 4);
+    popup(m.x, m.y + m.size + 0.4, m.z, '-' + dmg, m.king ? '#ffe14a' : '#ffffff');
+    snd('hit');
+  }
+  function updatePops(dt) {
+    if (!UI || !UI.pops || !camera) return;
+    var w = UI.root.clientWidth, h = UI.root.clientHeight;
+    for (var i = G.pops.length - 1; i >= 0; i--) {
+      var q = G.pops[i]; q.t -= dt; q.y += dt * 1.2;
+      if (q.t <= 0) { if (q.el) q.el.remove(); G.pops.splice(i, 1); continue; }
+      if (!q.el) { q.el = el('div', 'b3-pop', esc(q.text)); q.el.style.color = q.color; UI.pops.appendChild(q.el); }
+      var v = new THREE.Vector3(q.x, q.y, q.z).project(camera);
+      if (v.z > 1) { q.el.style.display = 'none'; continue; }
+      q.el.style.display = 'block';
+      q.el.style.left = ((v.x + 1) / 2 * w) + 'px'; q.el.style.top = ((1 - v.y) / 2 * h) + 'px';
+      q.el.style.opacity = Math.min(1, q.t * 2);
+    }
+  }
+
+  /* rockets + shells */
+  function launchProjectile(kind) {
+    var p = G.player, d = lookVec();
+    var start = new THREE.Vector3(p.x + d[0] * 1.0, p.y + EYE - 0.2 + d[1] * 1.0, p.z + d[2] * 1.0);
+    if (G.tank && G.tankMesh) { start.set(p.x + d[0] * 2.6, p.y + 1.6 + d[1] * 2.6, p.z + d[2] * 2.6); }
+    var mesh;
+    if (kind === 'rocket') {
+      mesh = new THREE.Group();
+      var body = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.7), new THREE.MeshBasicMaterial({ color: '#ff5a3a' }));
+      var nose = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.2), new THREE.MeshBasicMaterial({ color: '#ffe14a' })); nose.position.z = -0.42;
+      mesh.add(body); mesh.add(nose);
+    } else {
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), new THREE.MeshBasicMaterial({ color: '#fff2a0' }));
+    }
+    mesh.position.copy(start); scene.add(mesh);
+    var sp = kind === 'rocket' ? 22 : 30;
+    G.rockets.push({ m: mesh, kind: kind, vx: d[0] * sp, vy: d[1] * sp, vz: d[2] * sp, t: 4, smoke: 0 });
+  }
+  function fireRocket() { if (!G || G.paused) return; swing(); snd('rocket'); launchProjectile('rocket'); G.rocketsFired = (G.rocketsFired || 0) + 1; }
+  function fireShell() {
+    if (!G || G.paused) return;
+    if (G.shellCool > 0) return;
+    G.shellCool = 0.45; G.recoil = 0.25; snd('boom'); launchProjectile('shell'); G.shellsFired = (G.shellsFired || 0) + 1;
+  }
+  function blastAt(x, y, z, dmg, radius, crater) {
+    if (crater) {
+      var R = crater;
+      for (var dx = -R; dx <= R; dx++) for (var dy = -R; dy <= R; dy++) for (var dz = -R; dz <= R; dz++) {
+        if (dx * dx + dy * dy + dz * dz > R * R + 1) continue;
+        var bx = Math.floor(x) + dx, by = Math.floor(y) + dy, bz = Math.floor(z) + dz;
+        if (!inW(bx, by, bz) || by < 1) continue;
+        var id = getB(bx, by, bz); if (id === AIR || id === VAULT) continue;
+        G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR;
+        if (Math.random() < 0.3) burst(bx, by, bz, BLOCK_COL[id] || '#999', 2, 6);
+      }
+      rebuildAll(); G.dirty = true;
+    }
+    burst(Math.floor(x), Math.floor(y), Math.floor(z), '#ffb13a', 16, 8);
+    RB.forEach(function (c) { burst(Math.floor(x), Math.floor(y), Math.floor(z), c, 2, 7); });
+    snd('boom'); G.shake = 0.4;
+    G.slimes.slice().forEach(function (m) { if (Math.hypot(m.x - x, m.y + m.size * 0.4 - y, m.z - z) < radius + m.size * 0.5) hitMob(m, dmg); });
+  }
+  function updateCombat(dt) {
+    if (G.shellCool > 0) G.shellCool -= dt;
+    if (G.recoil > 0) G.recoil -= dt;
+    for (var i = G.rockets.length - 1; i >= 0; i--) {
+      var r = G.rockets[i]; r.t -= dt;
+      var nx = r.m.position.x + r.vx * dt, ny = r.m.position.y + r.vy * dt, nz = r.m.position.z + r.vz * dt;
+      r.smoke -= dt;
+      if (r.smoke <= 0) { r.smoke = 0.05; burst(Math.floor(nx), Math.floor(ny), Math.floor(nz), r.kind === 'rocket' ? '#dddddd' : '#bbbbbb', 1, 0.5); }
+      var hit = null;
+      for (var j = 0; j < G.slimes.length; j++) { var m = G.slimes[j]; if (Math.hypot(nx - m.x, ny - (m.y + m.size * 0.4), nz - m.z) < m.size * 0.7 + 0.3) { hit = m; break; } }
+      var bid = inW(Math.floor(nx), Math.floor(ny), Math.floor(nz)) ? getB(Math.floor(nx), Math.floor(ny), Math.floor(nz)) : AIR;
+      var wall = solid(bid) || ny < 0 || !inW(Math.floor(nx), 1, Math.floor(nz));
+      if (hit || wall || r.t <= 0) {
+        scene.remove(r.m); G.rockets.splice(i, 1);
+        if (hit || wall) blastAt(nx, ny, nz, r.kind === 'rocket' ? 9 : 10, r.kind === 'rocket' ? 4.5 : 5, r.kind === 'rocket' ? 2 : 2);
+        continue;
+      }
+      r.m.position.set(nx, ny, nz);
+      r.m.lookAt(nx + r.vx, ny + r.vy, nz + r.vz);
+    }
+    // king respawn
+    if (!G.king && G.kingRespawn > 0) {
+      G.kingRespawn -= dt;
+      if (G.kingRespawn <= 0) { var kh = heightAt(50, 56); G.king = mkSlime(50.5, kh + 1, 56.5, true); G.slimes.push(G.king); notify('👑 A new Giant King Slime appeared!'); }
+    }
+    updatePops(dt);
+  }
+
+  /* Brain Strike */
+  function brainStrike() {
+    if (!G || G.paused || !G.king) return;
+    var q = null;
+    try { if (global.BlocksGame && BlocksGame.quizQuestion) q = BlocksGame.quizQuestion(opts.grade, !!opts.adult); } catch (e) {}
+    if (!q) q = { q: 'What is 2 + 3?', a: '5', ch: ['4', '5', '6'], hint: 'Count up!' };
+    G.vault = { t: null, q: q, strike: true }; G.paused = true;
+    renderVault(''); UI.vault.classList.add('show');
+    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  }
+  function doBrainStrike() {
+    var k = G.king; if (!k) return;
+    var pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.8, 40, 10, 1, true), new THREE.MeshBasicMaterial({ color: '#ff6ad5', transparent: true, opacity: 0.75, side: THREE.DoubleSide }));
+    pillar.position.set(k.x, k.y + 20, k.z); scene.add(pillar); G.bolts.push({ l: pillar, t: 0.6 });
+    var core = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }));
+    core.position.set(k.x, k.y + 20, k.z); scene.add(core); G.bolts.push({ l: core, t: 0.45 });
+    RB.forEach(function (c) { burst(Math.floor(k.x), Math.floor(k.y + 1), Math.floor(k.z), c, 8, 8); });
+    snd('zap'); G.shake = 0.5;
+    hitMob(k, 15); G.strikes = (G.strikes || 0) + 1;
+    notify('⚡ BRAIN STRIKE! 15 damage!');
+  }
+
+  /* avatar + tank */
+  function box(w, h, d, color, basic) { return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), basic ? new THREE.MeshBasicMaterial({ color: color }) : new THREE.MeshLambertMaterial({ color: color })); }
+  function buildAvatar() {
+    var a = new THREE.Group();
+    var skin = '#f1c27d', shirt = '#2f8fe0', pants = '#3b3f8f';
+    var head = box(0.5, 0.5, 0.5, skin); head.position.y = 1.5; a.add(head);
+    var hair = box(0.54, 0.16, 0.54, '#6b3f1d'); hair.position.y = 1.72; a.add(hair);
+    [-1, 1].forEach(function (sd) { var e = box(0.09, 0.1, 0.04, '#1a1a2a'); e.position.set(sd * 0.12, 1.52, -0.26); a.add(e); });
+    var torso = box(0.55, 0.7, 0.3, shirt); torso.position.y = 0.9; a.add(torso);
+    a.armL = box(0.2, 0.65, 0.22, shirt); a.armL.geometry.translate(0, -0.28, 0); a.armL.position.set(-0.38, 1.22, 0); a.add(a.armL);
+    a.armR = box(0.2, 0.65, 0.22, shirt); a.armR.geometry.translate(0, -0.28, 0); a.armR.position.set(0.38, 1.22, 0); a.add(a.armR);
+    a.legL = box(0.24, 0.6, 0.26, pants); a.legL.geometry.translate(0, -0.3, 0); a.legL.position.set(-0.15, 0.6, 0); a.add(a.legL);
+    a.legR = box(0.24, 0.6, 0.26, pants); a.legR.geometry.translate(0, -0.3, 0); a.legR.position.set(0.15, 0.6, 0); a.add(a.legR);
+    // held item in right hand
+    a.item = new THREE.Group(); a.item.position.set(0, -0.62, -0.1); a.armR.add(a.item);
+    a.sword = new THREE.Group();
+    var blade = box(0.12, 1.15, 0.22, '#7ff0ff', true); blade.position.y = -0.62;
+    var guard = box(0.42, 0.1, 0.24, '#ffd23a'); guard.position.y = -0.05;
+    var grip = box(0.1, 0.26, 0.12, '#6b4423'); grip.position.y = 0.1;
+    a.sword.add(blade); a.sword.add(guard); a.sword.add(grip); a.sword.rotation.x = -Math.PI / 2.6; a.sword.rotation.z = -0.55;
+    a.item.add(a.sword);
+    a.wand = new THREE.Group();
+    var ws = box(0.07, 0.6, 0.07, '#5b3fd6'); ws.position.y = -0.3;
+    var wt = box(0.15, 0.15, 0.15, '#ffe14a', true); wt.position.y = -0.65;
+    a.wand.add(ws); a.wand.add(wt); a.wand.rotation.x = -Math.PI / 2.2; a.item.add(a.wand);
+    a.launcher = new THREE.Group();
+    var tube = box(0.24, 0.24, 0.9, '#3f7f3f'); tube.position.set(0, 0.05, -0.3);
+    var tipr = box(0.28, 0.28, 0.12, '#ff5a3a', true); tipr.position.set(0, 0.05, -0.78);
+    a.launcher.add(tube); a.launcher.add(tipr); a.item.add(a.launcher);
+    a.block = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshLambertMaterial({ map: G.matSolid.map }));
+    a.block.position.set(0, -0.55, -0.15); a.item.add(a.block);
+    // wings
+    a.wings = new THREE.Group();
+    [-1, 1].forEach(function (sd) {
+      var w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.05), new THREE.MeshBasicMaterial({ color: '#b8f4ff', transparent: true, opacity: 0.8 }));
+      w.position.set(sd * 0.65, 1.15, 0.2); w.rotation.z = sd * 0.3; w.userData.sd = sd; a.wings.add(w);
+    });
+    a.add(a.wings);
+    a.visible = false; scene.add(a); G.avatar = a; G.walkT = 0; G.avatarSel = -1;
+  }
+  function buildTank() {
+    var t = new THREE.Group();
+    var hull = box(2.2, 0.7, 3.0, '#2f6b3a'); hull.position.y = 0.75; t.add(hull);
+    var trim = box(2.3, 0.15, 3.1, '#39d0d8', true); trim.position.y = 1.12; t.add(trim);
+    [-1, 1].forEach(function (sd) { var tr = box(0.5, 0.7, 3.3, '#2a2a2a'); tr.position.set(sd * 1.3, 0.35, 0); t.add(tr);
+      for (var k = -1; k <= 1; k++) { var wheel = box(0.54, 0.4, 0.5, '#555555'); wheel.position.set(sd * 1.3, 0.3, k * 1.1); t.add(wheel); } });
+    t.turret = new THREE.Group(); t.turret.position.y = 1.2; t.add(t.turret);
+    var tur = box(1.4, 0.6, 1.5, '#3d8a4a'); tur.position.y = 0.3; t.turret.add(tur);
+    var hatch = box(0.6, 0.15, 0.6, '#39d0d8', true); hatch.position.y = 0.66; t.turret.add(hatch);
+    t.barrel = new THREE.Group(); t.barrel.position.set(0, 0.35, -0.6); t.turret.add(t.barrel);
+    var bar = box(0.28, 0.28, 2.2, '#444a55'); bar.position.z = -1.1; t.barrel.add(bar);
+    var muz = box(0.4, 0.4, 0.3, '#222222'); muz.position.z = -2.2; t.barrel.add(muz);
+    t.visible = false; scene.add(t); G.tankMesh = t;
+  }
+  function toggleTank(v) {
+    if (!G || G.paused) return G && G.tank;
+    G.tank = v == null ? !G.tank : !!v;
+    if (G.tank) { G.prevThird = G.third; G.third = true; }
+    else if (G.prevThird != null) { G.third = G.prevThird; G.prevThird = null; }
+    G.tankMesh.visible = G.tank;
+    UI.tankBtn.classList.toggle('on', G.tank);
+    UI.root.classList.toggle('b3-tankmode', G.tank);
+    snd('good'); notify(G.tank ? '🛡️ Tank mode! Break / Place fires the cannon 💥' : 'Hopped out of the tank!');
+    return G.tank;
+  }
+  function toggleView(v) {
+    if (!G) return G && G.third;
+    G.third = v == null ? !G.third : !!v;
+    UI.viewBtn.classList.toggle('on', G.third);
+    notify(G.third ? '🎥 Third-person view' : '🎥 First-person view');
+    return G.third;
+  }
+  function updateCameraView(dt) {
+    var p = G.player;
+    var hx = p.x, hy = p.y + EYE, hz = p.z;
+    if (!G.third) { camera.position.set(hx, hy, hz); G.camDist = 0; return; }
+    var d = lookVec();
+    var back = G.tank ? 8 : 5.5, up = G.tank ? 1.6 : 0.9;
+    var minD = G.tank ? 4.6 : 2.6;
+    function camBlocked(s, lift) {
+      var cx = hx - d[0] * s, cy = hy - d[1] * s + up * (s / back) + lift, cz = hz - d[2] * s;
+      return solid(getB(Math.floor(cx), Math.floor(cy), Math.floor(cz))) || solid(getB(Math.floor(cx), Math.floor(cy + 0.3), Math.floor(cz)));
+    }
+    function camReach(lift) {
+      for (var s = 0.4; s <= back; s += 0.25) if (camBlocked(s, lift)) return Math.max(0.6, s - 0.35);
+      return back;
+    }
+    var dist = back, lift = 0, best = -1, bestLift = 0;
+    for (var L = 0; L <= 5; L += 0.5) {
+      var reach = camReach(L);
+      if (reach >= back - 0.01) { dist = back; lift = L; best = back; break; }
+      if (reach > best) { best = reach; bestLift = L; }
+    }
+    if (best < back - 0.01) { dist = Math.max(best, Math.min(minD, best)); lift = bestLift; if (best < minD) dist = best; }
+    G.camDist = dist;
+    camera.position.set(hx - d[0] * dist, hy - d[1] * dist + up * (dist / back) + lift, hz - d[2] * dist);
+    if (lift > 0.01) camera.lookAt(hx + d[0] * 12, hy + d[1] * 12, hz + d[2] * 12);
+  }
+  function updateAvatar(dt) {
+    var p = G.player, a = G.avatar, t = G.tankMesh;
+    if (!a || !t) return;
+    a.visible = !!G.third && !G.tank;
+    t.visible = !!G.tank;
+    var moving = Math.hypot(p.vx, p.vz) > 0.5;
+    if (moving) G.walkT += dt * 10;
+    var sw = 0; if (G.swingT > 0) sw = Math.sin((1 - Math.max(0, G.swingT) / 0.25) * Math.PI);
+    if (a.visible) {
+      a.position.set(p.x, p.y, p.z); a.rotation.y = p.yaw;
+      var amp = moving ? 0.7 : 0;
+      a.legL.rotation.x = Math.sin(G.walkT) * amp; a.legR.rotation.x = -Math.sin(G.walkT) * amp;
+      a.armL.rotation.x = -Math.sin(G.walkT) * amp;
+      a.armR.rotation.x = Math.sin(G.walkT) * amp * 0.5 - sw * 1.6;
+      a.armR.rotation.x -= 0.6; // hold item forward a bit
+      a.wings.visible = !!p.fly;
+      if (p.fly) a.wings.children.forEach(function (w) { w.rotation.y = Math.sin(G.time2 = (G.time2 || 0) + dt * 0.5) * 0.4 * w.userData.sd; });
+      var id = HOTBAR[G.sel];
+      a.sword.visible = id === SWORD; a.wand.visible = id === WAND; a.launcher.visible = id === ROCKET;
+      a.block.visible = !(id === SWORD || id === WAND || id === ROCKET);
+      if (a.block.visible && G.avatarSel !== id) {
+        G.avatarSel = id;
+        var tile = faceTiles(id)[2], tt = TILE[tile], uv = a.block.geometry.getAttribute('uv');
+        var u0 = tt[0] / 128, u1 = (tt[0] + 16) / 128, v1 = 1 - tt[1] / 64, v0 = 1 - (tt[1] + 16) / 64;
+        for (var f = 0; f < 6; f++) { uv.setXY(f * 4, u0, v1); uv.setXY(f * 4 + 1, u1, v1); uv.setXY(f * 4 + 2, u0, v0); uv.setXY(f * 4 + 3, u1, v0); }
+        uv.needsUpdate = true;
+      }
+    }
+    if (t.visible) {
+      t.position.set(p.x, p.y, p.z);
+      t.rotation.y = p.yaw;
+      t.turret.rotation.y = 0;
+      t.barrel.rotation.x = -p.pitch;
+      t.barrel.position.z = -0.6 + (G.recoil > 0 ? G.recoil * 1.2 : 0);
+    }
+    if (G.held) G.held.visible = !G.third && !G.tank;
   }
 
   /* ---------- lifecycle ---------- */
@@ -990,7 +1304,7 @@
     var token = {}; start.token = token;
     loadThree().then(function () {
       if (start.token !== token) return;
-      G = { world: genWorld(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [] };
+      G = { world: genWorld(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0 };
       var sv = loadSave(), sp = spawnPoint();
       if (sv && sv.v === 2 && Array.isArray(sv.e)) for (var i = 0; i + 1 < sv.e.length; i += 2) { var k = sv.e[i]; if (k >= 0 && k < G.world.length) { G.world[k] = sv.e[i + 1]; G.edits[k] = sv.e[i + 1]; } }
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
@@ -1002,7 +1316,7 @@
       renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.75));
       renderer.domElement.className = 'b3-canvas';
       root.insertBefore(renderer.domElement, root.firstChild);
-      setupScene(); rebuildAll(); buildSky(); spawnSlimes(); buildHeld(); resize();
+      setupScene(); rebuildAll(); buildSky(); spawnSlimes(); buildHeld(); buildAvatar(); buildTank(); resize();
       if (global.visualViewport) global.visualViewport.addEventListener('resize', resize);
       global.addEventListener('orientationchange', resizeSoon);
       bindPointer(renderer.domElement);
@@ -1050,9 +1364,14 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); } updateParts(dt); } },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateCombat(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); },
+      toggleTank: function (v) { return toggleTank(v); },
+      toggleView: function (v) { return toggleView(v); },
+      slimes: function () { return G.slimes; },
+      fireRocket: fireRocket, fireShell: fireShell, brainStrike: brainStrike, hitMob: hitMob, mobInFront: mobInFront,
+      view: function () { return { third: !!G.third, tank: !!G.tank, avatar: !!(G.avatar && G.avatar.visible), tankVisible: !!(G.tankMesh && G.tankMesh.visible), held: !!(G.held && G.held.visible), rockets: G.rockets.length, camDist: G.camDist, kingRespawn: G.kingRespawn }; },
       frames: function () { return G ? G.frames || 0 : 0; },
       save: saveNow, heightAt: heightAt
     }
