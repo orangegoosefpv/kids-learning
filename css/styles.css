@@ -2814,3 +2814,32 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .b3-card { color: #fff; }
 .b3-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 20px; }
 @media (max-width: 520px) { .b3-slot { width: 40px; height: 42px; } .b3-slot span { display: none; } }
+
+/* ---- Block Quest 3D v2 ---- */
+.blocks3d-stage.kl-fs { width: 100vw; height: 100vh; height: 100dvh; }
+.blocks3d-stage.kl-pseudo-fs { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 3000; }
+.b3-fs .kl-fs-i { width: 22px; height: 22px; }
+.b3-combo { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font-size: clamp(20px, 4vw, 34px); font-weight: 900; color: #fff; text-shadow: 0 0 8px #ff5fd0, 2px 2px 0 #5b3fd6; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 5; }
+.b3-combo.show { opacity: 1; }
+.b3-boss { position: absolute; left: 50%; top: 56px; transform: translateX(-50%); width: min(60%, 360px); display: none; text-align: center; color: #fff; font-weight: 900; z-index: 4; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.b3-boss.show { display: block; }
+.b3-boss-bar { height: 14px; border-radius: 8px; background: rgba(10,14,40,.75); border: 2px solid #ffd23a; overflow: hidden; margin-top: 3px; }
+.b3-boss-bar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #b05cff, #ff5fa2); }
+.b3-hotbar { max-width: 98%; }
+.b3-slot { width: 48px; height: 50px; }
+.b3-sw-15 { background: #f4f8ff; } .b3-sw-20 { background: #b5483a; } .b3-sw-21 { background: #cfefff; }
+.b3-sw-22 { background: radial-gradient(#fff6c0 30%, #ffd23a 60%, #6b4a10 100%); }
+.b3-sw-23 { background: linear-gradient(#ffe14a 30%, #3a3f6a 30%); }
+.b3-sw-25 { background: linear-gradient(160deg, #ffe14a 25%, #5b3fd6 25%); }
+.b3-touch .b3-slot { width: 40px; height: 42px; }
+.b3-touch .b3-slot span { display: none; }
+@media (max-height: 480px) and (orientation: landscape) {
+  .b3-touch .b3-btns { grid-template-columns: repeat(3, 54px); right: 10px; bottom: 60px; }
+  .b3-touch .b3-btn { height: 48px; }
+  .b3-touch .b3-stick { width: 92px; height: 92px; bottom: 60px; }
+}
+@media (max-width: 520px) {
+  .b3-touch .b3-hotbar { bottom: 4px; gap: 2px; }
+  .b3-touch .b3-slot { width: calc((100vw - 40px) / 11); max-width: 36px; height: 36px; }
+  .b3-touch .b3-stick, .b3-touch .b3-btns { bottom: 50px; }
+}
