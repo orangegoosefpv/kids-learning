@@ -2772,3 +2772,45 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .flight-quiz { width: 100%; }
 .flight-quiz-n { font-weight: 900; margin-bottom: 4px; }
 .flight-lock-links[data-quiz="1"] { display: block; }
+
+/* ---- Block Quest 3D (Beta) ---- */
+.btn-blocks3d { background: linear-gradient(160deg, #7b5cff, #3aa0ff); color: #fff; }
+.blocks3d-stage { background: #6fc3ff; }
+.b3-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: crosshair; }
+.b3-cross { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fff; font: 900 26px/1 monospace; text-shadow: 0 0 3px #000, 0 0 2px #000; pointer-events: none; z-index: 3; }
+.b3-top { position: absolute; top: 8px; left: 8px; right: 8px; display: flex; gap: 8px; align-items: center; z-index: 4; pointer-events: none; }
+.b3-top > * { pointer-events: auto; }
+.b3-clock { background: rgba(10,14,40,.7); color: #fff; font-weight: 900; padding: 5px 10px; border-radius: 12px; border: 2px solid #3a4090; }
+.b3-flytag { display: none; background: rgba(120,70,255,.8); color: #fff; font-weight: 900; padding: 5px 10px; border-radius: 12px; }
+.b3-flytag.show { display: block; }
+.b3-icon { margin-left: auto; width: 40px; height: 40px; border-radius: 12px; border: 2px solid #3a4090; background: rgba(10,14,40,.7); font-size: 20px; cursor: pointer; }
+.b3-icon + .b3-icon { margin-left: 0; }
+.b3-note { position: absolute; left: 50%; top: 16%; transform: translateX(-50%); background: rgba(10,14,40,.8); color: #ffe27a; font-weight: 900; padding: 8px 14px; border-radius: 12px; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 5; text-align: center; max-width: 90%; }
+.b3-note.show { opacity: 1; }
+.b3-hotbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; z-index: 4; }
+.b3-slot { position: relative; width: 54px; height: 54px; border-radius: 10px; border: 3px solid #2a2f60; background: rgba(10,14,40,.72); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.b3-slot.sel { border-color: #ffe14a; box-shadow: 0 0 0 2px #fff4b0; }
+.b3-slot span { font-size: 9px; font-weight: 800; margin-top: 2px; }
+.b3-slot b { position: absolute; top: 1px; left: 4px; font-size: 10px; opacity: .8; }
+.b3-slot em { position: absolute; bottom: 1px; right: 4px; font-size: 10px; font-style: normal; }
+.b3-sw { width: 24px; height: 24px; border-radius: 4px; border: 2px solid rgba(0,0,0,.35); display: block; }
+.b3-sw-1 { background: linear-gradient(#5fbf3a 40%, #8a5a32 40%); } .b3-sw-2 { background: #8a5a32; } .b3-sw-3 { background: #8d8d94; }
+.b3-sw-4 { background: #6b4423; } .b3-sw-6 { background: #c08a4a; } .b3-sw-8 { background: #e8d59a; }
+.b3-sw-11 { background: linear-gradient(135deg, #ff4f6d, #ffe14a, #5fd35f, #3aa0ff, #b05cff); } .b3-sw-13 { background: repeating-linear-gradient(#d8302a 0 6px, #fff 6px 9px, #222 9px 12px); }
+.b3-stick, .b3-btns { display: none; }
+.b3-touch .b3-stick { display: block; position: absolute; left: 22px; bottom: 76px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255,255,255,.14); border: 3px solid rgba(255,255,255,.4); z-index: 4; }
+.b3-knob { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: rgba(255,255,255,.55); }
+.b3-touch .b3-btns { display: grid; grid-template-columns: repeat(2, 62px); gap: 8px; position: absolute; right: 12px; bottom: 76px; z-index: 4; }
+.b3-btn { height: 58px; border-radius: 16px; border: 3px solid rgba(255,255,255,.6); background: rgba(20,24,60,.7); color: #fff; font-size: 22px; font-weight: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; }
+.b3-btn span { font-size: 10px; }
+.b3-btn.on { background: rgba(120,70,255,.85); }
+.b3-down { display: none; }
+.b3-flying .b3-down { display: flex; }
+.b3-touch .b3-hotbar { bottom: 6px; }
+.b3-touch .b3-slot { width: 44px; height: 44px; }
+.b3-menu-btn { margin: 6px 4px; padding: 10px 14px; border-radius: 12px; border: 3px solid #3a4090; background: #232857; color: #fff; font: inherit; font-weight: 900; cursor: pointer; }
+.b3-menu-row { display: flex; flex-wrap: wrap; justify-content: center; }
+.b3-helptext { line-height: 1.5; }
+.b3-card { color: #fff; }
+.b3-fallback { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; text-align: center; padding: 20px; }
+@media (max-width: 520px) { .b3-slot { width: 40px; height: 42px; } .b3-slot span { display: none; } }

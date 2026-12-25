@@ -171,6 +171,7 @@
     if (id !== 'screen-dad' && window.DadReading && DadReading.close) DadReading.close();
     if (id !== 'screen-flight' && window.FlightGame && FlightGame.stop) FlightGame.stop();
     if (id !== 'screen-blocks' && window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
+    if (id !== 'screen-blocks3d' && window.Blocks3D && Blocks3D.isActive && Blocks3D.isActive()) Blocks3D.stop();
     $$('.screen').forEach(s => s.classList.remove('active'));
     const el = $('#' + id);
     if (el) el.classList.add('active');
@@ -2229,6 +2230,24 @@
     });
   }
 
+  function openBlocks3D() {
+    cancelReadAloud();
+    if (window.FlightGame && FlightGame.stop) FlightGame.stop();
+    if (window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
+    showScreen('screen-blocks3d');
+    if (!window.Blocks3D) return;
+    const kid = (state.profiles && state.profiles[state.activeProfile | 0]) || {};
+    Blocks3D.start({
+      saveKey: blocksSaveKey(),
+      playerName: kid.name || 'Player',
+      grade: kidGrade(),
+      adult: !!(KidsStorage.isAdultProfile && KidsStorage.isAdultProfile(profile())),
+      onStars: (n) => { KidsStorage.addStars(state, n); updateChrome(); },
+      onGateCorrect: (prompt) => { trackAnswer('Brain break', prompt || 'Brain break', true, 'unlock quiz'); return applyFlightGateAnswer('Math', true); },
+      onExit: () => { showScreen('screen-home'); refreshHubStats(); window.scrollTo(0, 0); }
+    });
+  }
+
   /* ================= Space Fox Flyer ================= */
   function updateFlightHubHighlight() {
     const wrap = $('#hub-flight-wrap');
@@ -2370,12 +2389,14 @@
     $('#nav-chess')?.addEventListener('click', () => { KidsAudio.click(); openChess(); });
     $('#nav-flight')?.addEventListener('click', () => { KidsAudio.click(); openFlight(); });
     $('#nav-blocks')?.addEventListener('click', () => { KidsAudio.click(); openBlocks(); });
+    $('#nav-blocks3d')?.addEventListener('click', () => { KidsAudio.click(); openBlocks3D(); });
 
     $$('.btn-home').forEach(b => b.addEventListener('click', () => {
       KidsAudio.click();
       cancelReadAloud();
       if (window.FlightGame && FlightGame.stop) FlightGame.stop();
       if (window.BlocksGame && BlocksGame.isActive && BlocksGame.isActive()) BlocksGame.stop();
+      if (window.Blocks3D && Blocks3D.isActive && Blocks3D.isActive()) Blocks3D.stop();
       showScreen('screen-home');
       refreshHubStats();
     }));

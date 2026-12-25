@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" />
-  <link rel="stylesheet" href="css/styles.css?v=20261225-bq6" />
-  <link rel="stylesheet" href="css/tron.css?v=20261225-bq6" />
+  <link rel="stylesheet" href="css/styles.css?v=20261225-bq3d" />
+  <link rel="stylesheet" href="css/tron.css?v=20261225-bq3d" />
 </head>
 <body>
   <div class="tron-bg" aria-hidden="true"><i class="tron-floor"></i><i class="tron-horizon"></i></div>
@@ -91,6 +91,12 @@
           <button type="button" class="btn btn-xl btn-blocks" id="nav-blocks">
             <span class="emoji">⛏️</span>
             <span class="label">Block Quest</span>
+          </button>
+        </div>
+        <div class="hub-card hub-card-blocks3d">
+          <button type="button" class="btn btn-xl btn-blocks3d" id="nav-blocks3d">
+            <span class="emoji">🧊</span>
+            <span class="label">Block Quest 3D (Beta)</span>
           </button>
         </div>
         <div class="hub-card">
@@ -426,6 +432,18 @@
       <div id="blocks-stage" class="blocks-stage"></div>
     </section>
 
+    <!-- BLOCK QUEST 3D (BETA) -->
+    <section id="screen-blocks3d" class="screen" aria-label="Block Quest 3D">
+      <div class="panel-header">
+        <h2>🧊 Block Quest 3D (Beta)</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <div class="stars-display">⭐ <span class="stars-count">0</span></div>
+          <button type="button" class="btn btn-home" aria-label="Go home">🏠 Home</button>
+        </div>
+      </div>
+      <div id="blocks3d-stage" class="blocks-stage blocks3d-stage"></div>
+    </section>
+
     <!-- SPACE FOX FLYER -->
     <section id="screen-flight" class="screen" aria-label="Space Fox Flyer">
       <div class="panel-header">
@@ -597,7 +615,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/vendor/xlsx.full.min.js"></script>
-  <script src="js/storage.js?v=20261225-bq6"></script>
+  <script src="js/storage.js?v=20261225-bq3d"></script>
   <script src="js/tracker.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/typing.js"></script>
@@ -607,12 +625,13 @@
   <script src="js/science.js"></script>
   <script src="js/stem.js"></script>
   <script src="js/chess.js"></script>
-  <script src="js/fullscreen.js?v=20261225-bq6"></script>
-  <script src="js/joystick.js?v=20261225-bq6"></script>
-  <script src="js/playclock.js?v=20261225-bq6"></script>
-  <script src="js/dad.js?v=20261225-bq6"></script>
-  <script src="js/flight.js?v=20261225-bq6"></script>
-  <script src="js/blocks.js?v=20261225-bq6"></script>
-  <script src="js/app.js?v=20261225-bq6"></script>
+  <script src="js/fullscreen.js?v=20261225-bq3d"></script>
+  <script src="js/joystick.js?v=20261225-bq3d"></script>
+  <script src="js/playclock.js?v=20261225-bq3d"></script>
+  <script src="js/dad.js?v=20261225-bq3d"></script>
+  <script src="js/flight.js?v=20261225-bq3d"></script>
+  <script src="js/blocks.js?v=20261225-bq3d"></script>
+  <script src="js/blocks3d.js?v=20261225-bq3d"></script>
+  <script src="js/app.js?v=20261225-bq3d"></script>
 </body>
 </html>
