@@ -1950,7 +1950,7 @@
   function togglePanel(name, tab) {
     if (UI.help.classList.contains('show') || lockShown()) return;
     if (UI.panel === name && (!tab || tab === UI.tab)) { closePanel(); return; }
-    if (name === 'mp' && !MP && !mpUI.custom) { setTimeout(function () { if (UI.panel === 'mp' && !MP && !mpUI.custom) mpFamily(); }, 0); }
+    if (name === 'mp' && !MP && !mpUI.custom && !famConnecting && !famSolo && !famSoloParam()) { setTimeout(function () { if (UI.panel === 'mp' && !MP && !mpUI.custom && !famConnecting) mpFamily(); }, 0); }
     if (name === 'mp' && !MP && mpUI.custom && mpUI.view !== 'busy' && mpUI.view !== 'join') { mpUI.view = 'menu'; }
     if (tab) UI.tab = tab; else if (name === 'goals' && UI.panel !== 'goals') UI.tab = UI.tab || 'quests';
     UI.panel = name; G.paused = true; G.mining = null; ptr.down = false; keys = {}; btn.left = btn.right = btn.act = btn.down = btn.jump = false;
@@ -2166,7 +2166,7 @@
           sfx('star');
           var res = opts.onGateCorrect ? opts.onGateCorrect(soloQ.q.q) : null;
           soloQ = null;
-          if (global.PlayClock && !PlayClock.isLocked()) { UI.lock.classList.remove('show'); G.paused = false; sfx('fanfare'); notify('🎉 Unlocked! +15:00 of play time!', 3600); }
+          if (global.PlayClock && !PlayClock.isLocked()) { UI.lock.classList.remove('show'); G.paused = false; sfx('fanfare'); notify('🎉 Unlocked! +15:00 of play time!', 3600); famSchedule(400); }
           else renderLock();
         } else { sfx('hurt'); soloQ.wrong = 'Almost! ' + soloQ.q.hint + ' Try again!'; renderLock(); }
       });
@@ -3374,23 +3374,54 @@
   }
 
   /* --- one-tap Family World: everyone who taps Play together lands in the same world, no code --- */
+  /* --- BQ6: Family World connects by itself when Block Quest opens (silent, no panel) --- */
+  var famSilent = false, famConnecting = false, famSolo = false, famTimer = null, famRunning = false;
+  function famSoloParam() { try { return new URLSearchParams(global.location.search).get('solo') === '1'; } catch (e) { return false; } }
+  function famWanted() { return famRunning && !famSolo && !famSoloParam() && !!G; }
+  function famSchedule(ms) {
+    clearTimeout(famTimer);
+    if (!famWanted()) return;
+    famTimer = setTimeout(famAuto, ms == null ? 300 : ms);
+  }
+  function famAuto() {
+    if (!famWanted() || MP || famConnecting) return;
+    if (lockShown()) { famSchedule(1500); return; }           // wait until the unlock quiz is done
+    if (mpUI.custom && UI && UI.panel === 'mp') { famSchedule(3000); return; } // don't interrupt a custom-code room
+    mpFamily(true);
+  }
+  function famFail(why) {
+    famConnecting = false;
+    if (famSilent) { mpUI.view = 'menu'; if (UI) mpAfterChange(); famSchedule(6000 + Math.random() * 3000); return; } // quiet retry
+    mpFail(why);
+  }
+  function famRetryLater() { if (famWanted()) famSchedule(1500 + Math.random() * 1500); }
+  function famPlaySolo() {
+    famSolo = true; clearTimeout(famTimer); mpToken++; famConnecting = false;
+    if (MP) { if (MP.role === 'host') mpHostEnd('stop'); else mpClientEnd('self'); }
+    mpUI.custom = false; mpUI.view = 'menu'; mpUI.err = '';
+    notify('🏠 Playing solo. Tap 👥 to rejoin the Family World.', 3600);
+    if (UI) mpAfterChange();
+  }
+  function famRejoin() { famSolo = false; mpUI.custom = false; famSchedule(50); }
+
   var FAMILY_ID = MP_PREFIX + 'family-coray-world-1';
   function mpFamilyId() { return (global.BQ_FAMILY_ID && /^[a-z0-9-]{4,60}$/.test(global.BQ_FAMILY_ID)) ? global.BQ_FAMILY_ID : FAMILY_ID; }
-  function mpFamily() {
+  function mpFamily(silent) {
     if (MP || !G || lockShown()) return;
     var tok = ++mpToken, rounds = 0;
+    famSilent = !!silent; famConnecting = true;
     mpUI.custom = false; mpUI.view = 'busy'; mpUI.msg = 'Looking for the Family World…'; mpUI.err = ''; renderPanel();
     loadPeerLib().then(function (Peer) {
       if (tok !== mpToken || !G) return;
       tryJoin();
-    }).catch(function () { if (tok === mpToken) mpFail('cdn'); });
+    }).catch(function () { if (tok === mpToken) famFail('cdn'); });
     function alive() { return tok === mpToken && !!G && !MP; }
     function tryJoin() {
       if (!alive()) return;
       rounds++;
-      if (rounds > 5) { mpFail('broker'); return; }
+      if (rounds > 5) { famFail('broker'); return; }
       var peer, conn = null, done = false, over = false, to = null;
-      try { peer = new Peer(peerOpts()); } catch (e) { mpFail('broker'); return; }
+      try { peer = new Peer(peerOpts()); } catch (e) { famFail('broker'); return; }
       function cleanup() { clearTimeout(to); try { peer.destroy(); } catch (e) {} }
       function next(fn, ms) { if (over) return; over = true; cleanup(); setTimeout(fn, ms || 0); }
       to = setTimeout(function () { if (!done) next(tryHost, 100); }, 4500);
@@ -3401,8 +3432,8 @@
         conn.on('data', function (d) {
           if (!d || typeof d !== 'object' || (over && !done)) return;
           if (done) { if (MP && MP.conn === conn) mpClientRecv(d); return; } // world data / ready after 'w'
-          if (d.t === 'w') { if (!alive() || lockShown()) { over = true; cleanup(); return; } done = true; over = true; clearTimeout(to); mpStartClient(peer, conn, 'family', d); if (MP) { MP.family = true; mpAfterChange(); } }
-          else if (d.t === 'full') { over = true; cleanup(); mpFail(d.why === 'version' ? 'version' : 'full'); }
+          if (d.t === 'w') { if (!alive() || lockShown()) { over = true; cleanup(); return; } done = true; over = true; clearTimeout(to); mpStartClient(peer, conn, 'family', d); if (MP) { MP.family = true; famConnecting = false; mpAfterChange(); } }
+          else if (d.t === 'full') { over = true; cleanup(); famFail(d.why === 'version' ? 'version' : 'full'); }
         });
         conn.on('close', function () { if (!done) next(tryJoin, 700); });
       });
@@ -3411,28 +3442,29 @@
         if (done || over) return;
         if (t === 'peer-unavailable') next(tryHost, 50);
         else if (t === 'unavailable-id') next(tryJoin, 300);
-        else next(function () { mpFail('broker'); });
+        else next(function () { famFail('broker'); });
       });
     }
     function tryHost() {
       if (!alive()) return;
       var peer, opened = false, dead = false, to = null;
-      try { peer = new Peer(mpFamilyId(), peerOpts()); } catch (e) { mpFail('broker'); return; }
+      try { peer = new Peer(mpFamilyId(), peerOpts()); } catch (e) { famFail('broker'); return; }
       mpUI.msg = 'Starting the Family World…'; if (UI.panel === 'mp') renderPanel();
-      to = setTimeout(function () { if (!opened) { dead = true; try { peer.destroy(); } catch (e) {} if (tok === mpToken) mpFail('broker'); } }, 20000);
+      to = setTimeout(function () { if (!opened) { dead = true; try { peer.destroy(); } catch (e) {} if (tok === mpToken) famFail('broker'); } }, 20000);
       peer.on('open', function () {
         if (dead) return; opened = true; clearTimeout(to);
         if (!alive()) { try { peer.destroy(); } catch (e) {} return; }
         MP = mkMP('host', peer, 'family'); MP.family = true; MP.team = { left: TEAM_TIME, quiz: false, prog: {} };
         mpUI.view = 'host'; mpUI.err = '';
         peer.on('connection', mpOnConn);
-        mpAfterChange(); sfx('ach');
+        famConnecting = false;
+        mpAfterChange(); if (!famSilent) sfx('ach');
       });
       peer.on('error', function (err) {
         var t = err && err.type;
         if (opened || dead) return;
         dead = true; clearTimeout(to); try { peer.destroy(); } catch (e) {}
-        if (t === 'unavailable-id') setTimeout(tryJoin, 400 + Math.random() * 600); else if (tok === mpToken) mpFail('broker');
+        if (t === 'unavailable-id') setTimeout(tryJoin, 400 + Math.random() * 600); else if (tok === mpToken) famFail('broker');
       });
       peer.on('disconnected', function () { setTimeout(function () { try { if (MP && MP.peer === peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500); });
     }
@@ -3676,7 +3708,7 @@
         MP.loading = false;
         var p = G.player, guard = 0; while (collides(G, p) && guard++ < 80) p.y -= 1;
         G.camX = p.x - 12; G.camY = p.y - 8;
-        toast('👥', 'You joined ' + MP.hostName + '’s world!', 'Your backpack came with you.'); sfx('ach');
+        if (MP.family) toast('👨‍👩‍👧‍👦', 'Joined Family World!', 'Playing together with ' + MP.hostName + '!'); else toast('👥', 'You joined ' + MP.hostName + '’s world!', 'Your backpack came with you.'); sfx('ach');
         mpAfterChange();
         break;
       case 'ro':
@@ -3756,8 +3788,10 @@
         why === 'left' ? '👋 ' + host + ' left the game. Back to your world.' :
         why === 'lost' ? '📡 Lost connection to ' + host + '. Back to your world.' : '🏠 Back to your world!';
       mpUI.view = 'menu'; mpUI.err = '';
-      if (txt) notify(txt, 4200);
+      if (txt && !(famWanted() && m.family && why !== 'time')) notify(txt, 4200);
+      if (txt && famWanted() && m.family && why !== 'time') notify('📡 Reconnecting to the Family World…', 2600);
       if (UI.panel === 'mp' && why !== 'self') closePanel();
+      if (why !== 'time') famRetryLater();
       mpAfterChange();
     }
   }
@@ -3861,14 +3895,15 @@
     }
     if (MP && MP.role === 'host' && MP.family) {
       h += '<div class="bq-mp-lbl">👨‍👩‍👧‍👦 Family World</div><div class="bq-mp-sub">' + (mpCount() > 1 ? mpCount() + ' players together!' : 'You are the host! Anyone who taps 👥 Play together joins you — no code needed.') + '</div>' + plist();
-      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="end">⏹ End game</button></div>' + emo;
+      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="solo">🏠 Play solo</button></div>' + emo;
+      h += '<button type="button" class="bq-mp-custom" data-mp="customsolo">Custom room code</button>';
     } else if (MP && MP.role === 'host') {
       h += '<div class="bq-mp-lbl">Your game code</div><div class="bq-mp-code" data-code="' + MP.code + '">' + MP.code.split('').map(function (ch) { return '<span>' + ch + '</span>'; }).join('') + '</div><button type="button" class="bq-mp-copy" data-mp="copy">📋 Copy code</button>';
       h += '<div class="bq-mp-sub">' + (mpCount() > 1 ? mpCount() + ' players' : 'Friends tap 🔑 Join and type this code') + '</div>' + plist();
       h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="end">⏹ End game</button></div>' + emo;
     } else if (MP) {
       h += '<div class="bq-mp-lbl">' + (MP.loading ? '⏳ Joining…' : (MP.family ? '👨‍👩‍👧‍👦 Family World · ' : 'In ') + esc(MP.hostName) + '’s world') + '</div>' + plist();
-      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="leave">🚪 Leave</button></div>' + emo;
+      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="' + (MP.family ? 'solo' : 'leave') + '">' + (MP.family ? '🏠 Play solo' : '🚪 Leave') + '</button></div>' + emo;
     } else if (v === 'join') {
       var cd = mpUI.code || '';
       h += (mpUI.err ? '<div class="bq-mp-err">' + esc(mpUI.err) + '</div>' : '') + '<div class="bq-mp-lbl">Type the game code</div>';
@@ -3876,8 +3911,16 @@
       h += '<div class="bq-mp-pad">' + '123456789'.split('').map(function (n) { return '<button type="button" data-key="' + n + '">' + n + '</button>'; }).join('') +
         '<button type="button" data-key="del" aria-label="Delete">⌫</button><button type="button" class="bq-mp-joingo" data-mp="dojoin">Join ▶</button></div></div>';
       h += '<div class="bq-mp-btns"><button type="button" class="bq-mp-back" data-mp="back">← Back</button></div>';
+    } else if (v === 'busy' && famSilent && !mpUI.custom) {
+      h += '<div class="bq-mp-msg">👨‍👩‍👧‍👦 Connecting to the Family World…</div><div class="bq-mp-sub">Automatic — keep playing!</div>';
+      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="play">▶ Play</button><button type="button" class="bq-mp-stop" data-mp="solo">🏠 Play solo</button></div>';
+      h += '<button type="button" class="bq-mp-custom" data-mp="custom">Custom room code</button>';
     } else if (v === 'busy') {
       h += '<div class="bq-mp-msg">⏳ ' + esc(mpUI.msg) + '</div><div class="bq-mp-btns"><button type="button" class="bq-mp-back" data-mp="cancel">Cancel</button></div>';
+    } else if (!mpUI.custom && (famSolo || famSoloParam())) {
+      h += '<div class="bq-mp-msg">🏠 Playing solo</div><div class="bq-mp-sub">Family World auto-join is off for now.</div>';
+      h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="rejoin">👨‍👩‍👧‍👦 Rejoin Family World</button></div>';
+      h += '<button type="button" class="bq-mp-custom" data-mp="custom">Custom room code</button>';
     } else if (!mpUI.custom) {
       h += (mpUI.err ? '<div class="bq-mp-err">' + esc(mpUI.err) + '</div>' : '<div class="bq-mp-msg">👨‍👩‍👧‍👦 Family World</div>');
       h += '<div class="bq-mp-btns"><button type="button" class="bq-go" data-mp="family">👥 Play together ▶</button></div>';
@@ -3907,14 +3950,17 @@
       else if (a === 'dojoin') mpJoin(inp ? inp.value : mpUI.code);
       else if (a === 'back' || a === 'cancel') { mpToken++; mpUI.view = 'menu'; mpUI.err = ''; renderPanel(); }
       else if (a === 'family') { mpUI.custom = false; mpFamily(); }
-      else if (a === 'custom') { mpToken++; mpUI.custom = true; mpUI.view = 'menu'; mpUI.err = ''; renderPanel(); }
+      else if (a === 'custom') { mpToken++; famConnecting = false; mpUI.custom = true; mpUI.view = 'menu'; mpUI.err = ''; renderPanel(); }
       else if (a === 'fam') { mpUI.custom = false; mpFamily(); }
       else if (a === 'copy') { try { navigator.clipboard && navigator.clipboard.writeText(MP.code); } catch (err) {} t.textContent = '✓ Copied ' + MP.code + '!'; }
       else if (a === 'play') closePanel();
       else if (a === 'end' || a === 'leave') { mpLeave(); if (UI.panel === 'mp') renderPanel(); }
+      else if (a === 'solo') { famPlaySolo(); if (UI.panel === 'mp') renderPanel(); }
+      else if (a === 'customsolo') { famPlaySolo(); mpUI.custom = true; mpUI.view = 'menu'; renderPanel(); }
+      else if (a === 'rejoin') { famRejoin(); renderPanel(); }
     };
   }
-  function mpHudLabel() { return MP ? '👥 ' + mpCount() : '👥'; }
+  function mpHudLabel() { return MP ? '👥 ' + (mpCount() > 1 ? mpCount() : (MP.family ? 'Live' : mpCount())) : '👥'; }
 
 
   /* ---------- shared multiplayer team timer (10 min) + Team Quiz Break ---------- */
@@ -4067,10 +4113,12 @@
     setTimeout(function () { try { global.scrollTo(0, 0); root.scrollIntoView({ block: 'start' }); } catch (e) {} }, 60);
     G.lastSave = performance.now();
     if (opts.onProgress) { try { opts.onProgress(progressSummary()); } catch (e) {} }
+    famRunning = true; famSchedule(500);
   }
   function onVis() { if (document.hidden) saveNow(); }
   function onLeave() { saveNow(); mpSayBye(); }
   function stop(quiet) {
+    famRunning = false; clearTimeout(famTimer); famConnecting = false;
     if (raf) cancelAnimationFrame(raf); raf = 0;
     mpShutdown(); mpUI.view = 'menu'; mpUI.err = '';
     if (global.PlayClock) PlayClock.flush();
@@ -4148,6 +4196,7 @@
     team: function () { if (!MP) return null; return { role: MP.role, family: !!MP.family, left: MP.role === 'host' ? (MP.team ? MP.team.left : null) : MP.teamLeft, quiz: !!(UI.team && UI.team.classList.contains('show')), prog: MP.team ? MP.team.prog : null, list: teamView.list }; },
     teamSetLeft: function (s) { if (MP && MP.role === 'host') { teamEnsure(); MP.team.left = s; } },
     family: function () { mpFamily(); },
+    auto: function () { return { solo: famSolo, connecting: famConnecting, running: famRunning, wanted: famWanted() }; },
     openQuiz: function (kind, pl) { openQuiz(kind, pl); return UI.quiz; },
     answerQuiz: function () { if (UI.quiz) finishQuizSuccess(); },
     quizState: function () { return UI.quiz; },
