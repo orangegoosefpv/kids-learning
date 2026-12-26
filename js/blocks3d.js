@@ -445,6 +445,7 @@
     if (keys.w || keys.arrowup) f += 1; if (keys.s || keys.arrowdown) f -= 1;
     if (keys.d || keys.arrowright) s += 1; if (keys.a || keys.arrowleft) s -= 1;
     f -= stick.y; s += stick.x;
+    var sprint = stick.id != null && stick.y < -0.92 && Math.abs(stick.x) < 0.45 ? 1.35 : 1;
     var len = Math.hypot(f, s); if (len > 1) { f /= len; s /= len; }
     var sy = Math.sin(p.yaw), cy = Math.cos(p.yaw);
     // forward = (-sin yaw, -cos yaw) in three.js camera convention
@@ -456,7 +457,7 @@
       var up = (keys[' '] || G.btnUp ? 1 : 0) - (keys.shift || keys.c || G.btnDown ? 1 : 0);
       p.vy += (up * 6 - p.vy) * k;
     } else {
-      var sp2 = inWater ? 3 : (G.tank ? 7.5 : 4.6), k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
+      var sp2 = (inWater ? 3 : (G.tank ? 7.5 : 4.6)) * sprint, k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
       p.vx += (wx * sp2 - p.vx) * k2; p.vz += (wz * sp2 - p.vz) * k2;
       p.vy -= (inWater ? 8 : 24) * dt; if (p.vy < -30) p.vy = -30;
       if (inWater && p.vy < -3) p.vy = -3;
@@ -577,12 +578,15 @@
   function updateFireLabel() {
     if (!UI || !UI.btns || !G) return;
     var b = UI.btns.querySelector('.b3-break'); if (!b) return;
-    var sel = HOTBAR[G.sel], ic = '⛏️', tx = 'Break';
+    var sel = HOTBAR[G.sel], ic = '⛏️', tx = 'Mine';
     if (G.tank) { ic = '💥'; tx = 'Fire'; }
     else if (sel === SWORD) { ic = '⚔️'; tx = 'Attack'; }
     else if (sel === WAND || sel === ROCKET) { ic = sel === WAND ? '⚡' : '🚀'; tx = 'Fire'; }
     var key = ic + tx;
     if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = ic + '<span>' + tx + '</span>'; }
+    var pb = UI.btns.querySelector('.b3-place');
+    if (pb) { var pk = G.tank ? 'exit' : 'build'; if (pb.dataset.k !== pk) { pb.dataset.k = pk; pb.innerHTML = G.tank ? '🚪<span>Exit</span>' : '🧱<span>Build</span>'; } }
+    UI.btns.classList.toggle('tank', !!G.tank);
   }
 
   function breakBlock() {
@@ -733,7 +737,7 @@
     [UI.dayBtn, UI.viewBtn, UI.muteBtn, help, home].forEach(function (b) { UI.gear.appendChild(b); });
     UI.radarBtn = el('button', 'b3-icon b3-radarbtn', '🧭 Radar'); UI.gear.appendChild(UI.radarBtn);
     UI.flyMenuBtn = el('button', 'b3-icon b3-flymenu', '🦋 Fly'); UI.gear.appendChild(UI.flyMenuBtn);
-    UI.tankBtn.style.display = 'none';
+    UI.tankBtn.style.display = ''; UI.tankBtn.textContent = '🛡️ Tank'; UI.gear.appendChild(UI.tankBtn);
     UI.where.style.display = 'none'; UI.flyTag.style.display = 'none';
     UI.gearBtn.addEventListener('click', function () { UI.gear.classList.toggle('show'); syncGear(); });
     UI.radarBtn.addEventListener('click', function () { UI.root.classList.toggle('b3-radar-on'); UI.root.classList.toggle('b3-radar-off'); syncGear(); });
@@ -784,7 +788,12 @@
     UI.hotbar = el('div', 'b3-hotbar'); root.appendChild(UI.hotbar);
     UI.stick = el('div', 'b3-stick', '<div class="b3-knob"></div>'); root.appendChild(UI.stick);
     UI.btns = el('div', 'b3-btns');
-    UI.btns.innerHTML = '<button type="button" class="b3-btn b3-break" data-b="break">⛏️<span>Break</span></button>' +
+    UI.btns.innerHTML = '<button type="button" class="b3-btn b3-break" data-b="break">⛏️<span>Mine</span></button>' +
+      '<button type="button" class="b3-btn b3-place" data-b="place">🧱<span>Build</span></button>' +
+      '<button type="button" class="b3-btn b3-jump" data-b="jump">⬆️<span>Jump</span></button>' +
+      '<button type="button" class="b3-btn b3-fly" data-b="fly">🦋<span>Fly</span></button>' +
+      '<button type="button" class="b3-btn b3-down" data-b="down">⬇️<span>Down</span></button>' +
+      '<button type="button" class="b3-btn b3-tankb" data-b="tank">🛡️<span>Tank</span></button>';
       '<button type="button" class="b3-btn b3-place" data-b="place">🧱<span>Place</span></button>' +
       '<button type="button" class="b3-btn b3-jump" data-b="jump">⤒<span>Jump</span></button>' +
       '<button type="button" class="b3-btn b3-fly" data-b="fly">🦋<span>Fly</span></button>' +
@@ -794,8 +803,9 @@
     UI.btns.addEventListener('pointerdown', function (e) {
       var b = e.target.closest('[data-b]'); if (!b) return; e.preventDefault(); e.stopPropagation();
       var a = b.getAttribute('data-b');
-      if (a === 'break') { startFire(e); return; } else if (a === 'place') placeBlock(); else if (a === 'fly') toggleFly();
+      if (a === 'break') { startFire(e); return; } else if (a === 'place') { if (G.tank) toggleTank(false); else placeBlock(); } else if (a === 'fly') toggleFly();
       else if (a === 'tank') toggleTank();
+      else if (a === 'exit') toggleTank(false);
       else if (a === 'jump') {
         jumpPid = e.pointerId;
         G.btnUp = true;
@@ -901,7 +911,7 @@
       var r = UI.root.getBoundingClientRect();
       if (e.pointerType === 'touch' || touch) {
         if (e.clientX - r.left < r.width * 0.42 && e.clientY - r.top > r.height * 0.35 && stick.id == null) {
-          stick.id = e.pointerId; var sr = UI.stick.getBoundingClientRect(); stick.cx = sr.left + sr.width / 2; stick.cy = sr.top + sr.height / 2; moveStick(e);
+          stick.id = e.pointerId; snapStick(e, r); moveStick(e);
         } else if (look.id == null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.sx = e.clientX; look.sy = e.clientY; look.t = performance.now(); look.moved = 0; look.right = e.clientX - r.left >= r.width * 0.42; }
       } else {
         if (document.pointerLockElement !== cv && !drag) { try { var pr = cv.requestPointerLock && cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (err) {} }
@@ -923,11 +933,30 @@
     UI.hotbar.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-slot]'); if (b && G) { G.sel = +b.getAttribute('data-slot'); renderHotbar(); showSlotLabel(); } });
   }
   function turn(dx, dy) { var p = G.player; p.yaw -= dx * 0.0032; p.pitch -= dy * 0.0032; p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch)); }
+  function snapStick(e, r) {
+    // CODM-style floating stick: move the ring centre right under the thumb
+    var half = UI.stick.offsetWidth / 2 || 55;
+    var cx = Math.max(r.left + half * 0.6, Math.min(e.clientX, r.left + r.width * 0.42 - half * 0.4));
+    var cy = Math.max(r.top + r.height * 0.3, Math.min(e.clientY, r.bottom - half * 0.6));
+    stick.cx = cx; stick.cy = cy;
+    UI.stick.classList.add('active'); UI.stick.classList.remove('sprint');
+    UI.stick.style.transition = 'none';
+    UI.stick.style.left = (cx - r.left - half) + 'px'; UI.stick.style.top = (cy - r.top - half) + 'px'; UI.stick.style.bottom = 'auto';
+  }
+  function resetStick() {
+    stick.id = null; stick.x = stick.y = 0;
+    if (!UI || !UI.stick) return;
+    UI.stick.firstChild.style.transform = '';
+    UI.stick.classList.remove('active', 'sprint');
+    UI.stick.style.transition = '';
+    UI.stick.style.left = ''; UI.stick.style.top = ''; UI.stick.style.bottom = '';
+  }
   function moveStick(e) {
     var dx = e.clientX - stick.cx, dy = e.clientY - stick.cy, m = Math.hypot(dx, dy), max = 44;
     if (m > max) { dx *= max / m; dy *= max / m; }
     stick.x = dx / max; stick.y = dy / max;
     UI.stick.firstChild.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+    UI.stick.classList.toggle('sprint', stick.y < -0.92 && Math.abs(stick.x) < 0.45);
   }
   function onPointerMove(e) {
     if (!G) return;
@@ -938,8 +967,8 @@
     }
   }
   function onPointerUp(e) {
-    if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; if (UI) UI.stick.firstChild.style.transform = ''; }
-    if (e.pointerId === look.id) { if (e.type === 'pointerup' && look.right && performance.now() - look.t < 200 && (look.moved || 0) < 10 && G && !G.paused) breakBlock(); look.id = null; }
+    if (e.pointerId === stick.id) resetStick();
+    if (e.pointerId === look.id) { look.id = null; }
     if (drag) {
       if (G && !G.paused && document.pointerLockElement !== renderer.domElement && drag.moved < 6 && e.target === renderer.domElement) { if (drag.btn === 2) placeBlock(); else breakBlock(); }
       drag = null;
