@@ -2890,7 +2890,7 @@
   global.Blocks3D = {
     start: start, stop: stop, isActive: function () { return !!G; },
     _test: {
-      state: function () { return G; }, scene: function () { return scene; },
+      state: function () { return G; },
       get: function (x, y, z) { return getB(x, y, z); },
       setBlock: function (x, y, z, id) { setB(x, y, z, id); },
       target: function () { return raycast(6); },
