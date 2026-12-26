@@ -14,7 +14,7 @@
   function getB(x, y, z) { if (!inW(x, y, z)) return y < 0 ? STONE : AIR; return G.world[idx(x, y, z)]; }
   function solid(id) { return id !== AIR && id !== WATER && id !== FLOWER; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function saveKey() { return 'kidsLearningLab_bq3d_v2_' + (opts.saveKey || 'guest_0'); } // v2 = 80x40x80 world; old v1 saves are left untouched and simply not loaded
+  function saveKey() { return 'kidsLearningLab_bq3d_v3_' + (opts.saveKey || 'guest_0'); } // v2 = 80x40x80 world; old v1 saves are left untouched and simply not loaded
   function hash(x, z, s) { var n = Math.sin(x * 127.1 + z * 311.7 + s * 74.7) * 43758.5453; return n - Math.floor(n); }
   function noise(x, z, s) {
     var xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
@@ -265,7 +265,7 @@
     return w;
   }
   var G_caveInfo = null, G_islands = null;
-  function spawnPoint() { var h = heightAt(40, 46); return { x: 40.5, y: h + 1, z: 46.5 }; }
+  function spawnPoint() { var h = heightAt(8, 8); return { x: 8.5, y: h + 1, z: 8.5 }; }
 
   /* ---------- chunk meshing with exposed-face culling ---------- */
   var FACES = [
@@ -335,9 +335,8 @@
   function saveNow() {
     if (!G) return;
     try {
-      var e = []; for (var k in G.edits) e.push(+k, G.edits[k]);
       var p = G.player;
-      localStorage.setItem(saveKey(), JSON.stringify({ e: e, v: 2, p: [p.x, p.y, p.z, p.yaw, p.pitch, p.fly ? 1 : 0], inv: G.inv, sel: G.sel }));
+      localStorage.setItem(saveKey(), JSON.stringify({ e: editKeyList(), v: 3, p: [p.x, p.y, p.z, p.yaw, p.pitch, p.fly ? 1 : 0], inv: G.inv, sel: G.sel, stars: G.starsN || 0 }));
       G.dirty = false;
     } catch (err) {}
   }
@@ -351,7 +350,6 @@
     for (var x = Math.floor(px - PW); x <= Math.floor(px + PW); x++)
       for (var y = Math.floor(py); y <= Math.floor(py + PH); y++)
         for (var z = Math.floor(pz - PW); z <= Math.floor(pz + PW); z++) {
-          if (x < 0 || z < 0 || x >= SX || z >= SZ) return true;
           if (solid(getB(x, y, z))) return true;
         }
     return false;
@@ -403,7 +401,6 @@
     var below = getB(Math.floor(p.x), Math.floor(p.y - 0.05), Math.floor(p.z)), feet = getB(Math.floor(p.x), Math.floor(p.y + 0.1), Math.floor(p.z));
     if (!p.fly && (below === JUMPPAD || feet === JUMPPAD) && p.vy <= 0.01) { p.vy = 17; p.onGround = false; p.fly = false; snd('boing'); burst(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), '#ffe14a', 8, 3); G.jumps = (G.jumps || 0) + 1; }
     if (p.y < -5) { var sp3 = spawnPoint(); p.x = sp3.x; p.y = sp3.y; p.z = sp3.z; p.vy = 0; }
-    p.x = Math.max(0.4, Math.min(SX - 0.4, p.x)); p.z = Math.max(0.4, Math.min(SZ - 0.4, p.z));
   }
 
   /* ---------- targeting ---------- */
@@ -417,7 +414,7 @@
     var tmx = dx ? (sx > 0 ? x + 1 - ox : ox - x) * tdx : Infinity, tmy = dy ? (sy > 0 ? y + 1 - oy : oy - y) * tdy : Infinity, tmz = dz ? (sz > 0 ? z + 1 - oz : oz - z) * tdz : Infinity;
     var px = x, py = y, pz = z;
     for (var i = 0; i < 64; i++) {
-      var id = inW(x, y, z) ? G.world[idx(x, y, z)] : AIR;
+      var id = inW(x, y, z) ? getB(x, y, z) : AIR;
       if (id !== AIR && id !== WATER) return { x: x, y: y, z: z, id: id, px: px, py: py, pz: pz };
       px = x; py = y; pz = z;
       if (tmx < tmy && tmx < tmz) { if (tmx > maxD) break; x += sx; tmx += tdx; }
@@ -491,10 +488,10 @@
       var id = getB(bx, by, bz); if (id === AIR) continue;
       if (id === TNT && !(dx === 0 && dy === 0 && dz === 0)) { G.fuses.push({ x: bx, y: by, z: bz, t: 0.25 }); continue; }
       if (id === VAULT) { addInv(RAINBOW, 2); }
-      G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR; noteEdit(idx(bx, by, bz), AIR);
+      setB(bx, by, bz, AIR);
       if (Math.random() < 0.35) burst(bx, by, bz, BLOCK_COL[id] || '#999', 2, 6);
     }
-    rebuildAll(); G.dirty = true;
+    G.dirty = true;
     burst(x, y, z, '#ffb13a', 18, 9); snd('boom');
     allMobs().slice().forEach(function (m) { if (Math.hypot(m.x - x - 0.5, m.y + m.size * 0.4 - y - 0.5, m.z - z - 0.5) < 5.5 + m.size * 0.5) hitMob(m, 12); });
     G.shake = 0.5;
@@ -566,6 +563,7 @@
     UI.cross = el('div', 'b3-cross', '+'); root.appendChild(UI.cross);
     UI.top = el('div', 'b3-top');
     UI.clock = el('div', 'b3-clock', '⏱️'); UI.top.appendChild(UI.clock);
+    UI.where = el('div', 'b3-where', '🌲 Forest · 0, 0'); UI.top.appendChild(UI.where);
     UI.flyTag = el('div', 'b3-flytag', '🦋 Flying'); UI.top.appendChild(UI.flyTag);
     UI.dayBtn = el('button', 'b3-icon b3-day', '☀️'); UI.dayBtn.setAttribute('aria-label', 'Day / night'); UI.top.appendChild(UI.dayBtn);
     UI.viewBtn = el('button', 'b3-icon b3-view', '🎥'); UI.viewBtn.setAttribute('aria-label', 'Third-person view'); UI.top.appendChild(UI.viewBtn);
@@ -784,7 +782,7 @@
   function setupScene() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#6fc3ff');
-    scene.fog = new THREE.Fog('#8fd0ff', 60, 140);
+    scene.fog = new THREE.Fog('#8fd0ff', 42, 78);
     camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
     camera.rotation.order = 'YXZ';
     G.hemi = new THREE.HemisphereLight('#ffffff', '#6b8f5a', 1.0); scene.add(G.hemi);
@@ -824,6 +822,10 @@
     updateCameraView(dt);
     updateAvatar(dt);
     mpTick(dt);
+    streamChunks(3);
+    updateWhere();
+    if (G.stars) G.stars.position.set(p.x - 40, 0, p.z - 40);
+    if (G.moon) G.moon.position.set(p.x - 50, 60, p.z + 70);
     if (G.shake > 0) { G.shake -= dt; camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; }
     var t = G.paused ? null : raycast(6);
     if (t) { G.hl.visible = true; G.hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); } else G.hl.visible = false;
@@ -916,9 +918,9 @@
   }
   function spawnSlimes() {
     G.slimes = [];
-    var spots = [[34, 40], [46, 42], [36, 52], [45, 53], [28, 46], [52, 38], [66, 60], [60, 30], [20, 20]];
+    var spots = [[-2, 2], [16, 0], [-4, 16], [18, 18], [0, -8], [20, 6], [30, 24], [24, -6], [-16, -12]];
     spots.forEach(function (q) { var h = heightAt(q[0], q[1]); if (h > SEA) G.slimes.push(mkSlime(q[0] + 0.5, h + 1, q[1] + 0.5, false)); });
-    var kh = heightAt(50, 56); G.king = mkSlime(50.5, kh + 1, 56.5, true); G.slimes.push(G.king);
+    var kh = heightAt(18, 16); G.king = mkSlime(18.5, kh + 1, 16.5, true); G.slimes.push(G.king);
   }
   function groundY(x, z, fromY) {
     for (var y = Math.min(SY - 1, Math.floor(fromY)); y >= 0; y--) if (solid(getB(Math.floor(x), y, Math.floor(z)))) return y + 1;
@@ -957,8 +959,8 @@
       }
       m.vy -= 18 * dt;
       var nx = m.x + m.vx * dt, nz = m.z + m.vz * dt;
-      if (nx > 1 && nx < SX - 1 && !solid(getB(Math.floor(nx), Math.floor(m.y + 0.3), Math.floor(m.z)))) m.x = nx;
-      if (nz > 1 && nz < SZ - 1 && !solid(getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(nz)))) m.z = nz;
+      if (!solid(getB(Math.floor(nx), Math.floor(m.y + 0.3), Math.floor(m.z)))) m.x = nx;
+      if (!solid(getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(nz)))) m.z = nz;
       m.y += m.vy * dt;
       gy = groundY(m.x, m.z, m.y + 0.5);
       if (m.y < gy) { m.y = gy; m.vy = 0; m.vx *= 0.3; m.vz *= 0.3; }
@@ -1132,7 +1134,7 @@
         var bx = Math.floor(x) + dx, by = Math.floor(y) + dy, bz = Math.floor(z) + dz;
         if (!inW(bx, by, bz) || by < 1) continue;
         var id = getB(bx, by, bz); if (id === AIR || id === VAULT) continue;
-        G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR; noteEdit(idx(bx, by, bz), AIR);
+        setB(bx, by, bz, AIR);
         if (Math.random() < 0.3) burst(bx, by, bz, BLOCK_COL[id] || '#999', 2, 6);
       }
       rebuildAll(); G.dirty = true;
@@ -1165,7 +1167,7 @@
     // king respawn
     if (!G.king && G.kingRespawn > 0) {
       G.kingRespawn -= dt;
-      if (G.kingRespawn <= 0) { var kh = heightAt(50, 56); G.king = mkSlime(50.5, kh + 1, 56.5, true); G.slimes.push(G.king); notify('👑 A new Giant King Slime appeared!'); }
+      if (G.kingRespawn <= 0) { var kh = heightAt(18, 16); G.king = mkSlime(18.5, kh + 1, 16.5, true); G.slimes.push(G.king); notify('👑 A new Giant King Slime appeared!'); }
     }
     updatePops(dt);
   }
@@ -1363,7 +1365,7 @@
   function removeZombieMesh(z) { if (z && z.g) scene.remove(z.g); }
   function spawnZombieNear() {
     var p = G.player, a = Math.random() * Math.PI * 2, d = 9 + Math.random() * 7;
-    var x = Math.max(2, Math.min(SX - 2, p.x + Math.cos(a) * d)), z = Math.max(2, Math.min(SZ - 2, p.z + Math.sin(a) * d));
+    var x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
     var y = inCave() ? groundY(x, z, p.y + 1) : heightAt(Math.floor(x), Math.floor(z)) + 1;
     if (y < 1) return;
     G.zombies.push(mkZombie(x, y, z));
@@ -1459,9 +1461,9 @@
   function allMobs() { return (G.slimes || []).concat(G.zombies || []); }
 
   /* remote edits */
-  function noteEdit(i, id) {
+  function noteEdit(x, y, z, id) {
     if (netApplying || !MP) return;
-    netOut.push(i, id);
+    netOut.push(x, y, z, id);
   }
   function flushEdits() {
     if (!MP || !netOut.length) return;
@@ -1475,15 +1477,17 @@
   function applyEdits(l) {
     if (!Array.isArray(l)) return;
     netApplying = true;
-    for (var i = 0; i + 1 < l.length; i += 2) {
-      var ix = l[i] | 0, id = l[i + 1] | 0;
-      if (ix < 0 || ix >= G.world.length) continue;
-      G.world[ix] = id; G.edits[ix] = id;
+    for (var i = 0; i + 3 < l.length; i += 4) {
+      var ex = l[i] | 0, ey = l[i + 1] | 0, ez = l[i + 2] | 0, id = l[i + 3] | 0;
+      if (ey < 0 || ey >= SY) continue;
+      G.edits[ex + ',' + ey + ',' + ez] = id;
+      var cx = cdiv(ex), cz = cdiv(ez), c = G.cmap.get(ckey(cx, cz));
+      if (c) c.data[lidx(ex - cx * CS, ey, ez - cz * CS)] = id;
     }
     netApplying = false;
     rebuildAll(); G.dirty = true;
   }
-  function worldEditList() { var e = []; for (var k in G.edits) e.push(+k, G.edits[k]); return e; }
+  function worldEditList() { return editKeyList(); }
 
   /* networking */
   function PeerCtor() { return global.Peer || (global.peerjs && global.peerjs.Peer) || null; }
@@ -1966,6 +1970,330 @@
     UI.team.innerHTML = html;
   }
 
+  /* ---------- BQ3D-5: infinite seeded streaming chunk world ---------- */
+  var WORLD_SEED = 20261225, VIEW_R = 4, KEEP_R = 6;
+  function ckey(cx, cz) { return cx + ',' + cz; }
+  function cdiv(v) { return Math.floor(v / CS); }
+  function lidx(lx, y, lz) { return (y * CS + lz) * CS + lx; }
+  function h2(x, z, s) { return hash(x + WORLD_SEED * 0.013, z - WORLD_SEED * 0.007, s + (WORLD_SEED % 97)); }
+  function n2(x, z, s) {
+    var xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
+    var u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+    var a = h2(xi, zi, s), b = h2(xi + 1, zi, s), c = h2(xi, zi + 1, s), d = h2(xi + 1, zi + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function n3(x, y, z, s) {
+    var a = n2(x + y * 0.37, z - y * 0.21, s), b = n2(x - y * 0.19 + 31, z + y * 0.43 + 17, s + 5);
+    return (a + b) * 0.5;
+  }
+  function biomeWeights(x, z) {
+    var t = n2(x / 110, z / 110, 11), m = n2(x / 95 + 40, z / 95 - 20, 12), w = n2(x / 48, z / 48, 13);
+    var desert = Math.max(0, Math.min(1, (0.40 - t) * 6));
+    var snow = Math.max(0, Math.min(1, (m - 0.62) * 6));
+    var lake = Math.max(0, Math.min(1, (0.34 - w) * 7));
+    return { desert: desert, snow: snow, lake: lake, t: t, m: m };
+  }
+  function biomeAt(x, z) {
+    var b = biomeWeights(x, z);
+    if (b.lake > 0.55) return 'lake';
+    if (b.desert > b.snow && b.desert > 0.5) return 'desert';
+    if (b.snow > 0.5) return 'snow';
+    return 'forest';
+  }
+  function heightAt(x, z) {
+    x = Math.floor(x); z = Math.floor(z);
+    var b = biomeWeights(x, z);
+    var base = 12 + n2(x / 18, z / 18, 1) * 6 + n2(x / 6, z / 6, 2) * 2;
+    var desert = 11 + n2(x / 10, z / 10, 5) * 4;
+    var snow = 15 + n2(x / 12, z / 12, 6) * 13 + n2(x / 4, z / 4, 7) * 2;
+    var h = base * (1 - b.desert) + desert * b.desert;
+    h = h * (1 - b.snow) + snow * b.snow;
+    if (b.lake > 0) h = h * (1 - b.lake) + (5 + (1 - b.lake) * 3) * b.lake;
+    var sd = Math.hypot(x - 8, z - 8);
+    if (sd < 18) { var f = Math.max(0, (sd - 8) / 10); h = 12 + (h - 12) * f; }
+    return Math.max(3, Math.min(SY - 12, Math.floor(h)));
+  }
+  function biomeLabel(b) {
+    return b === 'desert' ? '🏜️ Desert' : b === 'snow' ? '🏔️ Snowy Peaks' : b === 'lake' ? '🌊 Lake' : '🌲 Forest';
+  }
+
+  function chunkData(cx, cz, create) {
+    var k = ckey(cx, cz), c = G.cmap.get(k);
+    if (!c && create !== false) { c = genChunk(cx, cz); G.cmap.set(k, c); }
+    return c;
+  }
+  function getB(x, y, z) {
+    if (y < 0) return STONE;
+    if (y >= SY) return AIR;
+    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+    var cx = cdiv(x), cz = cdiv(z);
+    var c = chunkData(cx, cz, true);
+    return c.data[lidx(x - cx * CS, y, z - cz * CS)];
+  }
+  function inW(x, y, z) { return y >= 0 && y < SY; }
+
+  function genChunk(cx, cz) {
+    var data = new Uint8Array(CS * SY * CS);
+    var x0 = cx * CS, z0 = cz * CS;
+    function put(x, y, z, id, onlyAir) {
+      if (y < 0 || y >= SY) return;
+      if (x < x0 || x >= x0 + CS || z < z0 || z >= z0 + CS) return;
+      var i = lidx(x - x0, y, z - z0);
+      if (onlyAir && data[i] !== AIR) return;
+      data[i] = id;
+    }
+    function at(x, y, z) {
+      if (y < 0 || y >= SY) return AIR;
+      if (x < x0 || x >= x0 + CS || z < z0 || z >= z0 + CS) return -1;
+      return data[lidx(x - x0, y, z - z0)];
+    }
+    var H = {}, x, y, z, dx, dz, dy;
+    for (x = x0; x < x0 + CS; x++) for (z = z0; z < z0 + CS; z++) {
+      var h = heightAt(x, z), bm = biomeAt(x, z);
+      H[(x - x0) + ',' + (z - z0)] = h;
+      for (y = 0; y <= h; y++) {
+        var id = STONE;
+        if (bm === 'desert') id = y === h ? SAND : (y > h - 4 ? SAND : SANDSTONE);
+        else if (bm === 'snow') id = y === h ? SNOW : (y > h - 3 ? DIRT : STONE);
+        else if (y === h) id = (h <= SEA + 1 || bm === 'lake') ? SAND : GRASS;
+        else if (y > h - 3) id = (h <= SEA + 1 || bm === 'lake') ? SAND : DIRT;
+        if (y > 1 && y < h - 1 && id === STONE) { var r = h2(x * 3 + y, z * 5 - y, 21); if (r > 0.982) id = CRYSTAL; else if (r > 0.965) id = DIAMOND; else if (r > 0.93) id = GOLD; }
+        put(x, y, z, id);
+      }
+      for (y = h + 1; y <= SEA; y++) put(x, y, z, (bm === 'snow' && y === SEA) ? ICE : WATER);
+    }
+    // 3D caves via noise, plus cave floor goodies
+    for (x = x0; x < x0 + CS; x++) for (z = z0; z < z0 + CS; z++) {
+      var top = H[(x - x0) + ',' + (z - z0)];
+      for (y = 3; y < top - 2; y++) {
+        var cv = n3(x / 9, y / 6, z / 9, 51);
+        if (cv > 0.70) put(x, y, z, AIR);
+      }
+      for (y = 3; y < top - 2; y++) {
+        if (at(x, y, z) !== AIR || !solid(at(x, y - 1, z)) || at(x, y - 1, z) === -1) continue;
+        var rr = h2(x * 7 + y, z * 3, 61);
+        if (rr > 0.988) put(x, y, z, LANTERN);
+        else if (rr < 0.004) put(x, y, z, VAULT);
+        else if (rr > 0.95 && rr < 0.962) put(x, y, z, CRYSTAL);
+      }
+    }
+    // vegetation: consider origins in an expanded area so trees crossing borders match
+    for (x = x0 - 3; x < x0 + CS + 3; x++) for (z = z0 - 3; z < z0 + CS + 3; z++) {
+      var th = heightAt(x, z), bmv = biomeAt(x, z);
+      if (th <= SEA + 1 || Math.hypot(x - 8, z - 8) < 13) continue;
+      var roll = h2(x, z, 31);
+      if (bmv === 'desert') {
+        // sandstone pyramid / ruin occasionally
+        if (h2(x, z, 71) > 0.9965 && biomeWeights(x, z).desert > 0.7) {
+          for (var py = 0; py < 6; py++) {
+            var pr = 5 - py;
+            for (dx = -pr; dx <= pr; dx++) for (dz = -pr; dz <= pr; dz++) put(x + dx, th + 1 + py, z + dz, SANDSTONE);
+          }
+          put(x, th + 7, z, GOLD);
+        }
+        if (roll > 0.965) {
+          var ch = 2 + ((h2(x, z, 33) * 2) | 0);
+          for (y = th + 1; y <= th + ch; y++) put(x, y, z, CACTUS, true);
+          put(x + 1, th + 2, z, CACTUS, true);
+        }
+        continue;
+      }
+      if (bmv === 'snow') {
+        if (roll > 0.955) {
+          var pt = th + 6;
+          for (y = th + 1; y <= pt; y++) put(x, y, z, WOOD);
+          for (var ly = th + 3; ly <= pt + 1; ly++) {
+            var lr = ly >= pt ? 0 : (ly % 2 === 0 ? 2 : 1);
+            for (dx = -lr; dx <= lr; dx++) for (dz = -lr; dz <= lr; dz++) {
+              if (Math.abs(dx) + Math.abs(dz) > lr) continue;
+              put(x + dx, ly, z + dz, PINE, true);
+            }
+          }
+          put(x, pt + 1, z, PINE, true);
+        }
+        continue;
+      }
+      if (bmv !== 'forest') continue;
+      if (roll > 0.93) {
+        if (h2(x, z, 38) < 0.35) { put(x, th + 1, z, FLOWER, true); continue; }
+        var tt = th + 5 + ((h2(x, z, 33) * 3) | 0);
+        for (y = th + 1; y <= tt; y++) put(x, y, z, WOOD);
+        for (dx = -2; dx <= 2; dx++) for (dz = -2; dz <= 2; dz++) for (dy = -2; dy <= 1; dy++) {
+          if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) > 4) continue;
+          put(x + dx, tt + dy, z + dz, LEAVES, true);
+        }
+      }
+    }
+    // floating sky islands on a deterministic grid
+    var cell = 72;
+    var gx0 = Math.floor((x0 - 8) / cell), gx1 = Math.floor((x0 + CS + 8) / cell);
+    var gz0 = Math.floor((z0 - 8) / cell), gz1 = Math.floor((z0 + CS + 8) / cell);
+    for (var gx = gx0; gx <= gx1; gx++) for (var gz = gz0; gz <= gz1; gz++) {
+      if (h2(gx, gz, 81) < 0.42 && !(gx === 0 && gz === 0)) continue;
+      var ix = gx * cell + 16 + ((h2(gx, gz, 82) * 36) | 0);
+      var iz = gz * cell + 16 + ((h2(gx, gz, 83) * 36) | 0);
+      if (gx === 0 && gz === 0) { ix = 8; iz = -22; }
+      var iy = 29 + ((h2(gx, gz, 84) * 3) | 0);
+      var snowy = biomeAt(ix, iz) === 'snow';
+      for (dx = -6; dx <= 6; dx++) for (dz = -6; dz <= 6; dz++) {
+        var d = Math.hypot(dx, dz); if (d > 6) continue;
+        var depth = Math.max(1, Math.floor(4 - d * 0.55));
+        for (var k = 0; k < depth; k++) put(ix + dx, iy - k, iz + dz, k === 0 ? (snowy ? SNOW : GRASS) : (k < depth - 1 ? DIRT : STONE));
+      }
+      put(ix, iy + 1, iz, VAULT);
+      put(ix + 3, iy + 1, iz - 2, RAINBOW);
+      put(ix - 3, iy + 1, iz + 2, JUMPPAD);
+      put(ix + 2, iy + 1, iz + 3, LANTERN);
+      for (y = iy + 1; y <= iy + 3; y++) put(ix - 2, y, iz - 3, WOOD);
+      for (dx = -1; dx <= 1; dx++) for (dz = -1; dz <= 1; dz++) put(ix - 2 + dx, iy + 4, iz - 3 + dz, LEAVES, true);
+    }
+    // starter clearing features near spawn (8, 8)
+    function surf(sx, sz, id) { var hh = heightAt(sx, sz); put(sx, hh + 1, sz, id, true); }
+    surf(12, 8, VAULT); surf(8, 13, VAULT);
+    surf(5, 11, JUMPPAD); surf(11, 11, JUMPPAD); surf(8, 4, JUMPPAD);
+    surf(4, 6, LANTERN); surf(12, 6, LANTERN);
+
+    // player edits
+    if (G.edits) {
+      for (var ek in G.edits) {
+        var pp = ek.split(','), ex = +pp[0], ey = +pp[1], ez = +pp[2];
+        if (ex >= x0 && ex < x0 + CS && ez >= z0 && ez < z0 + CS && ey >= 0 && ey < SY) data[lidx(ex - x0, ey, ez - z0)] = G.edits[ek];
+      }
+    }
+    return { data: data };
+  }
+
+  function buildChunk(cx, cz) {
+    var key = ckey(cx, cz), ch = G.chunks[key];
+    if (ch) { scene.remove(ch.solid); scene.remove(ch.water); ch.solid.geometry.dispose(); ch.water.geometry.dispose(); delete G.chunks[key]; }
+    chunkData(cx, cz, true);
+    chunkData(cx - 1, cz, true); chunkData(cx + 1, cz, true); chunkData(cx, cz - 1, true); chunkData(cx, cz + 1, true);
+    var out = { solid: { p: [], n: [], u: [], c: [], i: [] }, water: { p: [], n: [], u: [], c: [], i: [] } };
+    for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) for (var y = 0; y < SY; y++) {
+      var id = getB(x, y, z); if (id === AIR) continue;
+      var tiles = faceTiles(id), isW = id === WATER;
+      for (var f = 0; f < 6; f++) {
+        var F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nb = getB(nx, ny, nz);
+        if (ny < 0) continue;
+        if (isW ? (nb !== AIR) : (solid(nb) && !(nb === LEAVES && id !== LEAVES) ? true : nb === id && id === LEAVES)) continue;
+        if (!isW && nb === LEAVES && id === LEAVES) continue;
+        var o = isW ? out.water : out.solid, base = o.p.length / 3;
+        var tile = tiles[f === 2 ? 0 : f === 3 ? 1 : 2], tt = TILE[tile];
+        var u0 = tt[0] / 128 + 0.001, v1 = 1 - tt[1] / 64 - 0.001, u1 = (tt[0] + 16) / 128 - 0.001, v0 = 1 - (tt[1] + 16) / 64 + 0.001;
+        var uvq = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        for (var k = 0; k < 4; k++) {
+          var yy = y + F.c[k][1];
+          if (isW && F.c[k][1] === 1 && getB(x, y + 1, z) !== WATER) yy -= 0.15;
+          o.p.push(x + F.c[k][0], yy, z + F.c[k][2]); o.n.push(F.n[0], F.n[1], F.n[2]);
+          o.u.push(uvq[k][0], uvq[k][1]); o.c.push(F.s, F.s, F.s);
+        }
+        o.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      }
+    }
+    function geo(o) {
+      var g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3));
+      g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(o.u, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+      g.setIndex(o.i); return g;
+    }
+    ch = { solid: new THREE.Mesh(geo(out.solid), G.matSolid), water: new THREE.Mesh(geo(out.water), G.matWater) };
+    ch.water.renderOrder = 1;
+    scene.add(ch.solid); scene.add(ch.water); G.chunks[key] = ch;
+    maybeIslandRing(cx, cz);
+  }
+  function disposeChunkMesh(key) {
+    var ch = G.chunks[key]; if (!ch) return;
+    scene.remove(ch.solid); scene.remove(ch.water); ch.solid.geometry.dispose(); ch.water.geometry.dispose();
+    delete G.chunks[key];
+  }
+  function rebuildAll() {
+    Object.keys(G.chunks).forEach(function (k) { var p = k.split(','); buildChunk(+p[0], +p[1]); });
+  }
+  function rebuildAround(x, z) {
+    var cx = cdiv(x), cz = cdiv(z);
+    var lx = x - cx * CS, lz = z - cz * CS;
+    var list = [[cx, cz]];
+    if (lx === 0) list.push([cx - 1, cz]);
+    if (lx === CS - 1) list.push([cx + 1, cz]);
+    if (lz === 0) list.push([cx, cz - 1]);
+    if (lz === CS - 1) list.push([cx, cz + 1]);
+    list.forEach(function (c) { if (G.chunks[ckey(c[0], c[1])]) buildChunk(c[0], c[1]); });
+  }
+  function setB(x, y, z, id, record) {
+    x = Math.floor(x); y = Math.floor(y); z = Math.floor(z);
+    if (y < 0 || y >= SY) return;
+    var cx = cdiv(x), cz = cdiv(z);
+    var c = chunkData(cx, cz, true);
+    c.data[lidx(x - cx * CS, y, z - cz * CS)] = id;
+    if (record !== false) { G.edits[x + ',' + y + ',' + z] = id; G.dirty = true; noteEdit(x, y, z, id); }
+    rebuildAround(x, z);
+  }
+  function streamChunks(budget) {
+    if (!G || !G.player || !G.cmap) return;
+    var pcx = cdiv(Math.floor(G.player.x)), pcz = cdiv(Math.floor(G.player.z));
+    var todo = [];
+    for (var dx = -VIEW_R; dx <= VIEW_R; dx++) for (var dz = -VIEW_R; dz <= VIEW_R; dz++) {
+      var cx = pcx + dx, cz = pcz + dz;
+      if (!G.chunks[ckey(cx, cz)]) todo.push([dx * dx + dz * dz, cx, cz]);
+    }
+    todo.sort(function (a, b) { return a[0] - b[0]; });
+    for (var i = 0; i < todo.length && i < budget; i++) buildChunk(todo[i][1], todo[i][2]);
+    Object.keys(G.chunks).forEach(function (k) {
+      var p = k.split(','), cx = +p[0], cz = +p[1];
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > KEEP_R) disposeChunkMesh(k);
+    });
+    G.cmap.forEach(function (c, k) {
+      var p = k.split(','), cx = +p[0], cz = +p[1];
+      if (Math.max(Math.abs(cx - pcx), Math.abs(cz - pcz)) > KEEP_R + 1) G.cmap.delete(k);
+    });
+    if (G.rings) {
+      for (var r = G.rings.length - 1; r >= 0; r--) {
+        var R = G.rings[r];
+        if (Math.hypot(R.x - G.player.x, R.z - G.player.z) > (KEEP_R + 2) * CS) { scene.remove(R.g); G.rings.splice(r, 1); if (G.ringKeys) delete G.ringKeys[R.key]; }
+      }
+    }
+  }
+  function maybeIslandRing(cx, cz) {
+    if (!G.rings || !scene) return;
+    if (!G.ringKeys) G.ringKeys = {};
+    var cell = 72, x0 = cx * CS, z0 = cz * CS;
+    var gx0 = Math.floor((x0 - 8) / cell), gx1 = Math.floor((x0 + CS + 8) / cell);
+    var gz0 = Math.floor((z0 - 8) / cell), gz1 = Math.floor((z0 + CS + 8) / cell);
+    for (var gx = gx0; gx <= gx1; gx++) for (var gz = gz0; gz <= gz1; gz++) {
+      if (h2(gx, gz, 81) < 0.42 && !(gx === 0 && gz === 0)) continue;
+      var key = gx + ',' + gz;
+      if (G.ringKeys[key]) continue;
+      var ix = gx * cell + 16 + ((h2(gx, gz, 82) * 36) | 0);
+      var iz = gz * cell + 16 + ((h2(gx, gz, 83) * 36) | 0);
+      if (gx === 0 && gz === 0) { ix = 8; iz = -22; }
+      var iy = 29 + ((h2(gx, gz, 84) * 3) | 0);
+      if (cdiv(ix) !== cx || cdiv(iz) !== cz) continue;
+      G.ringKeys[key] = 1;
+      var grp = new THREE.Group();
+      for (var b = 0; b < 6; b++) {
+        var m = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.16, 6, 28, Math.PI / 3), new THREE.MeshBasicMaterial({ color: RB[b] }));
+        m.rotation.z = b * Math.PI / 3; grp.add(m);
+      }
+      grp.position.set(ix + 0.5, iy + 4, iz + 0.5);
+      scene.add(grp);
+      G.rings.push({ g: grp, x: ix + 0.5, y: iy + 4, z: iz + 0.5, cool: 0, key: key });
+    }
+  }
+  function editKeyList() {
+    var e = [];
+    for (var k in G.edits) { var p = k.split(','); e.push(+p[0], +p[1], +p[2], G.edits[k]); }
+    return e;
+  }
+
+  function updateWhere() {
+    if (!UI || !UI.where || !G || !G.player) return;
+    var x = Math.floor(G.player.x), z = Math.floor(G.player.z);
+    var txt = biomeLabel(biomeAt(x, z)) + ' · ' + x + ', ' + z;
+    if (UI.where.textContent !== txt) UI.where.textContent = txt;
+  }
+
   /* ---------- lifecycle ---------- */
   function playingClass(on) {
     var scr = document.getElementById('screen-blocks3d');
@@ -1984,9 +2312,9 @@
     var token = {}; start.token = token;
     loadThree().then(function () {
       if (start.token !== token) return;
-      G = { world: genWorld(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
+      G = { cmap: new Map(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
       var sv = loadSave(), sp = spawnPoint();
-      if (sv && sv.v === 2 && Array.isArray(sv.e)) for (var i = 0; i + 1 < sv.e.length; i += 2) { var k = sv.e[i]; if (k >= 0 && k < G.world.length) { G.world[k] = sv.e[i + 1]; G.edits[k] = sv.e[i + 1]; } }
+      if (sv && sv.v === 3 && Array.isArray(sv.e)) for (var i = 0; i + 3 < sv.e.length; i += 4) { G.edits[sv.e[i] + ',' + sv.e[i + 1] + ',' + sv.e[i + 2]] = sv.e[i + 3]; }
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
       if (sv && sv.v === 2 && Array.isArray(sv.p)) { var q = sv.p; G.player.x = q[0]; G.player.y = q[1]; G.player.z = q[2]; G.player.yaw = q[3] || 0; G.player.pitch = q[4] || 0; G.inv = sv.inv || {}; G.sel = sv.sel | 0; }
       buildUI(root);
@@ -1996,7 +2324,7 @@
       renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.75));
       renderer.domElement.className = 'b3-canvas';
       root.insertBefore(renderer.domElement, root.firstChild);
-      setupScene(); rebuildAll(); buildSky(); spawnSlimes(); buildHeld(); buildAvatar(); buildTank(); resize();
+      setupScene(); buildSky(); streamChunks(200); spawnSlimes(); buildHeld(); buildAvatar(); buildTank(); resize();
       if (global.visualViewport) global.visualViewport.addEventListener('resize', resize);
       global.addEventListener('orientationchange', resizeSoon);
       bindPointer(renderer.domElement);
@@ -2046,7 +2374,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -2055,7 +2383,9 @@
       fireRocket: fireRocket, fireShell: fireShell, brainStrike: brainStrike, hitMob: hitMob, mobInFront: mobInFront,
       view: function () { return { third: !!G.third, tank: !!G.tank, avatar: !!(G.avatar && G.avatar.visible), tankVisible: !!(G.tankMesh && G.tankMesh.visible), held: !!(G.held && G.held.visible), rockets: G.rockets.length, camDist: G.camDist, kingRespawn: G.kingRespawn }; },
       frames: function () { return G ? G.frames || 0 : 0; },
-      save: saveNow, heightAt: heightAt,
+      save: saveNow, heightAt: heightAt, biomeAt: biomeAt,
+      chunks: function () { return { meshes: Object.keys(G.chunks).length, data: G.cmap.size, keys: Object.keys(G.chunks) }; },
+      edits: function () { return G.edits; },
       mp: function () { return MP ? { role: MP.role, count: mpCount(), id: MP.myId, team: MP.role === 'host' ? (MP.team && MP.team.left) : MP.teamLeft, quiz: !!(MP.team && MP.team.quiz) || !!(UI.team && UI.team.classList.contains('show')), players: Object.keys(MP.players).map(function (k) { var q = MP.players[k]; return { id: q.id, name: q.name, has: !!q.has, fly: !!q.fly, tank: !!q.tank, mesh: !!(q.mesh && q.mesh.visible), wings: !!(q.mesh && q.mesh.wings.visible), tankMesh: !!(q.mesh && q.mesh.tank.visible), tag: q.tagName || '' }; }) } : null; },
       zombies: function () { return G.zombies || []; },
       spawnZombie: function (x, y, z) { var zb = mkZombie(x, y, z); G.zombies.push(zb); return zb.nid; },

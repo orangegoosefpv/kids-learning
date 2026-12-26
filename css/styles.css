@@ -2867,3 +2867,4 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .b3-team-row { display: flex; justify-content: space-between; padding: 4px 0; }
 .b3-team-row.ok { color: #1b8a3a; }
 .b3-mp-code { width: 100%; padding: 8px; margin: 6px 0; font-size: 1rem; }
+.b3-where { background: rgba(8,16,32,.62); color: #fff; border-radius: 10px; padding: 3px 8px; font-weight: 700; font-size: .78rem; white-space: nowrap; pointer-events: none; }
