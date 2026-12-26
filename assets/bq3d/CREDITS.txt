@@ -1,0 +1,25 @@
+Block Quest 3D — CC0 assets
+
+All assets in this folder are released under CC0 1.0 Universal (Public Domain):
+https://creativecommons.org/publicdomain/zero/1.0/
+Credit is not required, but is given gladly.
+
+Textures (assets/bq3d/textures/)
+- Kenney — Voxel Pack (base), by Kenney Vleugels (www.kenney.nl), CC0 1.0.
+  Source: https://kenney.nl/assets/voxel-pack (downloaded via the CC0 mirror on OpenGameArt:
+  https://opengameart.org/content/voxel-pack). Tiles resized to 64x64.
+  tile00 grass top, tile01 grass side, tile02 dirt, tile03 stone, tile04 log side, tile05 log top,
+  tile06 leaves, tile07 planks, tile08 water, tile09 sand, tile10 gold ore, tile11 diamond ore,
+  tile16 snow, tile17 ice, tile18 sandstone, tile19 cactus, tile21 brick, tile22 glass, tile27 pine leaves.
+
+Sound effects (assets/bq3d/sfx/, converted to small mono MP3)
+- Kenney — Impact Sounds (www.kenney.nl), CC0 1.0: break, place.
+  Mirror: https://github.com/Boyquotes/kenney-impact-sounds-for-godot (LICENSE: CC0 1.0)
+- Kenney — Sci-Fi Sounds (www.kenney.nl), CC0 1.0: boom (explosion).
+  Mirror: https://github.com/Boyquotes/kenney-sci-fi-sounds-for-godot (LICENSE: CC0 1.0)
+- Kenney — Digital Audio / 63 Digital Sound Effects (www.kenney.nl), CC0:
+  zap, rocket, jump, fanfare, chime. Source: https://opengameart.org/content/63-digital-sound-effects-lasers-phasers-space-etc
+- Kenney — Interface Sounds (www.kenney.nl), CC0 1.0: treasure, boing.
+  Source: https://opengameart.org/content/interface-sounds
+- Kenney — RPG Audio (www.kenney.nl), CC0: sword swing (swoosh), good.
+  Source: https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip

@@ -25,10 +25,67 @@
 
   /* ---------- audio ---------- */
   var AC = null;
+
+  /* ---------- BQ3D-9: CC0 textures + CC0 sound effects ---------- */
+  var CC0_TILES = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 16, 17, 18, 19, 21, 22, 27];
+  var cc0Tex = { loaded: 0, failed: 0, done: false };
+  function loadCC0Textures() {
+    if (!atlasCanvas || !atlasTex) return;
+    var left = CC0_TILES.length;
+    CC0_TILES.forEach(function (n) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = atlasCanvas.getContext('2d'), tt = TILE[n];
+          c.clearRect(tt[0], tt[1], 64, 64);
+          c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+          c.drawImage(img, tt[0], tt[1], 64, 64);
+          atlasTex.needsUpdate = true; cc0Tex.loaded++;
+        } catch (e) { cc0Tex.failed++; }
+        if (--left === 0) cc0Tex.done = true;
+      };
+      img.onerror = function () { cc0Tex.failed++; if (--left === 0) cc0Tex.done = true; };
+      img.src = 'assets/bq3d/textures/tile' + (n < 10 ? '0' : '') + n + '.png';
+    });
+  }
+  var SFX_KINDS = ['break', 'place', 'swoosh', 'zap', 'rocket', 'boom', 'hit', 'treasure', 'jump', 'fanfare', 'chime', 'boing', 'good'];
+  var sfxBuf = {}, sfxState = { loaded: 0, failed: 0, played: 0, fallback: 0 }, sfxGain = null, sfxLoading = false;
+  function loadCC0Sfx() {
+    if (sfxLoading) return; sfxLoading = true;
+    try { AC = AC || new (global.AudioContext || global.webkitAudioContext)(); } catch (e) { return; }
+    if (!AC) return;
+    if (!sfxGain) { sfxGain = AC.createGain(); sfxGain.gain.value = 0.8; sfxGain.connect(AC.destination); }
+    SFX_KINDS.forEach(function (k) {
+      fetch('assets/bq3d/sfx/' + k + '.mp3').then(function (r) { if (!r.ok) throw new Error('sfx ' + r.status); return r.arrayBuffer(); })
+        .then(function (ab) { return new Promise(function (res, rej) { var pr = AC.decodeAudioData(ab, res, rej); if (pr && pr.then) pr.then(res, rej); }); })
+        .then(function (buf) { sfxBuf[k] = buf; sfxState.loaded++; })
+        .catch(function () { sfxState.failed++; });
+    });
+  }
+  function unlockAudio() {
+    try {
+      AC = AC || new (global.AudioContext || global.webkitAudioContext)();
+      if (AC && AC.state === 'suspended' && AC.resume) AC.resume().catch(function () {});
+      loadCC0Sfx();
+    } catch (e) {}
+  }
+  function playCC0(kind) {
+    var buf = sfxBuf[kind];
+    if (!buf || !AC) return false;
+    try {
+      var src = AC.createBufferSource(); src.buffer = buf;
+      var g = AC.createGain(); g.gain.value = 0.9;
+      src.connect(g); g.connect(sfxGain || AC.destination);
+      src.start(0); sfxState.played++;
+      return true;
+    } catch (e) { return false; }
+  }
   function snd(kind) {
     try {
       if (G && G.muted) return;
       AC = AC || new (global.AudioContext || global.webkitAudioContext)();
+      if (playCC0(kind)) return;
+      sfxState.fallback++;
       var t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
       if (kind === 'boom') {
         o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(30, t + 0.6);
@@ -67,7 +124,7 @@
   }
 
   /* ---------- texture atlas (16x16 pixel art tiles, 4x4 grid) ---------- */
-  var TILE = {};
+  var TILE = {}, atlasCanvas = null, atlasTex = null;
   function makeAtlas() {
     var cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
     var c = cv.getContext('2d');
@@ -115,7 +172,14 @@
     tile(25, '#8d8d94', function (x, y) { return (Math.abs(x - 7) + Math.abs(y - 8) < 5) ? rc[(x + y) % 5] : null; });
     tile(26, '#5b3fd6', function (x, y) { return (x >= 6 && x <= 9) ? '#ffe14a' : ((x + y) % 6 === 0 ? '#8f7bff' : null); });
     tile(27, '#2f7a4a', function (x, y) { return hash(x, y, 27) > 0.75 ? '#e8f4ff' : (hash(x, y, 28) > 0.8 ? '#1f5a34' : null); });
+    // BQ3D-9: upscale procedural atlas 4x (nearest) so CC0 64x64 tiles can be drawn in crisply
+    var big = document.createElement('canvas'); big.width = 512; big.height = 256;
+    var bc = big.getContext('2d'); bc.imageSmoothingEnabled = false; bc.drawImage(cv, 0, 0, 512, 256);
+    cv = big;
+    for (var tn in TILE) TILE[tn] = [TILE[tn][0] * 4, TILE[tn][1] * 4];
+    atlasCanvas = cv;
     var tex = new THREE.CanvasTexture(cv);
+    atlasTex = tex;
     tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace || tex.colorSpace;
     return tex;
@@ -302,7 +366,7 @@
         if (!isW && nb === LEAVES && id === LEAVES) continue;
         var o = isW ? out.water : out.solid, base = o.p.length / 3;
         var tile = tiles[f === 2 ? 0 : f === 3 ? 1 : 2], tt = TILE[tile];
-        var u0 = tt[0] / 128 + 0.001, v1 = 1 - tt[1] / 64 - 0.001, u1 = (tt[0] + 16) / 128 - 0.001, v0 = 1 - (tt[1] + 16) / 64 + 0.001;
+        var u0 = tt[0] / 512 + 0.0005, v1 = 1 - tt[1] / 256 - 0.0005, u1 = (tt[0] + 64) / 512 - 0.0005, v0 = 1 - (tt[1] + 64) / 256 + 0.0005;
         var uvq = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
         for (var k = 0; k < 4; k++) {
           var yy = y + F.c[k][1];
@@ -396,7 +460,7 @@
       p.vx += (wx * sp2 - p.vx) * k2; p.vz += (wz * sp2 - p.vz) * k2;
       p.vy -= (inWater ? 8 : 24) * dt; if (p.vy < -30) p.vy = -30;
       if (inWater && p.vy < -3) p.vy = -3;
-      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) p.vy = inWater ? 4.5 : 8.2;
+      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) { p.vy = inWater ? 4.5 : 8.2; if (!G.jumpSndT || performance.now() - G.jumpSndT > 250) { G.jumpSndT = performance.now(); snd('jump'); } }
     }
     var hx0 = moveAxis(p, 'x', p.vx * dt), hz0 = moveAxis(p, 'z', p.vz * dt);
     if (G.tank && (hx0 || hz0) && p.onGround !== false) { // tank auto-steps up 1-block slopes
@@ -807,6 +871,8 @@
   }
   function bindPointer(cv) {
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    UI.root.addEventListener('pointerdown', unlockAudio, true);
+    UI.root.addEventListener('keydown', unlockAudio, true);
     UI.root.addEventListener('pointerdown', function (e) {
       if (!G || G.paused) return;
       if (e.target.closest('button') || e.target.closest('.b3-hotbar') || e.target.closest('.b3-top')) return;
@@ -887,6 +953,7 @@
     var sunBall = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 12), new THREE.MeshBasicMaterial({ color: '#fff2a0', fog: false }));
     sunBall.position.set(60, 70, -40); scene.add(sunBall);
     var atlas = makeAtlas();
+    loadCC0Textures();
     G.matSolid = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
     G.matWater = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false });
     G.partGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
@@ -1145,7 +1212,7 @@
     if (!wand && !sword && !rocket && G.heldSel !== id) {
       G.heldSel = id;
       var tile = faceTiles(id)[2], tt = TILE[tile], uv = G.heldBlock.geometry.getAttribute('uv');
-      var u0 = tt[0] / 128, u1 = (tt[0] + 16) / 128, v1 = 1 - tt[1] / 64, v0 = 1 - (tt[1] + 16) / 64;
+      var u0 = tt[0] / 512, u1 = (tt[0] + 64) / 512, v1 = 1 - tt[1] / 256, v0 = 1 - (tt[1] + 64) / 256;
       // BoxGeometry uv: 4 verts per face
       for (var f = 0; f < 6; f++) { uv.setXY(f * 4, u0, v1); uv.setXY(f * 4 + 1, u1, v1); uv.setXY(f * 4 + 2, u0, v0); uv.setXY(f * 4 + 3, u1, v0); }
       uv.needsUpdate = true;
@@ -1413,7 +1480,7 @@
       if (a.block.visible && G.avatarSel !== id) {
         G.avatarSel = id;
         var tile = faceTiles(id)[2], tt = TILE[tile], uv = a.block.geometry.getAttribute('uv');
-        var u0 = tt[0] / 128, u1 = (tt[0] + 16) / 128, v1 = 1 - tt[1] / 64, v0 = 1 - (tt[1] + 16) / 64;
+        var u0 = tt[0] / 512, u1 = (tt[0] + 64) / 512, v1 = 1 - tt[1] / 256, v0 = 1 - (tt[1] + 64) / 256;
         for (var f = 0; f < 6; f++) { uv.setXY(f * 4, u0, v1); uv.setXY(f * 4 + 1, u1, v1); uv.setXY(f * 4 + 2, u0, v0); uv.setXY(f * 4 + 3, u1, v0); }
         uv.needsUpdate = true;
       }
@@ -2281,7 +2348,7 @@
         if (!isW && nb === LEAVES && id === LEAVES) continue;
         var o = isW ? out.water : out.solid, base = o.p.length / 3;
         var tile = tiles[f === 2 ? 0 : f === 3 ? 1 : 2], tt = TILE[tile];
-        var u0 = tt[0] / 128 + 0.001, v1 = 1 - tt[1] / 64 - 0.001, u1 = (tt[0] + 16) / 128 - 0.001, v0 = 1 - (tt[1] + 16) / 64 + 0.001;
+        var u0 = tt[0] / 512 + 0.0005, v1 = 1 - tt[1] / 256 - 0.0005, u1 = (tt[0] + 64) / 512 - 0.0005, v0 = 1 - (tt[1] + 64) / 256 + 0.0005;
         var uvq = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
         for (var k = 0; k < 4; k++) {
           var yy = y + F.c[k][1];
@@ -2917,8 +2984,9 @@
       teamExpire: function () { if (MP && MP.role === 'host' && MP.team) { MP.team.left = 0.01; } },
       hp: function () { return G.hp; },
       hurtPlayer: hurtPlayer,
-      solo: function () { return famSolo; }
-      ,fun: function () { return { clouds: (G.clouds || []).length, stars: !!G.stars, moon: !!G.moon, animals: (G.animals || []).map(function (a) { return { x: a.x, y: a.y, z: a.z, pig: a.pig, hop: a.hop }; }), pet: !!G.pet, petKind: G.petKind, chests: (G.chests || []).map(function (c) { return { x: c.x, y: c.y, z: c.z, key: c.key, open: c.open }; }), opened: G.chestsOpened || 0, dragon: G.dragon ? { x: G.dragon.x, y: G.dragon.y, z: G.dragon.z, hp: G.dragon.hp } : null, boost: G.brainBoost || 0, muted: !!G.muted, hl: !!(G.hl && G.hl.visible), radarMates: G.radarMates || 0, label: UI.slotLabel ? UI.slotLabel.textContent : '' }; },
+      solo: function () { return famSolo; },
+      cc0: function () { return { tex: cc0Tex, sfx: sfxState, decoded: Object.keys(sfxBuf).length, ac: AC ? AC.state : null }; }, playSfx: function (k) { snd(k); },
+      fun: function () { return { clouds: (G.clouds || []).length, stars: !!G.stars, moon: !!G.moon, animals: (G.animals || []).map(function (a) { return { x: a.x, y: a.y, z: a.z, pig: a.pig, hop: a.hop }; }), pet: !!G.pet, petKind: G.petKind, chests: (G.chests || []).map(function (c) { return { x: c.x, y: c.y, z: c.z, key: c.key, open: c.open }; }), opened: G.chestsOpened || 0, dragon: G.dragon ? { x: G.dragon.x, y: G.dragon.y, z: G.dragon.z, hp: G.dragon.hp } : null, boost: G.brainBoost || 0, muted: !!G.muted, hl: !!(G.hl && G.hl.visible), radarMates: G.radarMates || 0, label: UI.slotLabel ? UI.slotLabel.textContent : '' }; },
       openChestNear: function () { var c = (G.chests || []).filter(function (c) { return !c.open; })[0]; if (c) openChest(c); return !!c; },
       petAnimal: petAnimalNear, warpSpawn: warpSpawn, warpTeammate: warpTeammate, toggleMute: toggleMute,
       dragonHit: function (d) { if (G.dragon) hitMob(G.dragon, d); return G.dragon ? G.dragon.hp : 0; },
