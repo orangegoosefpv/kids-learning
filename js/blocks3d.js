@@ -480,10 +480,32 @@
   }
 
   /* ---------- targeting ---------- */
-  function raycast(maxD) {
+  function raycastEye(maxD) { return raycastCore(maxD, false); }
+  function raycast(maxD) { return raycastCore(maxD, !!(G && G.third && camera)); }
+  function raycastCore(maxD, fromCam) {
     var p = G.player, cp = Math.cos(p.pitch);
     var dx = -Math.sin(p.yaw) * cp, dy = Math.sin(p.pitch), dz = -Math.cos(p.yaw) * cp;
     var ox = p.x, oy = p.y + EYE, oz = p.z;
+    if (fromCam) {
+      // cast from the 3rd-person camera through the crosshair toward the eye-ray aim point
+      var ex = ox, ey = oy, ez = oz;
+      ox = camera.position.x; oy = camera.position.y; oz = camera.position.z;
+      var fx = ex + dx * maxD, fy = ey + dy * maxD, fz = ez + dz * maxD;
+      var hitE = raycastCore(maxD, false);
+      if (hitE) {
+        // exact point where the eye ray enters the hit block, nudged just inside it
+        var tt = Infinity;
+        if (dx) tt = Math.min(tt, Math.max(((dx > 0 ? hitE.x : hitE.x + 1) - ex) / dx, 0));
+        if (dy) tt = Math.min(tt, Math.max(((dy > 0 ? hitE.y : hitE.y + 1) - ey) / dy, 0));
+        if (dz) tt = Math.min(tt, Math.max(((dz > 0 ? hitE.z : hitE.z + 1) - ez) / dz, 0));
+        if (!isFinite(tt)) tt = 0;
+        tt += 0.02;
+        fx = ex + dx * tt; fy = ey + dy * tt; fz = ez + dz * tt;
+      }
+      var vx = fx - ox, vy = fy - oy, vz = fz - oz, vl = Math.hypot(vx, vy, vz) || 1;
+      dx = vx / vl; dy = vy / vl; dz = vz / vl;
+      maxD = vl + 1.5;
+    }
     var x = Math.floor(ox), y = Math.floor(oy), z = Math.floor(oz);
     var sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1;
     var tdx = dx ? Math.abs(1 / dx) : Infinity, tdy = dy ? Math.abs(1 / dy) : Infinity, tdz = dz ? Math.abs(1 / dz) : Infinity;
@@ -1431,31 +1453,47 @@
     notify(G.third ? '🎥 Third-person view' : '🎥 First-person view');
     return G.third;
   }
+  function camSolid(x, y, z) {
+    var id = getB(Math.floor(x), Math.floor(y), Math.floor(z));
+    return solid(id);
+  }
   function updateCameraView(dt) {
     var p = G.player;
     var hx = p.x, hy = p.y + EYE, hz = p.z;
     if (!G.third) { camera.position.set(hx, hy, hz); G.camDist = 0; return; }
     var d = lookVec();
-    var back = G.tank ? 8 : 5.5, up = G.tank ? 1.6 : 0.9;
-    var minD = G.tank ? 4.6 : 2.6;
-    function camBlocked(s, lift) {
-      var cx = hx - d[0] * s, cy = hy - d[1] * s + up * (s / back) + lift, cz = hz - d[2] * s;
-      return solid(getB(Math.floor(cx), Math.floor(cy), Math.floor(cz))) || solid(getB(Math.floor(cx), Math.floor(cy + 0.3), Math.floor(cz)));
+    var back = G.tank ? 6.5 : 4.5, up = G.tank ? 1.6 : 1.4, side = G.tank ? 0 : 0.45;
+    // right vector (horizontal)
+    var rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    var ax = hx + rx * side, ay = hy + (G.tank ? 0 : 0.2), az = hz + rz * side;
+    var tx = ax - d[0] * back, ty = ay - d[1] * back + up, tz = az - d[2] * back;
+    // ray-step from shoulder anchor toward desired camera position
+    var vx = tx - ax, vy = ty - ay, vz = tz - az, len = Math.hypot(vx, vy, vz) || 1;
+    var allowed = len, steps = Math.ceil(len / 0.1);
+    for (var i = 1; i <= steps; i++) {
+      var f = i / steps;
+      if (camSolid(ax + vx * f, ay + vy * f, az + vz * f)) { allowed = Math.max(0.3, len * (i - 1) / steps - 0.35); break; }
     }
-    function camReach(lift) {
-      for (var s = 0.4; s <= back; s += 0.25) if (camBlocked(s, lift)) return Math.max(0.6, s - 0.35);
-      return back;
+    if (G.camLen == null || Math.abs(G.camLen - allowed) > 6) G.camLen = allowed;
+    if (allowed < G.camLen) G.camLen = allowed; // pull in immediately
+    else G.camLen += (allowed - G.camLen) * Math.min(1, (dt || 0.016) * 6); // ease back out
+    var k = G.camLen / len;
+    camera.position.set(ax + vx * k, ay + vy * k, az + vz * k);
+    G.camDist = G.camLen;
+    G.camClipped = allowed < len - 0.01;
+    if (side > 0 || up > 0) {
+      // look at the point the crosshair ray from the eyes hits (or far ahead) so aim matches the crosshair
+      var hit = raycastEye(40), far = 40;
+      var lx = hx + d[0] * far, ly = hy + d[1] * far, lz = hz + d[2] * far;
+      if (hit) {
+        var tt = Infinity;
+        if (d[0]) tt = Math.min(tt, Math.max(((d[0] > 0 ? hit.x : hit.x + 1) - hx) / d[0], 0));
+        if (d[1]) tt = Math.min(tt, Math.max(((d[1] > 0 ? hit.y : hit.y + 1) - hy) / d[1], 0));
+        if (d[2]) tt = Math.min(tt, Math.max(((d[2] > 0 ? hit.z : hit.z + 1) - hz) / d[2], 0));
+        if (isFinite(tt) && tt > 1.2) { tt += 0.02; lx = hx + d[0] * tt; ly = hy + d[1] * tt; lz = hz + d[2] * tt; }
+      }
+      camera.lookAt(lx, ly, lz);
     }
-    var dist = back, lift = 0, best = -1, bestLift = 0;
-    for (var L = 0; L <= 5; L += 0.5) {
-      var reach = camReach(L);
-      if (reach >= back - 0.01) { dist = back; lift = L; best = back; break; }
-      if (reach > best) { best = reach; bestLift = L; }
-    }
-    if (best < back - 0.01) { dist = Math.max(best, Math.min(minD, best)); lift = bestLift; if (best < minD) dist = best; }
-    G.camDist = dist;
-    camera.position.set(hx - d[0] * dist, hy - d[1] * dist + up * (dist / back) + lift, hz - d[2] * dist);
-    if (lift > 0.01) camera.lookAt(hx + d[0] * 12, hy + d[1] * 12, hz + d[2] * 12);
   }
   function updateAvatar(dt) {
     var p = G.player, a = G.avatar, t = G.tankMesh;
@@ -2901,7 +2939,7 @@
     var token = {}; start.token = token;
     loadThree().then(function () {
       if (start.token !== token) return;
-      G = { cmap: new Map(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
+      G = { cmap: new Map(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: true, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
       var sv = loadSave(), sp = spawnPoint();
       if (sv && sv.v === 3 && Array.isArray(sv.e)) for (var i = 0; i + 3 < sv.e.length; i += 4) { G.edits[sv.e[i] + ',' + sv.e[i + 1] + ',' + sv.e[i + 2]] = sv.e[i + 3]; }
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
@@ -2972,6 +3010,7 @@
       toggleView: function (v) { return toggleView(v); },
       slimes: function () { return G.slimes; },
       fireRocket: fireRocket, fireShell: fireShell, brainStrike: brainStrike, hitMob: hitMob, mobInFront: mobInFront,
+      cam: function () { var c = camera.position; return { x: c.x, y: c.y, z: c.z, dist: G.camDist, clipped: !!G.camClipped, block: getB(Math.floor(c.x), Math.floor(c.y), Math.floor(c.z)), held3: G.avatar ? { sword: G.avatar.sword.visible, wand: G.avatar.wand.visible, launcher: G.avatar.launcher.visible, block: G.avatar.block.visible, sel: G.avatarSel, armR: G.avatar.armR.rotation.x } : null }; },
       view: function () { return { third: !!G.third, tank: !!G.tank, avatar: !!(G.avatar && G.avatar.visible), tankVisible: !!(G.tankMesh && G.tankMesh.visible), held: !!(G.held && G.held.visible), rockets: G.rockets.length, camDist: G.camDist, kingRespawn: G.kingRespawn }; },
       frames: function () { return G ? G.frames || 0 : 0; },
       save: saveNow, heightAt: heightAt, biomeAt: biomeAt,
