@@ -47,8 +47,21 @@
     try { global.scrollTo(0, 0); } catch (e) { /* */ }
   }
 
+  function lockLandscape() {
+    try {
+      if (global.screen && screen.orientation && screen.orientation.lock) {
+        var lp = screen.orientation.lock('landscape');
+        if (lp && lp.catch) lp.catch(function () { /* not supported / not allowed */ });
+      }
+    } catch (e) { /* */ }
+  }
+  function unlockOrientation() {
+    try { if (global.screen && screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) { /* */ }
+  }
+
   function enter(el) {
     if (!el || isActive(el)) return Promise.resolve();
+    lockLandscape();
     track(el);
     if (canNative(el)) {
       var p;
@@ -61,6 +74,7 @@
   }
 
   function exit(el) {
+    unlockOrientation();
     var done = Promise.resolve();
     if (pseudoEl && (!el || pseudoEl === el)) { pseudoEl = null; sync(); }
     var ne = nativeEl();
@@ -75,7 +89,7 @@
 
   function toggle(el) { return isActive(el) ? exit(el) : enter(el); }
 
-  function onNativeChange() { sync(); }
+  function onNativeChange() { sync(); if (!nativeEl() && !pseudoEl) unlockOrientation(); }
   doc.addEventListener('fullscreenchange', onNativeChange);
   doc.addEventListener('webkitfullscreenchange', onNativeChange);
   // Esc leaves the pseudo-fullscreen (native fullscreen handles Esc itself).
