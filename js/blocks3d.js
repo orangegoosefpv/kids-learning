@@ -457,6 +457,48 @@
 
   /* ---------- actions ---------- */
   function addInv(id, n) { G.inv[id] = (G.inv[id] || 0) + n; renderHotbar(); }
+  /* BQ3D-8: hold-to-autofire + drag-to-aim on the primary touch button */
+  var fire8 = { id: null, x: 0, y: 0, t: 0 }, lastJumpTap = 0, jumpPid = null;
+  function fireCadence() {
+    if (!G) return 0.3;
+    var sel = HOTBAR[G.sel];
+    return (G.tank || sel === SWORD || sel === WAND || sel === ROCKET) ? 0.26 : 0.3;
+  }
+  function startFire(e) {
+    if (!G || G.paused) return;
+    fire8.id = e.pointerId; fire8.x = e.clientX; fire8.y = e.clientY; fire8.t = 0;
+    try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (err) {}
+    breakBlock();
+    G.shots8 = (G.shots8 || 0) + 1;
+    if (UI.btns) UI.btns.querySelector('.b3-break').classList.add('held');
+  }
+  function moveFire(e) {
+    if (fire8.id == null || e.pointerId !== fire8.id || !G || G.paused) return;
+    turn(e.clientX - fire8.x, e.clientY - fire8.y); fire8.x = e.clientX; fire8.y = e.clientY;
+  }
+  function endFire(e) {
+    if (fire8.id == null || (e && e.pointerId !== fire8.id)) return;
+    fire8.id = null;
+    if (UI && UI.btns) UI.btns.querySelector('.b3-break').classList.remove('held');
+  }
+  function updateFire8(dt) {
+    if (fire8.id == null || !G || G.paused) return;
+    fire8.t += dt;
+    var c = fireCadence();
+    while (fire8.t >= c) { fire8.t -= c; breakBlock(); G.shots8 = (G.shots8 || 0) + 1; }
+    updateFireLabel();
+  }
+  function updateFireLabel() {
+    if (!UI || !UI.btns || !G) return;
+    var b = UI.btns.querySelector('.b3-break'); if (!b) return;
+    var sel = HOTBAR[G.sel], ic = '⛏️', tx = 'Break';
+    if (G.tank) { ic = '💥'; tx = 'Fire'; }
+    else if (sel === SWORD) { ic = '⚔️'; tx = 'Attack'; }
+    else if (sel === WAND || sel === ROCKET) { ic = sel === WAND ? '⚡' : '🚀'; tx = 'Fire'; }
+    var key = ic + tx;
+    if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = ic + '<span>' + tx + '</span>'; }
+  }
+
   function breakBlock() {
     if (!G || G.paused) return;
     if (G.tank) { fireShell(); return; }
@@ -595,6 +637,22 @@
     var help = el('button', 'b3-icon', '❓'); help.setAttribute('aria-label', 'Help and menu'); UI.top.appendChild(help);
     var home = el('button', 'b3-icon', '🏠'); home.setAttribute('aria-label', 'Home'); UI.top.appendChild(home);
     root.appendChild(UI.top);
+    // BQ3D-8 declutter: one status pill + 3 buttons, everything else in the gear drawer
+    UI.pill = el('div', 'b3-pill'); UI.top.insertBefore(UI.pill, UI.top.firstChild);
+    UI.pill.appendChild(UI.clock); UI.pill.appendChild(UI.hearts);
+    UI.teamClock.style.display = 'none';
+    UI.gearBtn = el('button', 'b3-icon b3-gear', '⚙️'); UI.gearBtn.setAttribute('aria-label', 'Quick menu'); UI.top.appendChild(UI.gearBtn);
+    UI.gear = el('div', 'b3-gearpanel'); root.appendChild(UI.gear);
+    UI.gearWhere = el('div', 'b3-gearwhere', '🌲 Forest · 0, 0'); UI.gear.appendChild(UI.gearWhere);
+    [UI.dayBtn, UI.viewBtn, UI.muteBtn, help, home].forEach(function (b) { UI.gear.appendChild(b); });
+    UI.radarBtn = el('button', 'b3-icon b3-radarbtn', '🧭 Radar'); UI.gear.appendChild(UI.radarBtn);
+    UI.flyMenuBtn = el('button', 'b3-icon b3-flymenu', '🦋 Fly'); UI.gear.appendChild(UI.flyMenuBtn);
+    UI.tankBtn.style.display = 'none';
+    UI.where.style.display = 'none'; UI.flyTag.style.display = 'none';
+    UI.gearBtn.addEventListener('click', function () { UI.gear.classList.toggle('show'); syncGear(); });
+    UI.radarBtn.addEventListener('click', function () { UI.root.classList.toggle('b3-radar-on'); UI.root.classList.toggle('b3-radar-off'); syncGear(); });
+    UI.flyMenuBtn.addEventListener('click', function () { toggleFly(); syncGear(); });
+    UI.gear.addEventListener('click', function (e) { if (e.target.closest('button') && !e.target.closest('.b3-radarbtn') && !e.target.closest('.b3-flymenu') && !e.target.closest('.b3-day') && !e.target.closest('.b3-view') && !e.target.closest('.b3-mute')) UI.gear.classList.remove('show'); setTimeout(syncGear, 0); });
     help.addEventListener('click', function () { toggleMenu(); });
     UI.muteBtn.addEventListener('click', function () { toggleMute(); });
     UI.dboss.addEventListener('click', function (e) { if (e.target.closest('[data-dstrike]')) brainStrike(); });
@@ -650,12 +708,26 @@
     UI.btns.addEventListener('pointerdown', function (e) {
       var b = e.target.closest('[data-b]'); if (!b) return; e.preventDefault(); e.stopPropagation();
       var a = b.getAttribute('data-b');
-      if (a === 'break') breakBlock(); else if (a === 'place') placeBlock(); else if (a === 'fly') toggleFly();
+      if (a === 'break') { startFire(e); return; } else if (a === 'place') placeBlock(); else if (a === 'fly') toggleFly();
       else if (a === 'tank') toggleTank();
-      else if (a === 'jump') G.btnUp = true; else if (a === 'down') G.btnDown = true;
+      else if (a === 'jump') {
+        jumpPid = e.pointerId;
+        G.btnUp = true;
+        var now = performance.now();
+        if (now - lastJumpTap < 320) { toggleFly(); lastJumpTap = 0; } else lastJumpTap = now;
+      } else if (a === 'down') G.btnDown = true;
     });
-    var release = function () { if (G) { G.btnUp = false; G.btnDown = false; } };
-    UI.btns.addEventListener('pointerup', release); UI.btns.addEventListener('pointercancel', release); UI.btns.addEventListener('pointerleave', release);
+    var release = function (e) {
+      if (G) {
+        if (!e || e.pointerId === jumpPid || e.type !== 'pointerup' || true) { G.btnUp = false; G.btnDown = false; }
+      }
+      if (e) endFire(e);
+    };
+    UI.btns.addEventListener('pointerup', release); UI.btns.addEventListener('pointercancel', release);
+    UI.btns.addEventListener('pointermove', function (e) { moveFire(e); });
+    global.addEventListener('pointerup', function (e) { endFire(e); if (G && jumpPid != null && e.pointerId === jumpPid) { G.btnUp = false; G.btnDown = false; jumpPid = null; } });
+    global.addEventListener('pointercancel', function (e) { endFire(e); });
+    global.addEventListener('pointermove', function (e) { moveFire(e); });
     UI.menu = el('div', 'bq-lock b3-menu'); root.appendChild(UI.menu);
     UI.vault = el('div', 'bq-lock b3-vault'); root.appendChild(UI.vault);
     UI.lock = el('div', 'bq-lock b3-lock'); root.appendChild(UI.lock);
@@ -742,7 +814,7 @@
       if (e.pointerType === 'touch' || touch) {
         if (e.clientX - r.left < r.width * 0.42 && e.clientY - r.top > r.height * 0.35 && stick.id == null) {
           stick.id = e.pointerId; var sr = UI.stick.getBoundingClientRect(); stick.cx = sr.left + sr.width / 2; stick.cy = sr.top + sr.height / 2; moveStick(e);
-        } else if (look.id == null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; }
+        } else if (look.id == null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.sx = e.clientX; look.sy = e.clientY; look.t = performance.now(); look.moved = 0; look.right = e.clientX - r.left >= r.width * 0.42; }
       } else {
         if (document.pointerLockElement !== cv && !drag) { try { var pr = cv.requestPointerLock && cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (err) {} }
         drag = { x: e.clientX, y: e.clientY, moved: 0, btn: e.button };
@@ -772,14 +844,14 @@
   function onPointerMove(e) {
     if (!G) return;
     if (e.pointerId === stick.id) { moveStick(e); return; }
-    if (e.pointerId === look.id) { turn(e.clientX - look.x, e.clientY - look.y); look.x = e.clientX; look.y = e.clientY; return; }
+    if (e.pointerId === look.id) { turn(e.clientX - look.x, e.clientY - look.y); look.moved = (look.moved || 0) + Math.abs(e.clientX - look.x) + Math.abs(e.clientY - look.y); look.x = e.clientX; look.y = e.clientY; return; }
     if (drag && G && !G.paused && document.pointerLockElement !== renderer.domElement) {
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; turn(dx, dy);
     }
   }
   function onPointerUp(e) {
     if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; if (UI) UI.stick.firstChild.style.transform = ''; }
-    if (e.pointerId === look.id) look.id = null;
+    if (e.pointerId === look.id) { if (e.type === 'pointerup' && look.right && performance.now() - look.t < 200 && (look.moved || 0) < 10 && G && !G.paused) breakBlock(); look.id = null; }
     if (drag) {
       if (G && !G.paused && document.pointerLockElement !== renderer.domElement && drag.moved < 6 && e.target === renderer.domElement) { if (drag.btn === 2) placeBlock(); else breakBlock(); }
       drag = null;
@@ -838,7 +910,7 @@
     if (!G.paused && !lockShown()) {
       if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel();
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -1376,11 +1448,11 @@
   }
   function mkZombie(x, y, z) {
     var g = new THREE.Group();
-    var skin = new THREE.MeshBasicMaterial({ color: '#6fd15a' });
+    var skin = new THREE.MeshLambertMaterial({ color: '#6fd15a' });
     var head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), skin); head.position.y = 1.55; g.add(head);
     var eyeM = new THREE.MeshBasicMaterial({ color: '#ff2a2a' });
     [-1, 1].forEach(function (sd) { var e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.04), eyeM); e.position.set(sd * 0.12, 1.58, -0.26); g.add(e); });
-    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.3), new THREE.MeshBasicMaterial({ color: '#2fd0d0' })); torso.position.y = 0.95; g.add(torso);
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.3), new THREE.MeshLambertMaterial({ color: '#2fd0d0' })); torso.position.y = 0.95; g.add(torso);
     var armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.7), skin); armL.position.set(-0.38, 1.2, -0.4); g.add(armL);
     var armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.7), skin); armR.position.set(0.38, 1.2, -0.4); g.add(armR);
     var legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.6, 0.26), new THREE.MeshBasicMaterial({ color: '#3450b0' })); legL.geometry.translate(0, -0.3, 0); legL.position.set(-0.15, 0.6, 0); g.add(legL);
@@ -1417,7 +1489,7 @@
     if (G.invuln > 0) G.invuln -= dt;
     if (G.hp < 10) { G.regenT = (G.regenT || 0) + dt; if (G.regenT > 4) { G.regenT = 0; G.hp = Math.min(10, G.hp + 1); } }
     if (UI.hearts) {
-      var s = ''; for (var i = 0; i < 10; i++) s += i < G.hp ? '❤️' : '🖤';
+      var s = '❤️ ' + G.hp;
       if (UI.hearts.dataset.s !== s) { UI.hearts.dataset.s = s; UI.hearts.textContent = s; }
       UI.hearts.classList.toggle('hurt', G.invuln > 0.8);
     }
@@ -1906,6 +1978,7 @@
         var left = MP.role === 'host' ? (MP.team ? MP.team.left : TEAM_TIME) : (MP.teamLeft == null ? TEAM_TIME : MP.teamLeft);
         left = Math.max(0, Math.ceil(left));
         UI.teamClock.textContent = '⏱️ Team time ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+        if (UI.clock) UI.clock.textContent = '⏱️ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
       }
     }
     if (UI.mpPanel && UI.mpPanel.classList.contains('show')) { var sig = (MP ? MP.role + ':' + Object.keys(MP.players).map(function (k) { return k + MP.players[k].name; }).join(',') : 'none') + famSolo + (G.petKind || 0); if (sig !== UI.mpSig) { UI.mpSig = sig; renderMpPanel(); } }
@@ -2321,6 +2394,7 @@
     var x = Math.floor(G.player.x), z = Math.floor(G.player.z);
     var txt = biomeLabel(biomeAt(x, z)) + ' · ' + x + ', ' + z;
     if (UI.where.textContent !== txt) UI.where.textContent = txt;
+    if (UI.gearWhere && UI.gearWhere.textContent !== txt) UI.gearWhere.textContent = txt;
   }
 
   /* ---------- BQ3D-7: radar, warp, living world, animals, pet, chests, dragon, brain boost ---------- */
@@ -2719,6 +2793,27 @@
     updateClouds(dt); updateAnimals(dt); updatePet(dt); updateChests(dt); updateDragon(dt); updateBoost(dt);
     G.radarT = (G.radarT || 0) - dt;
     if (G.radarT <= 0) { G.radarT = 0.15; scanVaults(); drawRadar(); }
+    oneBossBar();
+  }
+
+  function oneBossBar() {
+    if (!UI || !UI.boss || !UI.dboss || !G) return;
+    var k = UI.boss.classList.contains('show'), d = UI.dboss.classList.contains('show');
+    if (k && d) {
+      var p = G.player;
+      var dk = G.king ? Math.hypot(p.x - G.king.x, p.y - G.king.y, p.z - G.king.z) : 1e9;
+      var dd = G.dragon ? Math.hypot(p.x - G.dragon.x, p.y - G.dragon.y, p.z - G.dragon.z) : 1e9;
+      if (dd < dk) UI.boss.classList.remove('show'); else UI.dboss.classList.remove('show');
+    }
+  }
+  function syncGear() {
+    if (!UI || !UI.gear) return;
+    UI.dayBtn.textContent = UI.dayBtn.textContent;
+    UI.muteBtn.textContent = G && G.muted ? '🔇 Sound' : '🔊 Sound';
+    var on = UI.root.classList.contains('b3-radar-on') || (!touch && !UI.root.classList.contains('b3-radar-off'));
+    UI.radarBtn.textContent = on ? '🧭 Radar On' : '🧭 Radar Off';
+    UI.flyMenuBtn.textContent = G && G.player.fly ? '🦋 Fly: On' : '🦋 Fly: Off';
+    UI.viewBtn.textContent = G && G.third ? '🎥 3rd View' : '🎥 1st View';
   }
 
   /* ---------- lifecycle ---------- */
@@ -2795,7 +2890,7 @@
   global.Blocks3D = {
     start: start, stop: stop, isActive: function () { return !!G; },
     _test: {
-      state: function () { return G; },
+      state: function () { return G; }, scene: function () { return scene; },
       get: function (x, y, z) { return getB(x, y, z); },
       setBlock: function (x, y, z, id) { setB(x, y, z, id); },
       target: function () { return raycast(6); },
@@ -2803,7 +2898,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
