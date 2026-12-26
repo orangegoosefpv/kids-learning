@@ -2851,3 +2851,19 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .b3-sw-27 { background: linear-gradient(160deg, #7ff0ff 55%, #6b4423 55%); }
 .b3-sw-28 { background: linear-gradient(#ff5a3a 25%, #3f7f3f 25%); }
 .b3-tankmode .b3-break span::after { content: ''; }
+/* BQ3D-4 */
+.b3-hearts { position: absolute; left: 10px; bottom: 86px; z-index: 6; font-size: 0.85rem; letter-spacing: 1px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.b3-hearts.hurt { filter: brightness(1.6); }
+.b3-hurt { position: absolute; inset: 0; pointer-events: none; background: rgba(255,0,0,0.28); opacity: 0; transition: opacity .15s; z-index: 5; }
+.b3-hurt.show { opacity: 1; }
+.b3-teamclock { background: rgba(8,16,32,.72); color: #fff; border-radius: 10px; padding: 4px 8px; font-weight: 700; font-size: .85rem; white-space: nowrap; }
+.b3-mppanel { display: none; position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.45); align-items: center; justify-content: center; }
+.b3-mppanel.show { display: flex; }
+.b3-mp-card, .b3-team-card { background: #fff8e8; color: #1d2a44; border-radius: 18px; padding: 16px 18px; width: min(420px, 92%); max-height: 86%; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+.b3-mp-btn, .b3-quiz-ch button { display: block; width: 100%; margin: 8px 0; padding: 10px; border: 0; border-radius: 12px; background: #3aa0ff; color: #fff; font-weight: 800; font-size: 1rem; }
+.b3-team { display: none; }
+.b3-team.show { display: flex; }
+.b3-quiz-q { font-size: 1.25rem; font-weight: 800; margin: 8px 0; }
+.b3-team-row { display: flex; justify-content: space-between; padding: 4px 0; }
+.b3-team-row.ok { color: #1b8a3a; }
+.b3-mp-code { width: 100%; padding: 8px; margin: 6px 0; font-size: 1rem; }

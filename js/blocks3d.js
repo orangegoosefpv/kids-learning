@@ -327,7 +327,7 @@
   function setB(x, y, z, id, record) {
     if (!inW(x, y, z)) return;
     G.world[idx(x, y, z)] = id;
-    if (record !== false) { G.edits[idx(x, y, z)] = id; G.dirty = true; }
+    if (record !== false) { G.edits[idx(x, y, z)] = id; G.dirty = true; noteEdit(idx(x, y, z), id); }
     rebuildAround(x, z);
   }
 
@@ -491,12 +491,12 @@
       var id = getB(bx, by, bz); if (id === AIR) continue;
       if (id === TNT && !(dx === 0 && dy === 0 && dz === 0)) { G.fuses.push({ x: bx, y: by, z: bz, t: 0.25 }); continue; }
       if (id === VAULT) { addInv(RAINBOW, 2); }
-      G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR;
+      G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR; noteEdit(idx(bx, by, bz), AIR);
       if (Math.random() < 0.35) burst(bx, by, bz, BLOCK_COL[id] || '#999', 2, 6);
     }
     rebuildAll(); G.dirty = true;
     burst(x, y, z, '#ffb13a', 18, 9); snd('boom');
-    if (G.slimes) G.slimes.slice().forEach(function (m) { if (Math.hypot(m.x - x - 0.5, m.y + m.size * 0.4 - y - 0.5, m.z - z - 0.5) < 5.5 + m.size * 0.5) hitMob(m, 12); });
+    allMobs().slice().forEach(function (m) { if (Math.hypot(m.x - x - 0.5, m.y + m.size * 0.4 - y - 0.5, m.z - z - 0.5) < 5.5 + m.size * 0.5) hitMob(m, 12); });
     G.shake = 0.5;
     var p = G.player, d = Math.hypot(p.x - x, p.y - y, p.z - z);
     if (d < 5) { p.vy += 6; }
@@ -570,6 +570,10 @@
     UI.dayBtn = el('button', 'b3-icon b3-day', '☀️'); UI.dayBtn.setAttribute('aria-label', 'Day / night'); UI.top.appendChild(UI.dayBtn);
     UI.viewBtn = el('button', 'b3-icon b3-view', '🎥'); UI.viewBtn.setAttribute('aria-label', 'Third-person view'); UI.top.appendChild(UI.viewBtn);
     UI.tankBtn = el('button', 'b3-icon b3-tank', '🛡️'); UI.tankBtn.setAttribute('aria-label', 'Tank'); UI.top.appendChild(UI.tankBtn);
+    UI.mpBtn = el('button', 'b3-icon b3-mp', '👥'); UI.mpBtn.setAttribute('aria-label', 'Family World'); UI.top.appendChild(UI.mpBtn);
+    UI.teamClock = el('div', 'b3-teamclock', '⏱️ Team time 10:00'); UI.teamClock.style.display = 'none'; UI.top.appendChild(UI.teamClock);
+    UI.hearts = el('div', 'b3-hearts', ''); root.appendChild(UI.hearts);
+    UI.hurt = el('div', 'b3-hurt'); root.appendChild(UI.hurt);
     UI.fsBtn = el('button', 'b3-icon b3-fs', '⛶'); UI.fsBtn.setAttribute('aria-label', 'Fullscreen'); UI.top.appendChild(UI.fsBtn);
     var help = el('button', 'b3-icon', '❓'); help.setAttribute('aria-label', 'Help and menu'); UI.top.appendChild(help);
     var home = el('button', 'b3-icon', '🏠'); home.setAttribute('aria-label', 'Home'); UI.top.appendChild(home);
@@ -578,6 +582,32 @@
     UI.dayBtn.addEventListener('click', function () { G.nightLock = G.nightLock === 2 ? 1 : 2; });
     UI.viewBtn.addEventListener('click', function () { toggleView(); });
     UI.tankBtn.addEventListener('click', function () { toggleTank(); });
+    UI.mpBtn.addEventListener('click', function () { UI.mpPanel.classList.add('show'); renderMpPanel(); });
+    UI.mpPanel = el('div', 'b3-mppanel'); root.appendChild(UI.mpPanel);
+    UI.team = el('div', 'bq-lock b3-team'); root.appendChild(UI.team);
+    UI.mpPanel.addEventListener('click', function (e) {
+      if (e.target.closest('[data-close]') || e.target === UI.mpPanel) { UI.mpPanel.classList.remove('show'); return; }
+      if (e.target.closest('[data-solo]')) { famPlaySolo(); return; }
+      if (e.target.closest('[data-rejoin]')) { famRejoin(); return; }
+      if (e.target.closest('[data-custom]')) {
+        var inp = UI.mpPanel.querySelector('.b3-mp-code'); var code = inp ? inp.value.replace(/[^a-z0-9]/gi, '').toLowerCase() : '';
+        if (code.length < 2) return;
+        famSolo = true; clearTimeout(famTimer); if (MP) mpLeave(true);
+        mpFamily(false, 'bq3d-room-' + code);
+        UI.mpPanel.classList.remove('show');
+      }
+    });
+    UI.team.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-tq]'); if (!b || !teamQ || teamQ.done) return;
+      var pick = teamQ.q.ch[+b.getAttribute('data-tq')];
+      if (pick === teamQ.q.a) {
+        teamQ.n++; teamQ.wrong = ''; snd('good');
+        if (teamQ.n >= TEAM_NEED) teamQ.done = true; else teamQ.q = quizQ();
+        if (MP && MP.role === 'host') teamProgress(0, teamQ.n);
+        else mpSend({ t: 'tqp', n: teamQ.n });
+        if (teamQ) renderTeam();
+      } else { teamQ.wrong = 'Almost! ' + (teamQ.q.hint || '') + ' Try again!'; renderTeam(); }
+    });
     if (global.KidsFS) KidsFS.bindButton(UI.fsBtn, root, function () { resize(); setTimeout(resize, 150); setTimeout(resize, 400); });
     home.addEventListener('click', function () { exitGame(); });
     UI.note = el('div', 'b3-note'); root.appendChild(UI.note);
@@ -785,7 +815,7 @@
     if (!G.paused && !lockShown()) {
       if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateCombat(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -793,6 +823,7 @@
     camera.rotation.set(p.pitch, p.yaw, 0);
     updateCameraView(dt);
     updateAvatar(dt);
+    mpTick(dt);
     if (G.shake > 0) { G.shake -= dt; camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; }
     var t = G.paused ? null : raycast(6);
     if (t) { G.hl.visible = true; G.hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); } else G.hl.visible = false;
@@ -895,6 +926,16 @@
   }
   function updateSlimes(dt) {
     var p = G.player;
+    if (MP && MP.role === 'client') {
+      for (var ci = G.slimes.length - 1; ci >= 0; ci--) {
+        var cm = G.slimes[ci];
+        if (cm.hp <= 0) { scene.remove(cm.g); if (cm.king) G.king = null; G.slimes.splice(ci, 1); continue; }
+        cm.g.position.set(cm.x, cm.y, cm.z);
+        if (cm.hurt > 0) { cm.hurt -= dt; cm.body.material.emissive = new THREE.Color('#ff2020'); } else cm.body.material.emissive = new THREE.Color('#000000');
+      }
+      if (UI.boss) { var kk = G.king, nr = kk && Math.hypot(p.x - kk.x, p.y - kk.y, p.z - kk.z) < 22; UI.boss.classList.toggle('show', !!nr); if (nr) UI.boss.querySelector('i').style.width = Math.max(0, kk.hp / kk.maxhp * 100) + '%'; }
+      return;
+    }
     for (var i = G.slimes.length - 1; i >= 0; i--) {
       var m = G.slimes[i];
       if (m.hp <= 0) {
@@ -950,7 +991,7 @@
     for (var d = 0.5; d < 40; d += 0.25) {
       var x = ox + dx * d, y = oy + dy * d, z = oz + dz * d;
       var s = null;
-      for (var i = 0; i < G.slimes.length; i++) { var m = G.slimes[i]; if (Math.hypot(x - m.x, y - (m.y + m.size * 0.4), z - m.z) < m.size * 0.65 + 0.2) { s = m; break; } }
+      var mobsW = allMobs(); for (var i = 0; i < mobsW.length; i++) { var m = mobsW[i]; if (Math.hypot(x - m.x, y - (m.y + m.size * 0.4), z - m.z) < m.size * 0.65 + 0.2) { s = m; break; } }
       if (s) { hitS = s; hx = x; hy = y; hz = z; break; }
       var id = inW(Math.floor(x), Math.floor(y), Math.floor(z)) ? getB(Math.floor(x), Math.floor(y), Math.floor(z)) : AIR;
       if (solid(id)) { hx = x; hy = y; hz = z; hitD = d; G.wandBlock = [Math.floor(x), Math.floor(y), Math.floor(z), id]; break; }
@@ -1023,7 +1064,7 @@
   function mobInFront(range, minDot) {
     var p = G.player, d = lookVec(), best = null, bs = -1;
     var ox = p.x, oy = p.y + EYE * 0.8, oz = p.z;
-    G.slimes.forEach(function (m) {
+    allMobs().forEach(function (m) {
       var mx = m.x - ox, my = m.y + m.size * 0.4 - oy, mz = m.z - oz, dist = Math.hypot(mx, my, mz);
       if (dist > range + m.size * 0.5) return;
       var dot = dist > 0.01 ? (mx * d[0] + my * d[1] + mz * d[2]) / dist : 1;
@@ -1034,8 +1075,9 @@
     return best;
   }
   function popup(x, y, z, text, color) { G.pops.push({ x: x, y: y, z: z, text: text, color: color || '#fff', t: 0.9 }); }
-  function hitMob(m, dmg) {
+  function hitMob(m, dmg, fromNet) {
     if (!m || m.hp <= 0) return;
+    if (!fromNet && MP && MP.role === 'client') { mpSend({ t: 'hit', id: m.nid, d: dmg }); if (m.zombie) m.mine = true; }
     m.hp -= dmg; m.hurt = 0.25; m.vy = Math.max(m.vy, 4.5);
     var p = G.player, dx = m.x - p.x, dz = m.z - p.z, d = Math.hypot(dx, dz) || 1;
     m.vx += dx / d * 4; m.vz += dz / d * 4;
@@ -1090,7 +1132,7 @@
         var bx = Math.floor(x) + dx, by = Math.floor(y) + dy, bz = Math.floor(z) + dz;
         if (!inW(bx, by, bz) || by < 1) continue;
         var id = getB(bx, by, bz); if (id === AIR || id === VAULT) continue;
-        G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR;
+        G.world[idx(bx, by, bz)] = AIR; G.edits[idx(bx, by, bz)] = AIR; noteEdit(idx(bx, by, bz), AIR);
         if (Math.random() < 0.3) burst(bx, by, bz, BLOCK_COL[id] || '#999', 2, 6);
       }
       rebuildAll(); G.dirty = true;
@@ -1098,7 +1140,7 @@
     burst(Math.floor(x), Math.floor(y), Math.floor(z), '#ffb13a', 16, 8);
     RB.forEach(function (c) { burst(Math.floor(x), Math.floor(y), Math.floor(z), c, 2, 7); });
     snd('boom'); G.shake = 0.4;
-    G.slimes.slice().forEach(function (m) { if (Math.hypot(m.x - x, m.y + m.size * 0.4 - y, m.z - z) < radius + m.size * 0.5) hitMob(m, dmg); });
+    allMobs().slice().forEach(function (m) { if (Math.hypot(m.x - x, m.y + m.size * 0.4 - y, m.z - z) < radius + m.size * 0.5) hitMob(m, dmg); });
   }
   function updateCombat(dt) {
     if (G.shellCool > 0) G.shellCool -= dt;
@@ -1109,7 +1151,7 @@
       r.smoke -= dt;
       if (r.smoke <= 0) { r.smoke = 0.05; burst(Math.floor(nx), Math.floor(ny), Math.floor(nz), r.kind === 'rocket' ? '#dddddd' : '#bbbbbb', 1, 0.5); }
       var hit = null;
-      for (var j = 0; j < G.slimes.length; j++) { var m = G.slimes[j]; if (Math.hypot(nx - m.x, ny - (m.y + m.size * 0.4), nz - m.z) < m.size * 0.7 + 0.3) { hit = m; break; } }
+      var mobsP = allMobs(); for (var j = 0; j < mobsP.length; j++) { var m = mobsP[j]; if (Math.hypot(nx - m.x, ny - (m.y + m.size * 0.4), nz - m.z) < m.size * 0.7 + 0.3) { hit = m; break; } }
       var bid = inW(Math.floor(nx), Math.floor(ny), Math.floor(nz)) ? getB(Math.floor(nx), Math.floor(ny), Math.floor(nz)) : AIR;
       var wall = solid(bid) || ny < 0 || !inW(Math.floor(nx), 1, Math.floor(nz));
       if (hit || wall || r.t <= 0) {
@@ -1286,6 +1328,644 @@
     if (G.held) G.held.visible = !G.third && !G.tank;
   }
 
+  /* ---------- BQ3D-4: zombies, hearts, Family World multiplayer, team quiz ---------- */
+  var MP = null, mpToken = 0, peerLoading = null;
+  var famSilent = false, famConnecting = false, famSolo = false, famTimer = null, famRunning = false;
+  var FAMILY3D_ID = 'bq3d-family-coray-world-1';
+  var TEAM_TIME = 600, TEAM_NEED = 3;
+  var mobSeq = 1, netApplying = false, netOut = [];
+  function myName() { return String(opts.playerName || 'Player').slice(0, 16); }
+  function myAv() { return String(opts.playerAvatar || '').slice(0, 4); }
+  function isNightNow() {
+    var t = G.nightLock === 2 ? 0.75 : G.nightLock === 1 ? 0.2 : G.dayT;
+    return t > 0.62 && t < 0.97;
+  }
+  function inCave() {
+    var p = G.player, h = heightAt(Math.floor(p.x), Math.floor(p.z));
+    if (p.y + 1 > h - 2) return false;
+    for (var y = Math.floor(p.y + 2); y < SY; y++) if (solid(getB(Math.floor(p.x), y, Math.floor(p.z)))) return true;
+    return false;
+  }
+  function mkZombie(x, y, z) {
+    var g = new THREE.Group();
+    var skin = new THREE.MeshBasicMaterial({ color: '#6fd15a' });
+    var head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), skin); head.position.y = 1.55; g.add(head);
+    var eyeM = new THREE.MeshBasicMaterial({ color: '#ff2a2a' });
+    [-1, 1].forEach(function (sd) { var e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 0.04), eyeM); e.position.set(sd * 0.12, 1.58, -0.26); g.add(e); });
+    var torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.3), new THREE.MeshBasicMaterial({ color: '#2fd0d0' })); torso.position.y = 0.95; g.add(torso);
+    var armL = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.7), skin); armL.position.set(-0.38, 1.2, -0.4); g.add(armL);
+    var armR = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.7), skin); armR.position.set(0.38, 1.2, -0.4); g.add(armR);
+    var legL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.6, 0.26), new THREE.MeshBasicMaterial({ color: '#3450b0' })); legL.geometry.translate(0, -0.3, 0); legL.position.set(-0.15, 0.6, 0); g.add(legL);
+    var legR = legL.clone(); legR.position.x = 0.15; g.add(legR);
+    g.position.set(x, y, z); scene.add(g);
+    return { zombie: true, nid: mobSeq++, g: g, body: torso, head: head, legL: legL, legR: legR, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, size: 1.6, hp: 8, maxhp: 8, hurt: 0, walk: Math.random() * 6, dir: 0, atk: 0 };
+  }
+  function removeZombieMesh(z) { if (z && z.g) scene.remove(z.g); }
+  function spawnZombieNear() {
+    var p = G.player, a = Math.random() * Math.PI * 2, d = 9 + Math.random() * 7;
+    var x = Math.max(2, Math.min(SX - 2, p.x + Math.cos(a) * d)), z = Math.max(2, Math.min(SZ - 2, p.z + Math.sin(a) * d));
+    var y = inCave() ? groundY(x, z, p.y + 1) : heightAt(Math.floor(x), Math.floor(z)) + 1;
+    if (y < 1) return;
+    G.zombies.push(mkZombie(x, y, z));
+  }
+  function nearestTarget(x, z) {
+    var best = { x: G.player.x, y: G.player.y, z: G.player.z, me: true }, bd = Math.hypot(G.player.x - x, G.player.z - z);
+    if (MP && MP.role === 'host') Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (!q.has) return; var d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; best = { x: q.x, y: q.y, z: q.z, q: q }; } });
+    return best;
+  }
+  function hurtPlayer(n) {
+    if (!G || G.hp <= 0) return;
+    if (G.invuln > 0) return;
+    G.hp = Math.max(0, G.hp - n); G.invuln = 1.2; G.regenT = 0;
+    snd('hit'); G.shake = 0.3;
+    if (UI.hurt) { UI.hurt.classList.add('show'); setTimeout(function () { if (UI && UI.hurt) UI.hurt.classList.remove('show'); }, 250); }
+    if (G.hp <= 0) {
+      var sp = spawnPoint(); G.player.x = sp.x; G.player.y = sp.y; G.player.z = sp.z; G.player.vx = G.player.vy = G.player.vz = 0;
+      G.hp = 10; G.invuln = 2;
+      notify('💫 You got dizzy! Back at spawn, blocks are safe.');
+    }
+  }
+  function updateHearts(dt) {
+    if (G.invuln > 0) G.invuln -= dt;
+    if (G.hp < 10) { G.regenT = (G.regenT || 0) + dt; if (G.regenT > 4) { G.regenT = 0; G.hp = Math.min(10, G.hp + 1); } }
+    if (UI.hearts) {
+      var s = ''; for (var i = 0; i < 10; i++) s += i < G.hp ? '❤️' : '🖤';
+      if (UI.hearts.dataset.s !== s) { UI.hearts.dataset.s = s; UI.hearts.textContent = s; }
+      UI.hearts.classList.toggle('hurt', G.invuln > 0.8);
+    }
+  }
+  function updateZombies(dt) {
+    if (!G.zombies) G.zombies = [];
+    var hostOrSolo = !(MP && MP.role === 'client');
+    if (hostOrSolo) {
+      var night = isNightNow(), cave = inCave();
+      G.zSpawnT = (G.zSpawnT || 3) - dt;
+      if ((night || cave) && G.zSpawnT <= 0) {
+        G.zSpawnT = 4;
+        if (G.zombies.length < 6) spawnZombieNear();
+      }
+      if (!night && !cave) {
+        for (var j = G.zombies.length - 1; j >= 0; j--) { removeZombieMesh(G.zombies[j]); G.zombies.splice(j, 1); }
+      }
+    }
+    var p = G.player;
+    for (var i = G.zombies.length - 1; i >= 0; i--) {
+      var z = G.zombies[i];
+      if (z.hp <= 0) {
+        removeZombieMesh(z); G.zombies.splice(i, 1);
+        burst(Math.floor(z.x), Math.floor(z.y + 1), Math.floor(z.z), '#ffe14a', 14, 6); burst(Math.floor(z.x), Math.floor(z.y + 1), Math.floor(z.z), '#5fae4a', 10, 5);
+        popup(z.x, z.y + 2.2, z.z, '⭐ Zombie popped!', '#ffe14a');
+        if (hostOrSolo || z.mine) { addInv(RAINBOW, 1); if (opts.onStars) opts.onStars(1); }
+        snd('good');
+        continue;
+      }
+      if (hostOrSolo) {
+        var tg = nearestTarget(z.x, z.z);
+        var dx = tg.x - z.x, dz = tg.z - z.z, d = Math.hypot(dx, dz) || 1;
+        z.dir = Math.atan2(dx, dz);
+        var sp = 2.2;
+        var nx = z.x + dx / d * sp * dt, nz = z.z + dz / d * sp * dt;
+        var fy = Math.floor(z.y + 0.2);
+        if (!solid(getB(Math.floor(nx), fy, Math.floor(z.z))) || !solid(getB(Math.floor(nx), fy + 1, Math.floor(z.z)))) {
+          if (solid(getB(Math.floor(nx), fy, Math.floor(z.z))) && !solid(getB(Math.floor(nx), fy + 1, Math.floor(z.z))) && !solid(getB(Math.floor(nx), fy + 2, Math.floor(z.z)))) { z.x = nx; z.y = fy + 1; }
+          else if (!solid(getB(Math.floor(nx), fy, Math.floor(z.z)))) z.x = nx;
+        }
+        if (!solid(getB(Math.floor(z.x), fy, Math.floor(nz)))) z.z = nz;
+        else if (!solid(getB(Math.floor(z.x), fy + 1, Math.floor(nz))) && !solid(getB(Math.floor(z.x), fy + 2, Math.floor(nz)))) { z.z = nz; z.y = fy + 1; }
+        z.vy -= 18 * dt; z.y += z.vy * dt;
+        var gy = groundY(z.x, z.z, z.y + 0.6);
+        if (z.y < gy) { z.y = gy; z.vy = 0; }
+        // bump local player
+        if (Math.hypot(p.x - z.x, p.z - z.z) < 1.0 && Math.abs(p.y - z.y) < 1.8) {
+          if (G.invuln <= 0) { hurtPlayer(1); p.vx += (p.x - z.x) * 5; p.vz += (p.z - z.z) * 5; }
+        }
+        if (tg.q && Math.hypot(tg.q.x - z.x, tg.q.z - z.z) < 1.0 && Math.abs(tg.q.y - z.y) < 1.8) {
+          if (!(tg.q.hurtCd > 0)) { tg.q.hurtCd = 1.2; sendC(tg.q.conn, { t: 'hurt', n: 1 }); }
+        }
+      } else {
+        var k = Math.min(1, dt * 10);
+        z.x += ((z.tx == null ? z.x : z.tx) - z.x) * k; z.y += ((z.ty == null ? z.y : z.ty) - z.y) * k; z.z += ((z.tz == null ? z.z : z.tz) - z.z) * k;
+        if (Math.hypot(p.x - z.x, p.z - z.z) < 1.0 && Math.abs(p.y - z.y) < 1.8 && G.invuln <= 0) { hurtPlayer(1); p.vx += (p.x - z.x) * 5; p.vz += (p.z - z.z) * 5; }
+      }
+      z.walk += dt * 7;
+      z.legL.rotation.x = Math.sin(z.walk) * 0.6; z.legR.rotation.x = -Math.sin(z.walk) * 0.6;
+      z.g.position.set(z.x, z.y, z.z);
+      z.g.rotation.y = z.dir || 0;
+      if (z.hurt > 0) { z.hurt -= dt; z.body.material.emissive = new THREE.Color('#ff2020'); z.head.material.emissive = new THREE.Color('#ff2020'); }
+      else { z.body.material.emissive = new THREE.Color('#000000'); z.head.material.emissive = new THREE.Color('#000000'); }
+    }
+    if (MP && MP.role === 'host') Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.hurtCd > 0) q.hurtCd -= dt; });
+  }
+  function allMobs() { return (G.slimes || []).concat(G.zombies || []); }
+
+  /* remote edits */
+  function noteEdit(i, id) {
+    if (netApplying || !MP) return;
+    netOut.push(i, id);
+  }
+  function flushEdits() {
+    if (!MP || !netOut.length) return;
+    var list = netOut; netOut = [];
+    for (var k = 0; k < list.length; k += 800) {
+      var chunk = list.slice(k, k + 800);
+      if (MP.role === 'host') mpBroadcast({ t: 'e', l: chunk });
+      else mpSend({ t: 'e', l: chunk });
+    }
+  }
+  function applyEdits(l) {
+    if (!Array.isArray(l)) return;
+    netApplying = true;
+    for (var i = 0; i + 1 < l.length; i += 2) {
+      var ix = l[i] | 0, id = l[i + 1] | 0;
+      if (ix < 0 || ix >= G.world.length) continue;
+      G.world[ix] = id; G.edits[ix] = id;
+    }
+    netApplying = false;
+    rebuildAll(); G.dirty = true;
+  }
+  function worldEditList() { var e = []; for (var k in G.edits) e.push(+k, G.edits[k]); return e; }
+
+  /* networking */
+  function PeerCtor() { return global.Peer || (global.peerjs && global.peerjs.Peer) || null; }
+  function loadPeerLib() {
+    if (PeerCtor()) return Promise.resolve(PeerCtor());
+    if (peerLoading) return peerLoading;
+    var srcs = ['https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'];
+    peerLoading = new Promise(function (res, rej) {
+      var i = 0;
+      function next() {
+        if (i >= srcs.length) { peerLoading = null; rej(new Error('cdn')); return; }
+        var s = document.createElement('script'); s.src = srcs[i++]; s.async = true;
+        s.onload = function () { if (PeerCtor()) res(PeerCtor()); else next(); };
+        s.onerror = function () { next(); };
+        document.head.appendChild(s);
+      }
+      next();
+    });
+    return peerLoading;
+  }
+  function peerOpts() {
+    var o = { debug: 0, pingInterval: 5000, config: { iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.relay.metered.ca:80' },
+      { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
+      { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+    ] } };
+    try {
+      var q = new URLSearchParams(global.location.search).get('peerhost');
+      if (q && /^(localhost|127\.0\.0\.1):\d{2,5}$/.test(q)) { var hp = q.split(':'); o.host = hp[0]; o.port = +hp[1]; o.path = '/'; o.secure = false; }
+    } catch (e) {}
+    return o;
+  }
+  function sendC(conn, msg) {
+    if (!conn) return;
+    if (conn.open) { try { conn.send(msg); } catch (e) {} return; }
+    if (!conn._bqQ) {
+      conn._bqQ = [];
+      conn.on('open', function () { var q = conn._bqQ || []; conn._bqQ = null; for (var i = 0; i < q.length; i++) { try { if (conn.open) conn.send(q[i]); } catch (e) {} } });
+    }
+    if (conn._bqQ.length < 60) conn._bqQ.push(msg);
+  }
+  function mpSend(msg) { if (MP && MP.role === 'client') sendC(MP.conn, msg); }
+  function mpBroadcast(msg, except) { if (MP && MP.role === 'host') Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q !== except) sendC(q.conn, msg); }); }
+  function mpCount() { return MP ? 1 + Object.keys(MP.players).length : 0; }
+  function famSoloParam() { try { return new URLSearchParams(global.location.search).get('solo') === '1'; } catch (e) { return false; } }
+  function famWanted() { return famRunning && !famSolo && !famSoloParam() && !!G; }
+  function famSchedule(ms) { clearTimeout(famTimer); if (!famWanted()) return; famTimer = setTimeout(famAuto, ms == null ? 300 : ms); }
+  function famAuto() {
+    if (!famWanted() || MP || famConnecting) return;
+    if (lockShown()) { famSchedule(1500); return; }
+    mpFamily(true);
+  }
+  function famFail() { famConnecting = false; if (famWanted()) famSchedule(6000 + Math.random() * 3000); }
+  function famRetryLater() { if (famWanted()) famSchedule(1500 + Math.random() * 1500); }
+  function famPlaySolo() {
+    famSolo = true; clearTimeout(famTimer); mpToken++; famConnecting = false;
+    if (MP) mpLeave(true);
+    notify('🏠 Playing solo. Tap 👥 to rejoin the Family World.');
+    renderMpPanel();
+  }
+  function famRejoin() { famSolo = false; famSchedule(50); renderMpPanel(); }
+  function familyId() { return MP.customId || FAMILY3D_ID; }
+  function mpFamily(silent, customId) {
+    if (MP || !G || lockShown()) return;
+    var tok = ++mpToken, rounds = 0;
+    var targetId = customId || FAMILY3D_ID;
+    famSilent = !!silent; famConnecting = true;
+    loadPeerLib().then(function () { if (tok !== mpToken || !G) return; tryJoin(); }).catch(function () { if (tok === mpToken) famFail(); });
+    function alive() { return tok === mpToken && !!G && !MP; }
+    function tryJoin() {
+      if (!alive()) return;
+      rounds++;
+      if (rounds > 5) { famFail(); return; }
+      var peer, conn = null, done = false, over = false, to = null;
+      try { peer = new Peer(peerOpts()); } catch (e) { famFail(); return; }
+      function cleanup() { clearTimeout(to); try { peer.destroy(); } catch (e) {} }
+      function next(fn, ms) { if (over) return; over = true; cleanup(); setTimeout(fn, ms || 0); }
+      to = setTimeout(function () { if (!done) next(tryHost, 100); }, 2500);
+      peer.on('open', function () {
+        if (over || !alive()) { if (!over) { over = true; cleanup(); } return; }
+        conn = peer.connect(targetId, { reliable: true, serialization: 'json' });
+        conn.on('open', function () { sendC(conn, { t: 'hi', n: myName(), a: myAv() }); });
+        conn.on('data', function (d) {
+          if (!d || typeof d !== 'object' || (over && !done)) return;
+          if (done) { if (MP && MP.conn === conn) mpClientRecv(d); return; }
+          if (d.t === 'w') { if (!alive() || lockShown()) { over = true; cleanup(); return; } done = true; over = true; clearTimeout(to); mpStartClient(peer, conn, d, targetId); }
+          else if (d.t === 'full') { over = true; cleanup(); famFail(); }
+        });
+        conn.on('close', function () { if (!done) next(tryJoin, 700); else if (MP && MP.conn === conn) mpClientLost(); });
+      });
+      peer.on('error', function (err) {
+        var t = err && err.type;
+        if (done) { if (MP && MP.peer === peer && t !== 'peer-unavailable') return; return; }
+        if (over) return;
+        if (t === 'peer-unavailable') next(tryHost, 50);
+        else if (t === 'unavailable-id') next(tryJoin, 300);
+        else next(function () { famFail(); });
+      });
+    }
+    function tryHost() {
+      if (!alive()) return;
+      var peer, opened = false, dead = false, to = null;
+      try { peer = new Peer(targetId, peerOpts()); } catch (e) { famFail(); return; }
+      to = setTimeout(function () { if (!opened) { dead = true; try { peer.destroy(); } catch (e) {} if (tok === mpToken) famFail(); } }, 20000);
+      peer.on('open', function () {
+        if (dead) return; opened = true; clearTimeout(to);
+        if (!alive()) { try { peer.destroy(); } catch (e) {} return; }
+        MP = { role: 'host', peer: peer, players: {}, myId: 0, family: !customId, customId: customId || null, team: { left: TEAM_TIME, quiz: false, prog: {} }, snapT: 0, sendT: 0 };
+        peer.on('connection', mpOnConn);
+        famConnecting = false;
+        updateMpHud();
+      });
+      peer.on('error', function (err) {
+        var t = err && err.type;
+        if (opened || dead) return;
+        dead = true; clearTimeout(to); try { peer.destroy(); } catch (e) {}
+        if (t === 'unavailable-id') setTimeout(tryJoin, 400 + Math.random() * 600); else if (tok === mpToken) famFail();
+      });
+      peer.on('disconnected', function () { setTimeout(function () { try { if (MP && MP.peer === peer && !peer.destroyed) peer.reconnect(); } catch (e) {} }, 1500); });
+    }
+  }
+  function mpOnConn(conn) {
+    if (!MP || MP.role !== 'host') { try { conn.close(); } catch (e) {} return; }
+    conn.on('data', function (d) { mpHostRecv(conn, d); });
+    conn.on('close', function () { mpDropConn(conn); });
+    conn.on('error', function () { mpDropConn(conn); });
+  }
+  function rosterRows() {
+    var a = [[0, myName(), myAv()]];
+    Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; a.push([q.id, q.name, q.av]); });
+    return a;
+  }
+  function mpHostRecv(conn, d) {
+    if (!MP || MP.role !== 'host' || !G || !d || typeof d !== 'object') return;
+    var q = conn._bqId != null ? MP.players[conn._bqId] : null;
+    if (d.t === 'hi') {
+      if (q) return;
+      if (mpCount() >= 4) { sendC(conn, { t: 'full' }); return; }
+      var id = 1; while (MP.players[id]) id++;
+      conn._bqId = id;
+      q = MP.players[id] = { id: id, name: String(d.n || 'Friend').slice(0, 16), av: String(d.a || '').slice(0, 4), conn: conn, has: false, x: 0, y: 0, z: 0, yaw: 0, fly: false, tank: false, moving: false };
+      sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT });
+      var e = worldEditList();
+      for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
+      sendC(conn, { t: 'r' });
+      mpBroadcast({ t: 'ro', l: rosterRows() });
+      notify('👋 ' + q.name + ' joined the 3D Family World!');
+      updateMpHud();
+      return;
+    }
+    if (!q) return;
+    q.seen = performance.now();
+    if (d.t === 'p' && Array.isArray(d.r)) setRemoteRow(q, d.r);
+    else if (d.t === 'e' && Array.isArray(d.l)) { applyEdits(d.l); mpBroadcast({ t: 'e', l: d.l }, q); }
+    else if (d.t === 'hit') {
+      var m = findMob(d.id | 0);
+      if (m) { var before = m.hp; hitMob(m, Math.max(1, Math.min(15, d.d | 0)), true); if (m.zombie) m.mine = false; }
+    }
+    else if (d.t === 'tqp') teamProgress(q.id, d.n | 0);
+    else if (d.t === 'bye') mpDropConn(conn);
+  }
+  function mpDropConn(conn) {
+    if (!MP || MP.role !== 'host' || conn._bqId == null) return;
+    var q = MP.players[conn._bqId]; if (!q || q.conn !== conn) return;
+    delete MP.players[conn._bqId];
+    removeRemoteMesh(q);
+    if (MP.team) { delete MP.team.prog[q.id]; if (MP.team.quiz) setTimeout(teamCheckDone, 0); }
+    mpBroadcast({ t: 'ro', l: rosterRows() });
+    updateMpHud();
+  }
+  function findMob(id) {
+    var all = allMobs();
+    for (var i = 0; i < all.length; i++) if (all[i].nid === id) return all[i];
+    return null;
+  }
+  function setRemoteRow(q, r) {
+    q.x = +r[1] || 0; q.y = +r[2] || 0; q.z = +r[3] || 0; q.yaw = +r[4] || 0; q.pitch = +r[5] || 0;
+    q.fly = !!r[6]; q.tank = !!r[7]; q.moving = !!r[8]; q.sel = r[9] | 0; q.has = true;
+  }
+  function myRow() {
+    var p = G.player;
+    return [MP.myId, Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100, Math.round(p.yaw * 100) / 100, Math.round(p.pitch * 100) / 100, p.fly ? 1 : 0, G.tank ? 1 : 0, Math.hypot(p.vx, p.vz) > 0.5 ? 1 : 0, G.sel | 0];
+  }
+  function mpStartClient(peer, conn, w, targetId) {
+    MP = { role: 'client', peer: peer, conn: conn, players: {}, myId: w.you | 0, family: targetId === FAMILY3D_ID, teamLeft: TEAM_TIME, lastHost: performance.now(), sendT: 0 };
+    MP.players[0] = { id: 0, name: String(w.host || 'Host').slice(0, 16), av: '', has: false, x: 0, y: 0, z: 0 };
+    if (typeof w.dayT === 'number') G.dayT = w.dayT;
+    if (w.night != null) G.nightLock = w.night | 0;
+    famConnecting = false;
+    conn.on('close', function () { if (MP && MP.conn === conn) mpClientLost(); });
+    updateMpHud();
+  }
+  function mpClientRecv(d) {
+    if (!MP || MP.role !== 'client' || !G || !d) return;
+    MP.lastHost = performance.now();
+    if (d.t === 'e') applyEdits(d.l);
+    else if (d.t === 'r') { notify('👨‍👩‍👧‍👦 Joined 3D Family World!'); updateMpHud(); }
+    else if (d.t === 'ro' && Array.isArray(d.l)) {
+      var keep = {};
+      d.l.forEach(function (r) {
+        var pid = r[0] | 0; if (pid === MP.myId) return; keep[pid] = 1;
+        var q = MP.players[pid]; if (!q) q = MP.players[pid] = { id: pid, name: '', av: '', has: false, x: 0, y: 0, z: 0 };
+        q.name = String(r[1] || 'Friend').slice(0, 16); q.av = String(r[2] || '').slice(0, 4);
+      });
+      Object.keys(MP.players).forEach(function (k) { if (!keep[k]) { removeRemoteMesh(MP.players[k]); delete MP.players[k]; } });
+      updateMpHud();
+    }
+    else if (d.t === 's') {
+      if (typeof d.dayT === 'number') G.dayT = d.dayT;
+      if (d.night != null) G.nightLock = d.night | 0;
+      if (typeof d.tt === 'number') MP.teamLeft = d.tt;
+      if (d.qb && !(UI.team && UI.team.classList.contains('show'))) teamShowQuiz(true);
+      if (Array.isArray(d.p)) d.p.forEach(function (r) {
+        var pid = r[0] | 0; if (pid === MP.myId) return;
+        var q = MP.players[pid]; if (!q) q = MP.players[pid] = { id: pid, name: 'Friend', av: '', has: false };
+        setRemoteRow(q, r);
+      });
+      if (Array.isArray(d.m)) syncMobs(d.m);
+      if (Array.isArray(d.z)) syncZombies(d.z);
+    }
+    else if (d.t === 'hurt') hurtPlayer(Math.max(1, Math.min(3, d.n | 0)));
+    else if (d.t === 'tq') {
+      teamView.list = Array.isArray(d.l) ? d.l.map(function (r) { return { id: r[0] | 0, name: String(r[1] || ''), av: String(r[2] || ''), n: r[3] | 0 }; }) : [];
+      if (d.on) { if (!(UI.team && UI.team.classList.contains('show'))) teamShowQuiz(true); else renderTeam(); }
+    }
+    else if (d.t === 'tqd') { MP.teamLeft = d.left | 0; if (UI.team && UI.team.classList.contains('show')) teamFinish(); }
+    else if (d.t === 'end') mpClientLost();
+  }
+  function syncMobs(rows) {
+    var seen = {};
+    rows.forEach(function (r) {
+      var id = r[0] | 0; seen[id] = 1;
+      var m = null;
+      for (var i = 0; i < G.slimes.length; i++) if (G.slimes[i].nid === id) m = G.slimes[i];
+      if (!m) { m = mkSlime(+r[2], +r[3], +r[4], !!r[1]); m.nid = id; G.slimes.push(m); if (r[1]) G.king = m; }
+      m.x = +r[2]; m.y = +r[3]; m.z = +r[4]; m.hp = r[5]; m.maxhp = r[6] || m.maxhp;
+      if (r[7]) m.hurt = Math.max(m.hurt, 0.15);
+      m.g.position.set(m.x, m.y, m.z);
+    });
+    for (var j = G.slimes.length - 1; j >= 0; j--) {
+      var s = G.slimes[j];
+      if (!seen[s.nid]) { scene.remove(s.g); if (s.king) G.king = null; G.slimes.splice(j, 1); }
+    }
+  }
+  function syncZombies(rows) {
+    if (!G.zombies) G.zombies = [];
+    var seen = {};
+    rows.forEach(function (r) {
+      var id = r[0] | 0; seen[id] = 1;
+      var z = null;
+      for (var i = 0; i < G.zombies.length; i++) if (G.zombies[i].nid === id) z = G.zombies[i];
+      if (!z) { z = mkZombie(+r[1], +r[2], +r[3]); z.nid = id; G.zombies.push(z); }
+      z.tx = +r[1]; z.ty = +r[2]; z.tz = +r[3]; z.hp = r[4]; z.dir = +r[5] || 0;
+      if (r[6]) z.hurt = Math.max(z.hurt, 0.15);
+    });
+    for (var j = G.zombies.length - 1; j >= 0; j--) if (!seen[G.zombies[j].nid]) { removeZombieMesh(G.zombies[j]); G.zombies.splice(j, 1); }
+  }
+  function mpClientLost() {
+    if (!MP || MP.role !== 'client') return;
+    var m = MP; MP = null; mpToken++;
+    try { m.conn.close(); } catch (e) {}
+    try { m.peer.destroy(); } catch (e) {}
+    Object.keys(m.players).forEach(function (k) { removeRemoteMesh(m.players[k]); });
+    if (UI.team && UI.team.classList.contains('show')) { UI.team.classList.remove('show'); G.paused = false; }
+    if (m.family && famWanted()) { notify('📡 Reconnecting to the 3D Family World…'); famRetryLater(); }
+    updateMpHud();
+  }
+  function mpLeave(silent) {
+    if (!MP) return;
+    var m = MP; MP = null; mpToken++;
+    if (m.role === 'host') {
+      Object.keys(m.players).forEach(function (k) { sendC(m.players[k].conn, { t: 'end' }); removeRemoteMesh(m.players[k]); });
+      setTimeout(function () { Object.keys(m.players).forEach(function (k) { try { m.players[k].conn.close(); } catch (e) {} }); try { m.peer.destroy(); } catch (e) {} }, 300);
+    } else {
+      sendC(m.conn, { t: 'bye' });
+      Object.keys(m.players).forEach(function (k) { removeRemoteMesh(m.players[k]); });
+      setTimeout(function () { try { m.conn.close(); } catch (e) {} try { m.peer.destroy(); } catch (e) {} }, 250);
+    }
+    if (UI.team && UI.team.classList.contains('show')) { UI.team.classList.remove('show'); if (G) G.paused = false; }
+    updateMpHud();
+  }
+  function mpShutdown() {
+    famRunning = false; clearTimeout(famTimer); famConnecting = false; mpToken++;
+    if (MP) mpLeave(true);
+  }
+
+  /* remote avatars */
+  function makeNametag(text) {
+    var c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    var x = c.getContext('2d');
+    x.fillStyle = 'rgba(10,20,40,0.72)'; x.fillRect(8, 8, 240, 48);
+    x.strokeStyle = '#ffe14a'; x.lineWidth = 4; x.strokeRect(8, 8, 240, 48);
+    x.fillStyle = '#ffffff'; x.font = 'bold 30px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText(String(text || 'Friend').slice(0, 14), 128, 34);
+    var tex = new THREE.CanvasTexture(c);
+    var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+    sp.scale.set(2.2, 0.55, 1);
+    return sp;
+  }
+  function makeRemoteAvatar() {
+    var a = new THREE.Group();
+    var skin = '#f1c27d', shirt = '#e07a2f', pants = '#3b3f8f';
+    var head = box(0.5, 0.5, 0.5, skin); head.position.y = 1.5; a.add(head);
+    var hair = box(0.54, 0.16, 0.54, '#3a2414'); hair.position.y = 1.72; a.add(hair);
+    [-1, 1].forEach(function (sd) { var e = box(0.09, 0.1, 0.04, '#1a1a2a'); e.position.set(sd * 0.12, 1.52, -0.26); a.add(e); });
+    var torso = box(0.55, 0.7, 0.3, shirt); torso.position.y = 0.9; a.add(torso);
+    a.armL = box(0.2, 0.65, 0.22, shirt); a.armL.geometry.translate(0, -0.28, 0); a.armL.position.set(-0.38, 1.22, 0); a.add(a.armL);
+    a.armR = box(0.2, 0.65, 0.22, shirt); a.armR.geometry.translate(0, -0.28, 0); a.armR.position.set(0.38, 1.22, 0); a.add(a.armR);
+    a.legL = box(0.24, 0.6, 0.26, pants); a.legL.geometry.translate(0, -0.3, 0); a.legL.position.set(-0.15, 0.6, 0); a.add(a.legL);
+    a.legR = box(0.24, 0.6, 0.26, pants); a.legR.geometry.translate(0, -0.3, 0); a.legR.position.set(0.15, 0.6, 0); a.add(a.legR);
+    a.wings = new THREE.Group();
+    [-1, 1].forEach(function (sd) {
+      var w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.05), new THREE.MeshBasicMaterial({ color: '#b8f4ff', transparent: true, opacity: 0.85 }));
+      w.position.set(sd * 0.65, 1.15, 0.2); w.rotation.z = sd * 0.3; a.wings.add(w);
+    });
+    a.add(a.wings);
+    a.tank = new THREE.Group();
+    var hull = box(2.2, 0.7, 3.0, '#2f6b3a'); hull.position.y = 0.75; a.tank.add(hull);
+    var trim = box(2.3, 0.15, 3.1, '#39d0d8', true); trim.position.y = 1.12; a.tank.add(trim);
+    [-1, 1].forEach(function (sd) { var tr = box(0.5, 0.7, 3.3, '#2a2a2a'); tr.position.set(sd * 1.3, 0.35, 0); a.tank.add(tr); });
+    var tur = box(1.4, 0.6, 1.5, '#3d8a4a'); tur.position.y = 1.5; a.tank.add(tur);
+    var bar = box(0.28, 0.28, 2.2, '#444a55'); bar.position.set(0, 1.55, -1.6); a.tank.add(bar);
+    a.add(a.tank);
+    a.tag = makeNametag('Friend'); a.tag.position.y = 2.35; a.add(a.tag);
+    scene.add(a);
+    return a;
+  }
+  function removeRemoteMesh(q) { if (q && q.mesh) { scene.remove(q.mesh); q.mesh = null; } }
+  function updateRemotes(dt) {
+    if (!MP) return;
+    Object.keys(MP.players).forEach(function (k) {
+      var q = MP.players[k];
+      if (!q.has) { if (q.mesh) q.mesh.visible = false; return; }
+      if (!q.mesh) { q.mesh = makeRemoteAvatar(); q.tagName = ''; }
+      var a = q.mesh; a.visible = true;
+      a.position.set(q.x, q.y, q.z); a.rotation.y = q.yaw || 0;
+      var label = (q.av ? q.av + ' ' : '') + (q.name || 'Friend');
+      if (q.tagName !== label) { q.tagName = label; a.remove(a.tag); a.tag = makeNametag(label); a.tag.position.y = q.tank ? 2.8 : 2.35; a.add(a.tag); }
+      a.tank.visible = !!q.tank;
+      a.wings.visible = !!q.fly && !q.tank;
+      [a.armL, a.armR, a.legL, a.legR].forEach(function (m) { m.visible = !q.tank; });
+      a.children.forEach(function (c) { if (c !== a.tank && c !== a.tag && c !== a.wings) c.visible = !q.tank; });
+      if (q.moving) q.walk = (q.walk || 0) + dt * 10; 
+      var amp = q.moving ? 0.7 : 0;
+      a.legL.rotation.x = Math.sin(q.walk || 0) * amp; a.legR.rotation.x = -Math.sin(q.walk || 0) * amp;
+      a.armL.rotation.x = -Math.sin(q.walk || 0) * amp; a.armR.rotation.x = Math.sin(q.walk || 0) * amp;
+    });
+  }
+
+  function mobSnapshot() {
+    var m = [], z = [];
+    (G.slimes || []).forEach(function (s) { if (!s.nid) s.nid = mobSeq++; m.push([s.nid, s.king ? 1 : 0, r2(s.x), r2(s.y), r2(s.z), s.hp, s.maxhp, s.hurt > 0 ? 1 : 0]); });
+    (G.zombies || []).forEach(function (s) { if (!s.nid) s.nid = mobSeq++; z.push([s.nid, r2(s.x), r2(s.y), r2(s.z), s.hp, r2(s.dir || 0), s.hurt > 0 ? 1 : 0]); });
+    return { m: m, z: z };
+  }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function mpTick(dt) {
+    if (!G) return;
+    if (!MP) { updateMpHud(); return; }
+    flushEdits();
+    if (MP.role === 'host') {
+      teamTick(dt);
+      var nowMs = performance.now();
+      Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.seen && nowMs - q.seen > 4000) mpDropConn(q.conn); });
+      if ((MP.snapT -= dt) <= 0) {
+        MP.snapT = 1 / 10;
+        var rows = [myRow()];
+        Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.has) rows.push([q.id, r2(q.x), r2(q.y), r2(q.z), r2(q.yaw), r2(q.pitch || 0), q.fly ? 1 : 0, q.tank ? 1 : 0, q.moving ? 1 : 0, q.sel | 0]); });
+        var ms = mobSnapshot();
+        mpBroadcast({ t: 's', p: rows, m: ms.m, z: ms.z, dayT: G.dayT, night: G.nightLock || 0, tt: Math.ceil(MP.team ? MP.team.left : TEAM_TIME), qb: MP.team && MP.team.quiz ? 1 : 0 });
+      }
+    } else {
+      if ((MP.sendT -= dt) <= 0) { MP.sendT = 1 / 12; mpSend({ t: 'p', r: myRow() }); }
+      if (performance.now() - MP.lastHost > 3500) mpClientLost();
+    }
+    updateRemotes(dt);
+    updateMpHud();
+  }
+  function updateMpHud() {
+    if (!UI || !UI.mpBtn) return;
+    var txt = '👥';
+    if (MP) txt = mpCount() > 1 ? '👥 ' + mpCount() : '👥 Live';
+    if (UI.mpBtn.textContent !== txt) UI.mpBtn.textContent = txt;
+    if (UI.teamClock) {
+      var show = !!MP && mpCount() >= 1;
+      UI.teamClock.style.display = MP ? '' : 'none';
+      if (MP) {
+        var left = MP.role === 'host' ? (MP.team ? MP.team.left : TEAM_TIME) : (MP.teamLeft == null ? TEAM_TIME : MP.teamLeft);
+        left = Math.max(0, Math.ceil(left));
+        UI.teamClock.textContent = '⏱️ Team time ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
+      }
+    }
+    if (UI.mpPanel && UI.mpPanel.classList.contains('show')) renderMpPanel();
+  }
+  function renderMpPanel() {
+    if (!UI || !UI.mpPanel) return;
+    var html = '<div class="b3-mp-card"><h2>👥 3D Family World</h2>';
+    if (MP) {
+      html += '<p>' + (MP.role === 'host' ? 'You are hosting.' : 'Joined!') + ' ' + mpCount() + ' player' + (mpCount() === 1 ? '' : 's') + '</p><ul>';
+      html += '<li>' + esc(myAv() + ' ' + myName()) + ' (you)</li>';
+      Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; html += '<li>' + esc((q.av || '') + ' ' + (q.name || 'Friend')) + '</li>'; });
+      html += '</ul>';
+    } else html += '<p>' + (famSolo ? 'Playing solo.' : 'Connecting…') + '</p>';
+    if (famSolo) html += '<button type="button" class="b3-mp-btn" data-rejoin>👨‍👩‍👧‍👦 Rejoin Family World</button>';
+    else html += '<button type="button" class="b3-mp-btn" data-solo>🏠 Play solo</button>';
+    html += '<details><summary>Custom room code</summary><input class="b3-mp-code" maxlength="8" placeholder="code"><button type="button" class="b3-mp-btn" data-custom>Join code</button></details>';
+    html += '<button type="button" class="b3-mp-btn" data-close>Close</button></div>';
+    UI.mpPanel.innerHTML = html;
+  }
+
+  /* team quiz */
+  var teamQ = null, teamView = { list: [] };
+  function teamList() {
+    var t = MP.team, list = [{ id: 0, name: myName(), av: myAv(), n: t.prog[0] || 0 }];
+    Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; list.push({ id: q.id, name: q.name, av: q.av, n: t.prog[q.id] || 0 }); });
+    return list.sort(function (a, b) { return a.id - b.id; });
+  }
+  function teamBroadcast() {
+    if (!MP || MP.role !== 'host' || !MP.team) return;
+    mpBroadcast({ t: 'tq', on: MP.team.quiz ? 1 : 0, left: Math.ceil(MP.team.left), l: teamList().map(function (p) { return [p.id, p.name, p.av, p.n]; }) });
+  }
+  function teamTick(dt) {
+    if (!MP || MP.role !== 'host') return;
+    if (!MP.team) MP.team = { left: TEAM_TIME, quiz: false, prog: {} };
+    var t = MP.team;
+    if (t.quiz || lockShown()) return;
+    if (mpCount() < 2) return;
+    t.left -= dt;
+    if (t.left <= 0) { t.left = 0; teamStartQuiz(); }
+  }
+  function teamStartQuiz() {
+    var t = MP.team; t.quiz = true; t.prog = {};
+    teamBroadcast(); teamView.list = teamList(); teamShowQuiz(true);
+  }
+  function teamCheckDone() {
+    if (!MP || MP.role !== 'host' || !MP.team || !MP.team.quiz) return;
+    var all = teamList().every(function (p) { return p.n >= TEAM_NEED; });
+    if (all) {
+      MP.team.quiz = false; MP.team.left = TEAM_TIME;
+      mpBroadcast({ t: 'tqd', left: TEAM_TIME });
+      teamFinish();
+    } else teamBroadcast();
+  }
+  function teamProgress(id, n) {
+    if (!MP || !MP.team || !MP.team.quiz) return;
+    MP.team.prog[id] = Math.max(MP.team.prog[id] || 0, Math.max(0, Math.min(TEAM_NEED, n | 0)));
+    teamCheckDone();
+  }
+  function quizQ() {
+    try { if (global.BlocksGame && BlocksGame.quizQuestion) return BlocksGame.quizQuestion(opts.grade, !!opts.adult); } catch (e) {}
+    return { q: 'What is 2 + 3?', a: '5', ch: ['4', '5', '6'], hint: 'Count up!' };
+  }
+  function teamShowQuiz(fresh) {
+    if (!UI.team) return;
+    if (fresh || !teamQ) teamQ = { n: 0, q: quizQ(), wrong: '', done: false };
+    G.paused = true;
+    UI.team.classList.add('show');
+    renderTeam();
+  }
+  function teamFinish() {
+    teamQ = null;
+    if (UI.team) UI.team.classList.remove('show');
+    if (G) G.paused = false;
+    snd('good'); notify('🎉 Team Quiz Complete! +10:00!');
+  }
+  function renderTeam() {
+    if (!UI.team || !teamQ) return;
+    var list = (MP && MP.role === 'host' && MP.team) ? teamList() : teamView.list.length ? teamView.list : [{ id: 0, name: myName(), av: myAv(), n: teamQ.n }];
+    var html = '<div class="b3-team-card"><div style="font-size:2.4rem">🧠</div><h2>Team Quiz Break!</h2>';
+    if (!teamQ.done) {
+      html += '<p>Question <b>' + Math.min(TEAM_NEED, teamQ.n + 1) + ' of ' + TEAM_NEED + '</b> · everyone answers 3 to keep playing together!</p>';
+      html += '<div class="b3-quiz-q">' + esc(teamQ.q.q) + '</div>' + (teamQ.wrong ? '<div>' + esc(teamQ.wrong) + '</div>' : '');
+      html += '<div class="b3-quiz-ch">' + teamQ.q.ch.map(function (c, i) { return '<button type="button" data-tq="' + i + '">' + esc(c) + '</button>'; }).join('') + '</div>';
+    } else html += '<p>✅ You finished 3/3! Waiting for your teammates…</p>';
+    html += '<div class="b3-team-list"><b>👥 Team progress</b>' + list.map(function (p) {
+      return '<div class="b3-team-row' + (p.n >= TEAM_NEED ? ' ok' : '') + '"><span>' + (p.n >= TEAM_NEED ? '✅' : '✏️') + ' ' + esc((p.av ? p.av + ' ' : '') + p.name) + '</span><b>' + Math.min(TEAM_NEED, p.n) + '/' + TEAM_NEED + '</b></div>';
+    }).join('') + '</div><small>No one plays again until everyone finishes!</small></div>';
+    UI.team.innerHTML = html;
+  }
+
   /* ---------- lifecycle ---------- */
   function playingClass(on) {
     var scr = document.getElementById('screen-blocks3d');
@@ -1304,7 +1984,7 @@
     var token = {}; start.token = token;
     loadThree().then(function () {
       if (start.token !== token) return;
-      G = { world: genWorld(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0 };
+      G = { world: genWorld(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: false, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
       var sv = loadSave(), sp = spawnPoint();
       if (sv && sv.v === 2 && Array.isArray(sv.e)) for (var i = 0; i + 1 < sv.e.length; i += 2) { var k = sv.e[i]; if (k >= 0 && k < G.world.length) { G.world[k] = sv.e[i + 1]; G.edits[k] = sv.e[i + 1]; } }
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
@@ -1326,11 +2006,13 @@
       document.addEventListener('visibilitychange', onVis);
       global.addEventListener('pagehide', onLeave);
       if (locked()) showLock();
+      famRunning = true; famSolo = false; famSchedule(500);
       running = true; lastT = performance.now(); raf = requestAnimationFrame(frame);
       if (!sv) notify('🧊 Welcome to Block Quest 3D! Fly up to the Sky Island ☁️');
     }).catch(function () { if (start.token === token) fallback(root, 'Couldn’t load the 3D engine. Check the internet and try again.'); });
   }
   function stop() {
+    mpShutdown();
     start.token = null;
     if (G) saveNow();
     running = false; if (raf) cancelAnimationFrame(raf); raf = 0;
@@ -1364,7 +2046,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateCombat(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -1373,7 +2055,15 @@
       fireRocket: fireRocket, fireShell: fireShell, brainStrike: brainStrike, hitMob: hitMob, mobInFront: mobInFront,
       view: function () { return { third: !!G.third, tank: !!G.tank, avatar: !!(G.avatar && G.avatar.visible), tankVisible: !!(G.tankMesh && G.tankMesh.visible), held: !!(G.held && G.held.visible), rockets: G.rockets.length, camDist: G.camDist, kingRespawn: G.kingRespawn }; },
       frames: function () { return G ? G.frames || 0 : 0; },
-      save: saveNow, heightAt: heightAt
+      save: saveNow, heightAt: heightAt,
+      mp: function () { return MP ? { role: MP.role, count: mpCount(), id: MP.myId, team: MP.role === 'host' ? (MP.team && MP.team.left) : MP.teamLeft, quiz: !!(MP.team && MP.team.quiz) || !!(UI.team && UI.team.classList.contains('show')), players: Object.keys(MP.players).map(function (k) { var q = MP.players[k]; return { id: q.id, name: q.name, has: !!q.has, fly: !!q.fly, tank: !!q.tank, mesh: !!(q.mesh && q.mesh.visible), wings: !!(q.mesh && q.mesh.wings.visible), tankMesh: !!(q.mesh && q.mesh.tank.visible), tag: q.tagName || '' }; }) } : null; },
+      zombies: function () { return G.zombies || []; },
+      spawnZombie: function (x, y, z) { var zb = mkZombie(x, y, z); G.zombies.push(zb); return zb.nid; },
+      setNight: function () { G.nightLock = 2; },
+      teamExpire: function () { if (MP && MP.role === 'host' && MP.team) { MP.team.left = 0.01; } },
+      hp: function () { return G.hp; },
+      hurtPlayer: hurtPlayer,
+      solo: function () { return famSolo; }
     }
   };
 })(window);
