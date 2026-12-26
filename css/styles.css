@@ -2893,3 +2893,51 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 @media (max-width: 600px) {
   .b3-hearts, .b3-touch .b3-hearts { left: 8px; transform: none; top: 292px; }
 }
+
+/* ---- BQ3D-7: radar, labels, boost ---- */
+.b3-radar { position: absolute; right: 10px; top: 58px; width: 84px; height: 84px; z-index: 5; pointer-events: none; border-radius: 50%; }
+.b3-slotlabel { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%) translateY(6px); z-index: 6; pointer-events: none; background: rgba(8,16,32,.72); color: #fff; font-weight: 900; padding: 4px 12px; border-radius: 12px; opacity: 0; transition: opacity .2s, transform .2s; white-space: nowrap; }
+.b3-slotlabel.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.b3-boostpill { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); z-index: 5; pointer-events: none; background: linear-gradient(90deg, #ffb300, #ffe14a); color: #3a2400; font-weight: 900; padding: 3px 12px; border-radius: 12px; box-shadow: 0 0 12px #ffe14a; white-space: nowrap; }
+.b3-dboss { top: 150px; }
+.b3-dboss .b3-boss-bar { border-color: #4fe0ff; }
+.b3-dboss .b3-boss-bar i { background: linear-gradient(90deg, #7a3fd6, #4fe0ff); }
+.b3-mp-mate { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.b3-mp-mate .b3-warp { width: auto; margin: 2px 0; padding: 4px 10px; }
+@media (max-width: 600px) {
+  .b3-radar { width: 64px; height: 64px; right: 6px; top: 84px; }
+  .b3-top .b3-where { display: none; }
+  .b3-slotlabel { bottom: 48px; font-size: 13px; }
+  .b3-boostpill { top: 84px; left: 8px; transform: none; font-size: 12px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .b3-radar { width: 60px; height: 60px; right: 8px; top: 50px; }
+  .b3-top { flex-wrap: nowrap; }
+  .b3-hearts, .b3-touch .b3-hearts { left: 10px; top: auto; bottom: 150px; transform: none; }
+  .b3-boostpill { top: 50px; left: 10px; transform: none; }
+  .b3-slotlabel { bottom: 50px; }
+}
+.b3-dboss .b3-strike { pointer-events: auto; }
+/* ---- BQ3D-7: landscape fit + portrait rows ---- */
+@media (max-height: 480px) and (orientation: landscape) {
+  .blocks3d-stage:not(.kl-fs):not(.kl-pseudo-fs) { aspect-ratio: auto; max-width: none; height: calc(100vh - 80px); height: calc(100dvh - 80px); }
+  .b3-hearts, .b3-touch .b3-hearts { left: 10px; top: 48px; bottom: auto; transform: none; font-size: 0.7rem; }
+  .b3-boostpill { top: 48px; left: 170px; }
+  .b3-touch .b3-top .b3-where { display: none; }
+}
+@media (max-width: 600px) {
+  .b3-boss { width: min(60%, 250px); }
+  .b3-radar { top: 128px; }
+  .b3-top .b3-teamclock { font-size: 11px; padding: 3px 5px; }
+}
+/* landscape: keep stacked boss bars clear of the right action buttons */
+@media (max-height: 480px) and (orientation: landscape) {
+  .b3-boss { width: min(46%, 340px); }
+  .b3-dboss { top: 104px; }
+  .b3-boss .b3-strike { margin-top: 3px; padding: 3px 12px; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  .b3-dboss { top: 138px; }
+  .b3-dboss > span { display: none; }
+}
+@media (max-width: 600px) { .b3-dboss { top: 176px; } }
