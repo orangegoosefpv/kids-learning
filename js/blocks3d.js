@@ -1,9 +1,9 @@
 /* Block Quest 3D (Beta) — lean first-person voxel prototype. Separate from 2D Block Quest (own saves). */
 (function (global) {
   'use strict';
-  var SX = 80, SY = 40, SZ = 80, CS = 16, SEA = 9;
-  var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5, PLANKS = 6, WATER = 7, SAND = 8, GOLD = 9, DIAMOND = 10, RAINBOW = 11, CLOUD = 12, TNT = 13, VAULT = 14, SNOW = 15, ICE = 16, SANDSTONE = 17, CACTUS = 18, FLOWER = 19, BRICK = 20, GLASS = 21, LANTERN = 22, JUMPPAD = 23, CRYSTAL = 24, WAND = 25, PINE = 26, SWORD = 27, ROCKET = 28;
-  var NAMES = ['', 'Grass', 'Dirt', 'Stone', 'Wood', 'Leaves', 'Planks', 'Water', 'Sand', 'Gold Ore', 'Diamond Ore', 'Rainbow', 'Cloud', 'Mega TNT', 'Brain Vault', 'Snow', 'Ice', 'Sandstone', 'Cactus', 'Flower', 'Brick', 'Glass', 'Glow Lantern', 'Jump Pad', 'Rainbow Crystal', 'Lightning Wand', 'Pine', 'Diamond Sword', 'Rocket Launcher'];
+  var SX = 80, SY = 72, SZ = 80, CS = 16, SEA = 9;
+  var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5, PLANKS = 6, WATER = 7, SAND = 8, GOLD = 9, DIAMOND = 10, RAINBOW = 11, CLOUD = 12, TNT = 13, VAULT = 14, SNOW = 15, ICE = 16, SANDSTONE = 17, CACTUS = 18, FLOWER = 19, BRICK = 20, GLASS = 21, LANTERN = 22, JUMPPAD = 23, CRYSTAL = 24, WAND = 25, PINE = 26, SWORD = 27, ROCKET = 28, MOONROCK = 29, MARSROCK = 30, ALIENROCK = 31, RINGROCK = 32, MOONCRYSTAL = 33;
+  var NAMES = ['', 'Grass', 'Dirt', 'Stone', 'Wood', 'Leaves', 'Planks', 'Water', 'Sand', 'Gold Ore', 'Diamond Ore', 'Rainbow', 'Cloud', 'Mega TNT', 'Brain Vault', 'Snow', 'Ice', 'Sandstone', 'Cactus', 'Flower', 'Brick', 'Glass', 'Glow Lantern', 'Jump Pad', 'Rainbow Crystal', 'Lightning Wand', 'Pine', 'Diamond Sword', 'Rocket Launcher', 'Moonstone', 'Mars Rock', 'Alien Crystal Rock', 'Ring Stone', 'Moon Crystal'];
   var HOTBAR = [SWORD, WAND, ROCKET, GRASS, STONE, WOOD, BRICK, GLASS, RAINBOW, LANTERN, JUMPPAD, TNT];
   var THREE_SRC = ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', 'https://unpkg.com/three@0.160.0/build/three.min.js'];
   var opts = {}, G = null, UI = null, renderer = null, scene = null, camera = null, raf = 0, running = false, threeLoading = null;
@@ -172,6 +172,10 @@
     tile(25, '#8d8d94', function (x, y) { return (Math.abs(x - 7) + Math.abs(y - 8) < 5) ? rc[(x + y) % 5] : null; });
     tile(26, '#5b3fd6', function (x, y) { return (x >= 6 && x <= 9) ? '#ffe14a' : ((x + y) % 6 === 0 ? '#8f7bff' : null); });
     tile(27, '#2f7a4a', function (x, y) { return hash(x, y, 27) > 0.75 ? '#e8f4ff' : (hash(x, y, 28) > 0.8 ? '#1f5a34' : null); });
+    tile(28, '#c9ced8', function (x, y) { var d = Math.hypot(x - 5, y - 6); return d < 2.6 ? '#9aa1ad' : (Math.hypot(x - 11, y - 11) < 1.8 ? '#a6adb8' : (hash(x, y, 29) > 0.9 ? '#eef1f6' : null)); });
+    tile(29, '#c0532c', function (x, y) { return y % 5 === 0 ? '#9c3d1e' : (hash(x, y, 30) > 0.88 ? '#e0804a' : null); });
+    tile(30, '#7b3fc4', function (x, y) { return ((x * 3 + y * 5) % 11 === 0) ? '#3fe0c0' : (hash(x, y, 31) > 0.86 ? '#a866e8' : null); });
+    tile(31, '#f2d27a', function (x, y) { return y % 4 === 1 ? '#fff0b8' : (y % 4 === 3 ? '#d9b25a' : null); });
     // BQ3D-9: upscale procedural atlas 4x (nearest) so CC0 64x64 tiles can be drawn in crisply
     var big = document.createElement('canvas'); big.width = 512; big.height = 256;
     var bc = big.getContext('2d'); bc.imageSmoothingEnabled = false; bc.drawImage(cv, 0, 0, 512, 256);
@@ -211,6 +215,10 @@
       case JUMPPAD: return [24, 3, 24];
       case CRYSTAL: return [25, 25, 25];
       case PINE: return [27, 27, 27];
+      case MOONROCK: case MOONCRYSTAL: return [28, 28, 28];
+      case MARSROCK: return [29, 29, 29];
+      case ALIENROCK: return [30, 30, 30];
+      case RINGROCK: return [31, 31, 31];
     }
     return [3, 3, 3];
   }
@@ -455,13 +463,14 @@
       var sp = (G.boost > 0 ? 15 : 7.5) * (G.tank ? 1.3 : 1) * (boostOn() ? 1.45 : 1), k = Math.min(1, dt * 8);
       p.vx += (wx * sp - p.vx) * k; p.vz += (wz * sp - p.vz) * k;
       var up = (keys[' '] || G.btnUp ? 1 : 0) - (keys.shift || keys.c || G.btnDown ? 1 : 0);
-      p.vy += (up * 6 - p.vy) * k;
+      p.vy += (up * (up > 0 && p.y > 20 ? 9 : 7) - p.vy) * k;
     } else {
       var sp2 = (inWater ? 3 : (G.tank ? 7.5 : 4.6)) * sprint, k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
       p.vx += (wx * sp2 - p.vx) * k2; p.vz += (wz * sp2 - p.vz) * k2;
-      p.vy -= (inWater ? 8 : 24) * dt; if (p.vy < -30) p.vy = -30;
+      var lowG = p.y >= 38;
+      p.vy -= (inWater ? 8 : lowG ? 10.5 : 24) * dt; if (p.vy < (lowG ? -12 : -30)) p.vy = lowG ? -12 : -30;
       if (inWater && p.vy < -3) p.vy = -3;
-      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) { p.vy = inWater ? 4.5 : 8.2; if (!G.jumpSndT || performance.now() - G.jumpSndT > 250) { G.jumpSndT = performance.now(); snd('jump'); } }
+      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) { p.vy = inWater ? 4.5 : p.y >= 38 ? 9.2 : 8.2; if (!G.jumpSndT || performance.now() - G.jumpSndT > 250) { G.jumpSndT = performance.now(); snd('jump'); } }
     }
     var hx0 = moveAxis(p, 'x', p.vx * dt), hz0 = moveAxis(p, 'z', p.vz * dt);
     if (G.tank && (hx0 || hz0) && p.onGround !== false) { // tank auto-steps up 1-block slopes
@@ -477,10 +486,22 @@
     if (G.boost > 0) { G.boost -= dt; p.vx *= 1.02; p.vz *= 1.02; }
     var below = getB(Math.floor(p.x), Math.floor(p.y - 0.05), Math.floor(p.z)), feet = getB(Math.floor(p.x), Math.floor(p.y + 0.1), Math.floor(p.z));
     if (!p.fly && (below === JUMPPAD || feet === JUMPPAD) && p.vy <= 0.01) { p.vy = 17; p.onGround = false; p.fly = false; snd('boing'); burst(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), '#ffe14a', 8, 3); G.jumps = (G.jumps || 0) + 1; }
+    if (p.y > SY + 8) { p.y = SY + 8; p.vy = Math.min(p.vy, 0); }
     if (p.y < -5) { var sp3 = spawnPoint(); p.x = sp3.x; p.y = sp3.y; p.z = sp3.z; p.vy = 0; }
   }
 
   /* ---------- targeting ---------- */
+  // distance along ray (origin o, dir d) to where it enters block h (0 if origin is inside)
+  function rayBoxEntry(ox, oy, oz, dx, dy, dz, h) {
+    var t0 = -Infinity, t1 = Infinity, o = [ox, oy, oz], d = [dx, dy, dz], m = [h.x, h.y, h.z];
+    for (var i = 0; i < 3; i++) {
+      if (!d[i]) { if (o[i] < m[i] || o[i] > m[i] + 1) return 0; continue; }
+      var a = (m[i] - o[i]) / d[i], b = (m[i] + 1 - o[i]) / d[i];
+      t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+    }
+    if (t1 < t0) return 0;
+    return Math.max(0, t0);
+  }
   function raycastEye(maxD) { return raycastCore(maxD, false); }
   function raycast(maxD) { return raycastCore(maxD, !!(G && G.third && camera)); }
   function raycastCore(maxD, fromCam) {
@@ -495,11 +516,7 @@
       var hitE = raycastCore(maxD, false);
       if (hitE) {
         // exact point where the eye ray enters the hit block, nudged just inside it
-        var tt = Infinity;
-        if (dx) tt = Math.min(tt, Math.max(((dx > 0 ? hitE.x : hitE.x + 1) - ex) / dx, 0));
-        if (dy) tt = Math.min(tt, Math.max(((dy > 0 ? hitE.y : hitE.y + 1) - ey) / dy, 0));
-        if (dz) tt = Math.min(tt, Math.max(((dz > 0 ? hitE.z : hitE.z + 1) - ez) / dz, 0));
-        if (!isFinite(tt)) tt = 0;
+        var tt = rayBoxEntry(ex, ey, ez, dx, dy, dz, hitE);
         tt += 0.02;
         fx = ex + dx * tt; fy = ey + dy * tt; fz = ez + dz * tt;
       }
@@ -738,6 +755,10 @@
     UI.radarBtn = el('button', 'b3-icon b3-radarbtn', '🧭 Radar'); UI.gear.appendChild(UI.radarBtn);
     UI.flyMenuBtn = el('button', 'b3-icon b3-flymenu', '🦋 Fly'); UI.gear.appendChild(UI.flyMenuBtn);
     UI.tankBtn.style.display = ''; UI.tankBtn.textContent = '🛡️ Tank'; UI.gear.appendChild(UI.tankBtn);
+    UI.warpMoonBtn = el('button', 'b3-icon b3-warpmoon', '🪐 Warp to Moon'); UI.gear.appendChild(UI.warpMoonBtn);
+    UI.warpCaveBtn = el('button', 'b3-icon b3-warpcave', '🕳️ Warp to Cave'); UI.gear.appendChild(UI.warpCaveBtn);
+    UI.warpMoonBtn.addEventListener('click', function () { warpMoon(); UI.gear.classList.remove('show'); });
+    UI.warpCaveBtn.addEventListener('click', function () { warpCave(); UI.gear.classList.remove('show'); });
     UI.where.style.display = 'none'; UI.flyTag.style.display = 'none';
     UI.gearBtn.addEventListener('click', function () { UI.gear.classList.toggle('show'); syncGear(); });
     UI.radarBtn.addEventListener('click', function () { UI.root.classList.toggle('b3-radar-on'); UI.root.classList.toggle('b3-radar-off'); syncGear(); });
@@ -1112,7 +1133,15 @@
     var c = new THREE.Color('#6fc3ff').lerp(new THREE.Color('#ff9a5a'), sunset).lerp(new THREE.Color('#1a2350'), night);
     scene.background = c; scene.fog.color.copy(c).lerp(new THREE.Color('#ffffff'), 0.12 * (1 - night));
     G.hemi.intensity = 1.0 - night * 0.35; G.sunL.intensity = 1.1 - night * 0.6;
-    G.stars.material.opacity = night; G.moon.visible = night > 0.2;
+    var space = G.player ? Math.max(0, Math.min(1, (G.player.y - 32) / 16)) : 0;
+    G.space = space;
+    if (space > 0) {
+      c = c.clone().lerp(new THREE.Color('#03040f'), space);
+      scene.background = c; scene.fog.color.copy(c);
+      scene.fog.near = 42 + space * 60; scene.fog.far = 78 + space * 140;
+    } else { scene.fog.near = 42; scene.fog.far = 78; }
+    G.stars.material.opacity = Math.max(night, space);
+    G.moon.visible = night > 0.2 && space < 0.5;
     if (UI.dayBtn) UI.dayBtn.textContent = night > 0.4 ? '🌙' : '☀️';
   }
 
@@ -1515,11 +1544,8 @@
       var hit = raycastEye(40), far = 40;
       var lx = hx + d[0] * far, ly = hy + d[1] * far, lz = hz + d[2] * far;
       if (hit) {
-        var tt = Infinity;
-        if (d[0]) tt = Math.min(tt, Math.max(((d[0] > 0 ? hit.x : hit.x + 1) - hx) / d[0], 0));
-        if (d[1]) tt = Math.min(tt, Math.max(((d[1] > 0 ? hit.y : hit.y + 1) - hy) / d[1], 0));
-        if (d[2]) tt = Math.min(tt, Math.max(((d[2] > 0 ? hit.z : hit.z + 1) - hz) / d[2], 0));
-        if (isFinite(tt) && tt > 1.2) { tt += 0.02; lx = hx + d[0] * tt; ly = hy + d[1] * tt; lz = hz + d[2] * tt; }
+        var tt = rayBoxEntry(hx, hy, hz, d[0], d[1], d[2], hit);
+        if (tt > 1.2) { tt += 0.02; lx = hx + d[0] * tt; ly = hy + d[1] * tt; lz = hz + d[2] * tt; }
       }
       camera.lookAt(lx, ly, lz);
     }
@@ -2206,6 +2232,217 @@
     UI.team.innerHTML = html;
   }
 
+
+  /* ---------- BQ3D-12: caves & planets ---------- */
+  var CAVE_FLOOR = 4;
+  function caveSystems() {
+    if (caveSystems.cache) return caveSystems.cache;
+    var list = [];
+    // guaranteed spawn caves: mouths ~20-30 blocks from spawn (8, 8)
+    list.push({ ex: 8, ez: 32, cx: 8, cz: 22, key: 'spawnA' });
+    list.push({ ex: -14, ez: -6, cx: -4, cz: 0, key: 'spawnB' });
+    caveSystems.cache = list; caveSystems.cells = {};
+    return list;
+  }
+  function caveSystemsNear(x0, z0) {
+    var list = caveSystems().slice(), cell = 64;
+    for (var gx = Math.floor((x0 - 40) / cell); gx <= Math.floor((x0 + CS + 40) / cell); gx++) for (var gz = Math.floor((z0 - 40) / cell); gz <= Math.floor((z0 + CS + 40) / cell); gz++) {
+      if (h2(gx, gz, 121) < 0.45) continue;
+      var ex = gx * cell + 8 + ((h2(gx, gz, 122) * 44) | 0), ez = gz * cell + 8 + ((h2(gx, gz, 123) * 44) | 0);
+      if (Math.hypot(ex - 8, ez - 8) < 48) continue;
+      var ang = h2(gx, gz, 124) * Math.PI * 2;
+      list.push({ ex: ex, ez: ez, cx: Math.round(ex + Math.cos(ang) * 11), cz: Math.round(ez + Math.sin(ang) * 11), key: 'c' + gx + ',' + gz });
+    }
+    return list;
+  }
+  function genCaves12(x0, z0, put, at) {
+    var systems = caveSystemsNear(x0, z0);
+    systems.forEach(function (cv) {
+      var eh = heightAt(cv.ex, cv.ez);
+      var dxs = cv.cx - cv.ex, dzs = cv.cz - cv.ez, L = Math.hypot(dxs, dzs) || 1;
+      var ux = dxs / L, uz = dzs / L, px = -uz, pz = ux;
+      function inChunkArea(x, z, m) { return x >= x0 - m && x < x0 + CS + m && z >= z0 - m && z < z0 + CS + m; }
+      if (!inChunkArea(cv.cx, cv.cz, 30) && !inChunkArea(cv.ex, cv.ez, 30)) return;
+      var x, y, z;
+      // entrance: walkable staircase trench from the surface down to the cave floor, framed by a stone arch
+      var outTop = heightAt(Math.round(cv.ex - ux * 4), Math.round(cv.ez - uz * 4));
+      var Lr = Math.max(6, outTop - CAVE_FLOOR + 3);
+      var sAt = function (t) { return Math.round(cv.ex + ux * t), Math.round(cv.ez + uz * t); };
+      for (var t = -Lr; t <= 3; t++) {
+        var prog = (t + Lr) / (Lr + 1);
+        var fy = t >= 0 ? CAVE_FLOOR : Math.round(outTop - (outTop - CAVE_FLOOR) * prog);
+        fy = Math.max(CAVE_FLOOR, fy);
+        for (var w = -3; w <= 3; w++) {
+          x = Math.round(cv.ex + ux * t + px * w); z = Math.round(cv.ez + uz * t + pz * w);
+          var aw = Math.abs(w), top = heightAt(x, z);
+          if (aw <= 1) {
+            put(x, fy, z, STONE);
+            for (y = fy + 1; y <= Math.max(top + 6, fy + 5); y++) put(x, y, z, AIR);
+          } else if (aw === 2 && t >= -1) {
+            for (y = fy + 1; y <= fy + 4; y++) put(x, y, z, AIR);
+          }
+          if (aw === 3 && t >= -2 && t <= 1) { // stone side walls of the arch rising above ground
+            for (y = fy + 1; y <= Math.max(top + 3, fy + 5); y++) put(x, y, z, STONE);
+            put(x, Math.max(top + 3, fy + 5) + 1, z, CRYSTAL);
+          }
+        }
+      }
+      // clear trees / leaves above the trench and around the arch so the cave mouth is easy to spot
+      for (var tc = -Lr - 3; tc <= 5; tc++) for (var wc = -5; wc <= 5; wc++) {
+        var cx2 = Math.round(cv.ex + ux * tc + px * wc), cz2 = Math.round(cv.ez + uz * tc + pz * wc);
+        var base = heightAt(cx2, cz2);
+        for (y = base + 1; y <= base + 14; y++) { var cid = at(cx2, y, cz2); if (cid === WOOD || cid === LEAVES || cid === PINE) put(cx2, y, cz2, AIR); }
+      }
+      // arch lintel across the mouth + lanterns
+      var lintelY = Math.max(heightAt(cv.ex, cv.ez) + 3, CAVE_FLOOR + 6);
+      for (var w3 = -3; w3 <= 3; w3++) { var lx = Math.round(cv.ex + px * w3), lz = Math.round(cv.ez + pz * w3); put(lx, lintelY, lz, STONE); }
+      put(Math.round(cv.ex), lintelY + 1, Math.round(cv.ez), LANTERN);
+      [-2, 2].forEach(function (w) { var sx = Math.round(cv.ex + px * w + ux), sz = Math.round(cv.ez + pz * w + uz); put(sx, CAVE_FLOOR + 1, sz, LANTERN); });
+      // final pass: keep the staircase + mouth tunnel clear with >= 3 blocks headroom (later carves can refill)
+      for (var tf = -Lr; tf <= L + 1; tf++) {
+        var pf = tf < 0 ? (tf + Lr) / (Lr + 1) : 1;
+        var ff = tf < 0 ? Math.max(CAVE_FLOOR, Math.round(outTop - (outTop - CAVE_FLOOR) * pf)) : CAVE_FLOOR;
+        for (var wf = -1; wf <= 1; wf++) {
+          var xf = Math.round(cv.ex + ux * tf + px * wf), zf = Math.round(cv.ez + uz * tf + pz * wf);
+          if (at(xf, ff, zf) === AIR) put(xf, ff, zf, STONE);
+          for (y = ff + 1; y <= ff + 3; y++) { var idf = at(xf, y, zf); if (idf !== LANTERN && idf !== CRYSTAL) put(xf, y, zf, AIR); }
+        }
+      }
+      // winding descending tunnel from mouth to cavern
+      var steps = Math.ceil(L * 2);
+      for (var i = 0; i <= steps; i++) {
+        var f = i / steps;
+        var wob = Math.sin(f * Math.PI * 2) * 1.5;
+        var tx = cv.ex + dxs * f + px * wob, tz = cv.ez + dzs * f + pz * wob;
+        var fy = Math.round(eh - 1 + (CAVE_FLOOR - (eh - 1)) * Math.min(1, f * 1.4));
+        fy = Math.max(CAVE_FLOOR, fy);
+        for (x = Math.floor(tx - 3); x <= tx + 3; x++) for (z = Math.floor(tz - 3); z <= tz + 3; z++) {
+          var d = Math.hypot(x + 0.5 - tx, z + 0.5 - tz); if (d > 1.9) continue;
+          put(x, fy, z, STONE);
+          for (y = fy + 1; y <= fy + 4; y++) put(x, y, z, AIR);
+        }
+      }
+      // spacious vaulted cavern
+      var R = 8, RY = 4;
+      for (x = cv.cx - R - 1; x <= cv.cx + R + 1; x++) for (z = cv.cz - R - 1; z <= cv.cz + R + 1; z++) {
+        var hd = Math.hypot(x - cv.cx, z - cv.cz);
+        if (hd > R + 0.5) continue;
+        put(x, CAVE_FLOOR, z, STONE);
+        var hgt = Math.floor(RY + 3 * Math.sqrt(Math.max(0, 1 - (hd / R) * (hd / R))));
+        for (y = CAVE_FLOOR + 1; y <= CAVE_FLOOR + hgt; y++) put(x, y, z, AIR);
+        // ceiling shell
+        put(x, CAVE_FLOOR + hgt + 1, z, at(x, CAVE_FLOOR + hgt + 1, z) === AIR ? STONE : at(x, CAVE_FLOOR + hgt + 1, z));
+      }
+      // side chamber
+      var s2x = cv.cx + Math.round(px * 10), s2z = cv.cz + Math.round(pz * 10);
+      for (x = s2x - 5; x <= s2x + 5; x++) for (z = s2z - 5; z <= s2z + 5; z++) {
+        if (Math.hypot(x - s2x, z - s2z) > 4.5) continue;
+        put(x, CAVE_FLOOR, z, STONE);
+        for (y = CAVE_FLOOR + 1; y <= CAVE_FLOOR + 5; y++) put(x, y, z, AIR);
+      }
+      for (i = 0; i <= 20; i++) { var fx = cv.cx + (s2x - cv.cx) * i / 20, fz = cv.cz + (s2z - cv.cz) * i / 20; for (x = Math.floor(fx - 2); x <= fx + 2; x++) for (z = Math.floor(fz - 2); z <= fz + 2; z++) { if (Math.hypot(x + 0.5 - fx, z + 0.5 - fz) > 1.6) continue; put(x, CAVE_FLOOR, z, STONE); for (y = CAVE_FLOOR + 1; y <= CAVE_FLOOR + 4; y++) put(x, y, z, AIR); } }
+      // decorations: crystals on walls/ceiling, lanterns, pillars, pool, chest pedestal marker
+      for (x = cv.cx - R - 12; x <= cv.cx + R + 12; x++) for (z = cv.cz - R - 12; z <= cv.cz + R + 12; z++) {
+        if (x < x0 || x >= x0 + CS || z < z0 || z >= z0 + CS) continue;
+        for (y = CAVE_FLOOR + 1; y <= CAVE_FLOOR + 8; y++) {
+          if (at(x, y, z) !== AIR) continue;
+          var nearWall = at(x + 1, y, z) === STONE || at(x - 1, y, z) === STONE || at(x, y, z + 1) === STONE || at(x, y, z - 1) === STONE;
+          var ceil = at(x, y + 1, z) === STONE;
+          var r = h2(x * 3 + y, z * 7 - y, 131);
+          if ((nearWall || ceil) && r > 0.9) put(x, y, z, CRYSTAL);
+          else if (ceil && r < 0.05) { put(x, y, z, STONE); if (r < 0.025) put(x, y - 1, z, STONE); }
+        }
+        if (at(x, CAVE_FLOOR + 1, z) === AIR && at(x, CAVE_FLOOR, z) === STONE) {
+          var rr = h2(x, z, 132), dd = Math.hypot(x - cv.cx, z - cv.cz);
+          if (dd > 3 && dd < R - 1 && rr > 0.965) { put(x, CAVE_FLOOR + 1, z, STONE); put(x, CAVE_FLOOR + 2, z, STONE); }
+          else if (rr < 0.03) put(x, CAVE_FLOOR + 1, z, LANTERN);
+        }
+      }
+      // glowing pool in the cavern
+      for (x = cv.cx - 2; x <= cv.cx + 2; x++) for (z = cv.cz + 3; z <= cv.cz + 6; z++) if (Math.hypot(x - cv.cx, z - cv.cz - 4.5) < 2.2) put(x, CAVE_FLOOR, z, h2(cv.cx, cv.cz, 133) > 0.5 ? WATER : LANTERN);
+    });
+  }
+  function caveChestSpots(px, pz) {
+    return caveSystemsNear(Math.floor(px) - 8, Math.floor(pz) - 8).concat(caveSystemsNear(Math.floor(px) + 8, Math.floor(pz) + 8)).filter(function (c, i, arr) { return arr.findIndex(function (q) { return q.key === c.key; }) === i; }).map(function (c) {
+      return [c.cx + 2, c.cz - 2, 'cave' + c.key, true, CAVE_FLOOR + 1];
+    });
+  }
+  var SPAWN_PLANETS = [
+    { x: 16, y: 50, z: -18, r: 7.5, kind: 'moon' },
+    { x: -24, y: 54, z: -14, r: 8, kind: 'mars' },
+    { x: 26, y: 58, z: 22, r: 7, kind: 'saturn' },
+    { x: -20, y: 52, z: 26, r: 7, kind: 'alien' }
+  ];
+  function planetsNear(x0, z0, m) {
+    var out = SPAWN_PLANETS.filter(function (p) { return p.x + 16 >= x0 - m && p.x - 16 <= x0 + CS + m && p.z + 16 >= z0 - m && p.z - 16 <= z0 + CS + m; });
+    var cell = 96;
+    for (var gx = Math.floor((x0 - 20) / cell); gx <= Math.floor((x0 + CS + 20) / cell); gx++) for (var gz = Math.floor((z0 - 20) / cell); gz <= Math.floor((z0 + CS + 20) / cell); gz++) {
+      if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1 && !(gx === 1 && gz === 1) && !(gx === -1 && gz === -1) && false) continue;
+      var pcx = gx * cell + 20 + ((h2(gx, gz, 141) * 56) | 0), pcz = gz * cell + 20 + ((h2(gx, gz, 142) * 56) | 0);
+      if (Math.hypot(pcx - 8, pcz - 8) < 90) continue;
+      if (h2(gx, gz, 143) < 0.3) continue;
+      var kinds = ['moon', 'mars', 'saturn', 'alien'];
+      out.push({ x: pcx, y: 48 + ((h2(gx, gz, 144) * 10) | 0), z: pcz, r: 6.5 + h2(gx, gz, 145) * 2, kind: kinds[(h2(gx, gz, 146) * 4) | 0], far: true });
+    }
+    return out;
+  }
+  function planetTop(p) { return p.y + Math.floor(p.r * 0.92); }
+  function genPlanets12(x0, z0, put) {
+    planetsNear(x0, z0, 0).forEach(function (p) {
+      var R = p.r, ext = p.kind === 'saturn' ? 14 : Math.ceil(R) + 1;
+      var xa = Math.max(x0, Math.floor(p.x - ext)), xb = Math.min(x0 + CS - 1, Math.ceil(p.x + ext));
+      var za = Math.max(z0, Math.floor(p.z - ext)), zb = Math.min(z0 + CS - 1, Math.ceil(p.z + ext));
+      var base = p.kind === 'moon' ? MOONROCK : p.kind === 'mars' ? MARSROCK : p.kind === 'saturn' ? RINGROCK : ALIENROCK;
+      for (var x = xa; x <= xb; x++) for (var z = za; z <= zb; z++) {
+        var dx = x + 0.5 - p.x, dz = z + 0.5 - p.z, hd = Math.hypot(dx, dz);
+        for (var y = p.y - Math.ceil(R) - 1; y <= p.y + Math.ceil(R) + 6; y++) {
+          var dy = y + 0.5 - p.y;
+          var d = Math.sqrt(dx * dx + dy * dy * 1.15 + dz * dz);
+          if (d <= R) {
+            var id = base;
+            var n = h2(x * 5 + y, z * 3 - y, 151);
+            if (p.kind === 'moon' && n > 0.93) id = MOONCRYSTAL;
+            if (p.kind === 'mars' && n > 0.92) id = GOLD;
+            if (p.kind === 'alien' && n > 0.9) id = CRYSTAL;
+            if (p.kind === 'saturn' && n > 0.94) id = ICE;
+            put(x, y, z, id);
+          }
+        }
+        // craters: carve shallow bowls on the upper hemisphere
+        if (p.kind === 'saturn' && hd >= 10 && hd <= 13.5) put(x, p.y, z, hd > 12.6 || hd < 10.6 ? ICE : RINGROCK);
+      }
+      // craters
+      var craters = p.kind === 'moon' ? 5 : p.kind === 'mars' ? 4 : 2;
+      for (var c = 0; c < craters; c++) {
+        var ca = h2(p.x + c, p.z, 161) * Math.PI * 2, cd = 2 + h2(p.x, p.z + c, 162) * (R - 4);
+        var ccx = p.x + Math.cos(ca) * cd, ccz = p.z + Math.sin(ca) * cd;
+        var ccy = p.y + Math.sqrt(Math.max(0, R * R - cd * cd) / 1.15);
+        for (var x2 = Math.max(x0, Math.floor(ccx - 3)); x2 <= Math.min(x0 + CS - 1, ccx + 3); x2++) for (var z2 = Math.max(z0, Math.floor(ccz - 3)); z2 <= Math.min(z0 + CS - 1, ccz + 3); z2++) for (var y2 = Math.floor(ccy - 1); y2 <= ccy + 4; y2++) {
+          if (Math.hypot(x2 + 0.5 - ccx, (y2 + 0.5 - ccy) * 1.3, z2 + 0.5 - ccz) < 2.1 && y2 + 0.5 > ccy - 1.2) put(x2, y2, z2, AIR);
+        }
+      }
+      // surface features on top
+      var tx = Math.floor(p.x), tz = Math.floor(p.z);
+      var topY = p.y + Math.round(R / Math.sqrt(1.15));
+      // find actual top
+      var surf = p.y;
+      for (var yy = p.y + Math.ceil(R) + 1; yy >= p.y; yy--) { var dd = Math.abs(yy + 0.5 - p.y) * Math.sqrt(1.15); if (dd <= R && Math.hypot(tx + 0.5 - p.x, tz + 0.5 - p.z) < R - dd) { surf = yy; break; } }
+      if (tx >= x0 && tx < x0 + CS && tz >= z0 && tz < z0 + CS) {
+        if (p.kind === 'moon') { for (var fy = 1; fy <= 3; fy++) put(tx, surf + fy, tz, WOOD); put(tx + 1, surf + 3, tz, RAINBOW); put(tx + 1, surf + 2, tz, GLASS); }
+        if (p.kind === 'alien') { put(tx, surf + 1, tz, CRYSTAL); put(tx + 1, surf + 1, tz, LANTERN); put(tx - 1, surf + 1, tz, CRYSTAL); }
+        if (p.kind === 'mars') { put(tx, surf + 1, tz, LANTERN); }
+        if (p.kind === 'saturn') { put(tx, surf + 1, tz, LANTERN); }
+      }
+    });
+  }
+  function planetChestSpots() {
+    return SPAWN_PLANETS.map(function (p) { return [Math.floor(p.x) + 2, Math.floor(p.z) + 1, 'planet' + p.kind, true, planetSurfY(p, Math.floor(p.x) + 2, Math.floor(p.z) + 1) + 1]; });
+  }
+  function planetSurfY(p, x, z) {
+    for (var y = p.y + Math.ceil(p.r) + 6; y >= p.y - Math.ceil(p.r) - 1; y--) if (solid(getB(x, y, z)) && !solid(getB(x, y + 1, z))) return y;
+    return p.y;
+  }
+
   /* ---------- BQ3D-5: infinite seeded streaming chunk world ---------- */
   var WORLD_SEED = 20261225, VIEW_R = 4, KEEP_R = 6;
   function ckey(cx, cz) { return cx + ',' + cz; }
@@ -2389,6 +2626,10 @@
     surf(5, 11, JUMPPAD); surf(11, 11, JUMPPAD); surf(8, 4, JUMPPAD);
     surf(4, 6, LANTERN); surf(12, 6, LANTERN);
 
+    // ---- BQ3D-12: rich explorable caves + flyable voxel planets ----
+    genCaves12(x0, z0, put, at);
+    genPlanets12(x0, z0, put);
+
     // player edits
     if (G.edits) {
       for (var ek in G.edits) {
@@ -2523,10 +2764,26 @@
     return e;
   }
 
+  function locationLabel12() {
+    var p = G.player;
+    var best = null, bd = 1e9;
+    planetsNear(Math.floor(p.x) - 8, Math.floor(p.z) - 8, 20).concat(planetsNear(Math.floor(p.x) + 8, Math.floor(p.z) + 8, 20)).forEach(function (q) {
+      var d = Math.hypot(p.x - q.x, (p.y - q.y) * 0.8, p.z - q.z);
+      if (d < bd) { bd = d; best = q; }
+    });
+    if (best && p.y >= 38 && bd < best.r + 9) {
+      return best.kind === 'moon' ? '🌕 Moon · Low Gravity' : best.kind === 'mars' ? '🔴 Mars · Low Gravity' : best.kind === 'saturn' ? '🪐 Ring World · Low Gravity' : '🌌 Alien Planet · Low Gravity';
+    }
+    if (p.y > 36) return '🚀 Space';
+    if (inCave()) return '🕳️ Crystal Cave';
+    return null;
+  }
   function updateWhere() {
     if (!UI || !UI.where || !G || !G.player) return;
     var x = Math.floor(G.player.x), z = Math.floor(G.player.z);
     var txt = biomeLabel(biomeAt(x, z)) + ' · ' + x + ', ' + z;
+    var loc = locationLabel12();
+    if (loc) txt = loc;
     if (UI.where.textContent !== txt) UI.where.textContent = txt;
     if (UI.gearWhere && UI.gearWhere.textContent !== txt) UI.gearWhere.textContent = txt;
   }
@@ -2672,6 +2929,8 @@
     var out = [];
     // starter chest near spawn
     out.push([14, 12, 'spawn']);
+    caveChestSpots(px, pz).forEach(function (c) { out.push(c); });
+    planetChestSpots().forEach(function (c) { out.push(c); });
     var cell = 72;
     var gx0 = Math.floor((px - 90) / cell), gx1 = Math.floor((px + 90) / cell);
     var gz0 = Math.floor((pz - 90) / cell), gz1 = Math.floor((pz + 90) / cell);
@@ -2900,6 +3159,20 @@
     snd('chime');
     if (UI.mpPanel) UI.mpPanel.classList.remove('show');
   }
+  function warpMoon() {
+    var m = SPAWN_PLANETS[0], x = Math.floor(m.x) - 2, z = Math.floor(m.z);
+    streamChunks(400);
+    chunkData(cdiv(x), cdiv(z), true);
+    var y = planetSurfY(m, x, z) + 1;
+    warpTo(x + 0.5, y, z + 0.5);
+    G.player.fly = false; UI.flyTag.classList.remove('show'); UI.root.classList.remove('b3-flying');
+    notify('🌕 Welcome to the Moon! Low gravity!'); snd('chime');
+  }
+  function warpCave() {
+    var c = caveSystems()[0];
+    warpTo(c.cx + 0.5, CAVE_FLOOR + 1, c.cz + 0.5);
+    notify('🕳️ Welcome to the Crystal Cave!'); snd('chime');
+  }
   function warpSpawn() {
     var sp = spawnPoint();
     warpTo(sp.x, sp.y, sp.z);
@@ -3025,6 +3298,8 @@
     start: start, stop: stop, isActive: function () { return !!G; },
     _test: {
       state: function () { return G; },
+      world12: function () { return { SY: SY, space: G.space || 0, caves: caveSystems(), planets: SPAWN_PLANETS, caveFloor: CAVE_FLOOR, loc: locationLabel12(), fogFar: scene.fog.far, stars: G.stars ? G.stars.material.opacity : null, bg: scene.background.getHexString() }; },
+      warpMoon: function () { warpMoon(); }, warpCave: function () { warpCave(); },
       get: function (x, y, z) { return getB(x, y, z); },
       setBlock: function (x, y, z, id) { setB(x, y, z, id); },
       target: function () { return raycast(6); },
