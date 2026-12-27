@@ -1,12 +1,13 @@
 /* Block Quest 3D (Beta) — lean first-person voxel prototype. Separate from 2D Block Quest (own saves). */
 (function (global) {
   'use strict';
-  var SX = 80, SY = 72, SZ = 80, CS = 16, SEA = 9;
+  var SX = 80, SY = 192, SZ = 80, CS = 16, SEA = 9;
   var AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5, PLANKS = 6, WATER = 7, SAND = 8, GOLD = 9, DIAMOND = 10, RAINBOW = 11, CLOUD = 12, TNT = 13, VAULT = 14, SNOW = 15, ICE = 16, SANDSTONE = 17, CACTUS = 18, FLOWER = 19, BRICK = 20, GLASS = 21, LANTERN = 22, JUMPPAD = 23, CRYSTAL = 24, WAND = 25, PINE = 26, SWORD = 27, ROCKET = 28, MOONROCK = 29, MARSROCK = 30, ALIENROCK = 31, RINGROCK = 32, MOONCRYSTAL = 33;
   var NAMES = ['', 'Grass', 'Dirt', 'Stone', 'Wood', 'Leaves', 'Planks', 'Water', 'Sand', 'Gold Ore', 'Diamond Ore', 'Rainbow', 'Cloud', 'Mega TNT', 'Brain Vault', 'Snow', 'Ice', 'Sandstone', 'Cactus', 'Flower', 'Brick', 'Glass', 'Glow Lantern', 'Jump Pad', 'Rainbow Crystal', 'Lightning Wand', 'Pine', 'Diamond Sword', 'Rocket Launcher', 'Moonstone', 'Mars Rock', 'Alien Crystal Rock', 'Ring Stone', 'Moon Crystal'];
   var HOTBAR = [SWORD, WAND, ROCKET, GRASS, STONE, WOOD, BRICK, GLASS, RAINBOW, LANTERN, JUMPPAD, TNT];
   var THREE_SRC = ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js', 'https://unpkg.com/three@0.160.0/build/three.min.js'];
   var opts = {}, G = null, UI = null, renderer = null, scene = null, camera = null, raf = 0, running = false, threeLoading = null;
+  var sunBallRef = null;
   var keys = {}, touch = false, stick = { id: null, x: 0, y: 0, cx: 0, cy: 0 }, look = { id: null, x: 0, y: 0 }, drag = null, lastSpace = 0;
 
   function idx(x, y, z) { return (y * SZ + z) * SX + x; }
@@ -463,14 +464,14 @@
       var sp = (G.boost > 0 ? 15 : 7.5) * (G.tank ? 1.3 : 1) * (boostOn() ? 1.45 : 1), k = Math.min(1, dt * 8);
       p.vx += (wx * sp - p.vx) * k; p.vz += (wz * sp - p.vz) * k;
       var up = (keys[' '] || G.btnUp ? 1 : 0) - (keys.shift || keys.c || G.btnDown ? 1 : 0);
-      p.vy += (up * (up > 0 && p.y > 20 ? 9 : 7) - p.vy) * k;
+      p.vy += (up * (up > 0 && p.y > 32 ? 20 : up > 0 && p.y > 20 ? 12 : 7) - p.vy) * k;
     } else {
       var sp2 = (inWater ? 3 : (G.tank ? 7.5 : 4.6)) * sprint, k2 = Math.min(1, dt * (p.onGround ? 14 : 5));
       p.vx += (wx * sp2 - p.vx) * k2; p.vz += (wz * sp2 - p.vz) * k2;
-      var lowG = p.y >= 38;
+      var lowG = p.y >= 42;
       p.vy -= (inWater ? 8 : lowG ? 10.5 : 24) * dt; if (p.vy < (lowG ? -12 : -30)) p.vy = lowG ? -12 : -30;
       if (inWater && p.vy < -3) p.vy = -3;
-      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) { p.vy = inWater ? 4.5 : p.y >= 38 ? 9.2 : 8.2; if (!G.jumpSndT || performance.now() - G.jumpSndT > 250) { G.jumpSndT = performance.now(); snd('jump'); } }
+      if ((keys[' '] || G.btnUp) && (p.onGround || inWater)) { p.vy = inWater ? 4.5 : p.y >= 42 ? 9.2 : 8.2; if (!G.jumpSndT || performance.now() - G.jumpSndT > 250) { G.jumpSndT = performance.now(); snd('jump'); } }
     }
     var hx0 = moveAxis(p, 'x', p.vx * dt), hz0 = moveAxis(p, 'z', p.vz * dt);
     if (G.tank && (hx0 || hz0) && p.onGround !== false) { // tank auto-steps up 1-block slopes
@@ -486,7 +487,7 @@
     if (G.boost > 0) { G.boost -= dt; p.vx *= 1.02; p.vz *= 1.02; }
     var below = getB(Math.floor(p.x), Math.floor(p.y - 0.05), Math.floor(p.z)), feet = getB(Math.floor(p.x), Math.floor(p.y + 0.1), Math.floor(p.z));
     if (!p.fly && (below === JUMPPAD || feet === JUMPPAD) && p.vy <= 0.01) { p.vy = 17; p.onGround = false; p.fly = false; snd('boing'); burst(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), '#ffe14a', 8, 3); G.jumps = (G.jumps || 0) + 1; }
-    if (p.y > SY + 8) { p.y = SY + 8; p.vy = Math.min(p.vy, 0); }
+    if (p.y > SY + 16) { p.y = SY + 16; p.vy = Math.min(p.vy, 0); }
     if (p.y < -5) { var sp3 = spawnPoint(); p.x = sp3.x; p.y = sp3.y; p.z = sp3.z; p.vy = 0; }
   }
 
@@ -780,6 +781,7 @@
       if (e.target.closest('[data-pet]')) { G.petKind = ((G.petKind || 0) + 1) % PETS7.length; buildPet(); renderMpPanel(); notify('🐾 Your pet is now the ' + PETS7[G.petKind][1] + '!'); return; }
       if (e.target.closest('[data-solo]')) { famPlaySolo(); return; }
       if (e.target.closest('[data-rejoin]')) { famRejoin(); return; }
+      if (e.target.closest('[data-reconnect]')) { mpReconnectNow(); return; }
       if (e.target.closest('[data-custom]')) {
         var inp = UI.mpPanel.querySelector('.b3-mp-code'); var code = inp ? inp.value.replace(/[^a-z0-9]/gi, '').toLowerCase() : '';
         if (code.length < 2) return;
@@ -1017,13 +1019,15 @@
   function setupScene() {
     scene = new THREE.Scene();
     scene.background = new THREE.Color('#6fc3ff');
-    scene.fog = new THREE.Fog('#8fd0ff', 42, 78);
-    camera = new THREE.PerspectiveCamera(75, 1, 0.1, 200);
+    scene.fog = new THREE.Fog('#8fd0ff', 90, 420);
+    camera = new THREE.PerspectiveCamera(75, 1, 0.1, 900);
     camera.rotation.order = 'YXZ';
     G.hemi = new THREE.HemisphereLight('#ffffff', '#6b8f5a', 1.0); scene.add(G.hemi);
     var sun = new THREE.DirectionalLight('#fff6d8', 1.1); sun.position.set(30, 60, 20); scene.add(sun); G.sunL = sun;
-    var sunBall = new THREE.Mesh(new THREE.SphereGeometry(4, 12, 12), new THREE.MeshBasicMaterial({ color: '#fff2a0', fog: false }));
-    sunBall.position.set(60, 70, -40); scene.add(sunBall);
+    var sunBall = new THREE.Mesh(new THREE.SphereGeometry(80, 24, 18), new THREE.MeshBasicMaterial({ color: '#fff2a0', fog: false }));
+    sunBall.position.set(300, 330, -200); scene.add(sunBall); sunBallRef = sunBall;
+    var sunGlow = new THREE.Mesh(new THREE.SphereGeometry(104, 24, 18), new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.22, fog: false, depthWrite: false }));
+    sunBall.add(sunGlow);
     var atlas = makeAtlas();
     loadCC0Textures();
     G.matSolid = new THREE.MeshLambertMaterial({ map: atlas, vertexColors: true });
@@ -1133,13 +1137,13 @@
     var c = new THREE.Color('#6fc3ff').lerp(new THREE.Color('#ff9a5a'), sunset).lerp(new THREE.Color('#1a2350'), night);
     scene.background = c; scene.fog.color.copy(c).lerp(new THREE.Color('#ffffff'), 0.12 * (1 - night));
     G.hemi.intensity = 1.0 - night * 0.35; G.sunL.intensity = 1.1 - night * 0.6;
-    var space = G.player ? Math.max(0, Math.min(1, (G.player.y - 32) / 16)) : 0;
+    var space = G.player ? Math.max(0, Math.min(1, (G.player.y - 38) / 30)) : 0;
     G.space = space;
     if (space > 0) {
       c = c.clone().lerp(new THREE.Color('#03040f'), space);
       scene.background = c; scene.fog.color.copy(c);
-      scene.fog.near = 42 + space * 60; scene.fog.far = 78 + space * 140;
-    } else { scene.fog.near = 42; scene.fog.far = 78; }
+      scene.fog.near = 90 + space * 110; scene.fog.far = 420 + space * 300;
+    } else { scene.fog.near = 90; scene.fog.far = 420; }
     G.stars.material.opacity = Math.max(night, space);
     G.moon.visible = night > 0.2 && space < 0.5;
     if (UI.dayBtn) UI.dayBtn.textContent = night > 0.4 ? '🌙' : '☀️';
@@ -1808,6 +1812,21 @@
     notify('🏠 Playing solo. Tap 👥 to rejoin the Family World.');
     renderMpPanel();
   }
+  function mpReconnectNow() {
+    famSolo = false;
+    if (MP) mpLeave(true);
+    mpToken++; famConnecting = false;
+    notify('🔄 Reconnecting to the 3D Family World…');
+    famSchedule(50); renderMpPanel();
+  }
+  function mpHealthCheck() {
+    if (!famWanted()) return;
+    if (!MP) { if (!famConnecting) famSchedule(50); return; }
+    var peer = MP.peer;
+    try { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (e) {}
+    if (MP.role === 'client' && MP.conn && !MP.conn.open) { mpClientLost(); return; }
+    if (MP.role === 'client') MP.lastHost = performance.now();
+  }
   function famRejoin() { famSolo = false; famSchedule(50); renderMpPanel(); }
   function familyId() { return MP.customId || FAMILY3D_ID; }
   function mpFamily(silent, customId) {
@@ -1828,7 +1847,7 @@
       to = setTimeout(function () { if (!done) next(tryHost, 100); }, 2500);
       peer.on('open', function () {
         if (over || !alive()) { if (!over) { over = true; cleanup(); } return; }
-        conn = peer.connect(targetId, { reliable: true, serialization: 'json' });
+        conn = peer.connect(targetId, { reliable: false, serialization: 'json' });
         conn.on('open', function () { sendC(conn, { t: 'hi', n: myName(), a: myAv() }); });
         conn.on('data', function (d) {
           if (!d || typeof d !== 'object' || (over && !done)) return;
@@ -1889,7 +1908,7 @@
       var id = 1; while (MP.players[id]) id++;
       conn._bqId = id;
       q = MP.players[id] = { id: id, name: String(d.n || 'Friend').slice(0, 16), av: String(d.a || '').slice(0, 4), conn: conn, has: false, x: 0, y: 0, z: 0, yaw: 0, fly: false, tank: false, moving: false };
-      sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT });
+      sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT, hp: [G.player.x, G.player.y, G.player.z] });
       var e = worldEditList();
       for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
       sendC(conn, { t: 'r' });
@@ -1936,6 +1955,12 @@
     MP.players[0] = { id: 0, name: String(w.host || 'Host').slice(0, 16), av: '', has: false, x: 0, y: 0, z: 0 };
     if (typeof w.dayT === 'number') G.dayT = w.dayT;
     if (w.night != null) G.nightLock = w.night | 0;
+    if (Array.isArray(w.hp)) {
+      // spawn the new player right next to the host so you see each other immediately
+      var spx = +w.hp[0] + 3, spz = +w.hp[2] - 4;
+      warpTo(spx, +w.hp[1], spz);
+      var hp2 = G.player; hp2.yaw = Math.atan2(-( (+w.hp[0]) - hp2.x), -((+w.hp[2]) - hp2.z));
+    }
     famConnecting = false;
     conn.on('close', function () { if (MP && MP.conn === conn) mpClientLost(); });
     updateMpHud();
@@ -2072,6 +2097,10 @@
     var bar = box(0.28, 0.28, 2.2, '#444a55'); bar.position.set(0, 1.55, -1.6); a.tank.add(bar);
     a.add(a.tank);
     a.tag = makeNametag('Friend'); a.tag.position.y = 2.35; a.add(a.tag);
+    var beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 40, 6), new THREE.MeshBasicMaterial({ color: '#ffe14a', transparent: true, opacity: 0.45, fog: false, depthWrite: false }));
+    beacon.position.y = 22; a.add(beacon); a.beacon = beacon;
+    var halo = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.08, 6, 24), new THREE.MeshBasicMaterial({ color: '#4ff0ff', fog: false }));
+    halo.rotation.x = Math.PI / 2; halo.position.y = 0.08; a.add(halo);
     scene.add(a);
     return a;
   }
@@ -2129,7 +2158,8 @@
   function updateMpHud() {
     if (!UI || !UI.mpBtn) return;
     var txt = '👥';
-    if (MP) txt = mpCount() > 1 ? '👥 ' + mpCount() : '👥 Live';
+    if (MP) txt = '👥 ' + mpCount();
+    else if (famConnecting) txt = '👥 …';
     if (UI.mpBtn.textContent !== txt) UI.mpBtn.textContent = txt;
     if (UI.teamClock) {
       var show = !!MP && mpCount() >= 1;
@@ -2147,11 +2177,12 @@
     if (!UI || !UI.mpPanel) return;
     var html = '<div class="b3-mp-card"><h2>👥 3D Family World</h2>';
     if (MP) {
-      html += '<p>' + (MP.role === 'host' ? 'You are hosting.' : 'Joined!') + ' ' + mpCount() + ' player' + (mpCount() === 1 ? '' : 's') + '</p><ul>';
+      html += '<p class="b3-mp-status">' + (mpCount() > 1 ? '🟢 ' : '🟡 ') + (MP.role === 'host' ? 'Hosting' : 'Connected') + ' · ' + mpCount() + ' player' + (mpCount() === 1 ? '' : 's') + (mpCount() === 1 ? ' — waiting for family to join…' : ' — look for the gold beacon!') + '</p><ul>';
       html += '<li>' + esc(myAv() + ' ' + myName()) + ' (you)</li>';
       Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; html += '<li class="b3-mp-mate"><span>' + esc((q.av || '') + ' ' + (q.name || 'Friend')) + '</span><button type="button" class="b3-mp-btn b3-warp" data-warp="' + esc(k) + '">✨ Warp</button></li>'; });
       html += '</ul>';
-    } else html += '<p>' + (famSolo ? 'Playing solo.' : 'Connecting…') + '</p>';
+    } else html += '<p class="b3-mp-status">' + (famSolo ? 'Playing solo.' : '🟡 Connecting…') + '</p>';
+    html += '<button type="button" class="b3-mp-btn b3-reconnect" data-reconnect>🔄 Reconnect</button>';
     if (famSolo) html += '<button type="button" class="b3-mp-btn" data-rejoin>👨‍👩‍👧‍👦 Rejoin Family World</button>';
     else html += '<button type="button" class="b3-mp-btn" data-solo>🏠 Play solo</button>';
     html += '<details><summary>Custom room code</summary><input class="b3-mp-code" maxlength="8" placeholder="code"><button type="button" class="b3-mp-btn" data-custom>Join code</button></details>';
@@ -2368,13 +2399,13 @@
     });
   }
   var SPAWN_PLANETS = [
-    { x: 16, y: 50, z: -18, r: 7.5, kind: 'moon' },
-    { x: -24, y: 54, z: -14, r: 8, kind: 'mars' },
-    { x: 26, y: 58, z: 22, r: 7, kind: 'saturn' },
-    { x: -20, y: 52, z: 26, r: 7, kind: 'alien' }
+    { x: 62, y: 104, z: -58, r: 30, kind: 'moon' },
+    { x: -72, y: 116, z: -50, r: 32, kind: 'mars' },
+    { x: 84, y: 126, z: 66, r: 26, kind: 'saturn' },
+    { x: -66, y: 110, z: 74, r: 28, kind: 'alien' }
   ];
   function planetsNear(x0, z0, m) {
-    var out = SPAWN_PLANETS.filter(function (p) { return p.x + 16 >= x0 - m && p.x - 16 <= x0 + CS + m && p.z + 16 >= z0 - m && p.z - 16 <= z0 + CS + m; });
+    var out = SPAWN_PLANETS.filter(function (p) { return p.x + 48 >= x0 - m && p.x - 48 <= x0 + CS + m && p.z + 48 >= z0 - m && p.z - 48 <= z0 + CS + m; });
     var cell = 96;
     for (var gx = Math.floor((x0 - 20) / cell); gx <= Math.floor((x0 + CS + 20) / cell); gx++) for (var gz = Math.floor((z0 - 20) / cell); gz <= Math.floor((z0 + CS + 20) / cell); gz++) {
       if (Math.abs(gx) <= 1 && Math.abs(gz) <= 1 && !(gx === 1 && gz === 1) && !(gx === -1 && gz === -1) && false) continue;
@@ -2389,7 +2420,7 @@
   function planetTop(p) { return p.y + Math.floor(p.r * 0.92); }
   function genPlanets12(x0, z0, put) {
     planetsNear(x0, z0, 0).forEach(function (p) {
-      var R = p.r, ext = p.kind === 'saturn' ? 14 : Math.ceil(R) + 1;
+      var R = p.r, ext = p.kind === 'saturn' ? Math.max(14, Math.ceil(R * 1.75)) : Math.ceil(R) + 1;
       var xa = Math.max(x0, Math.floor(p.x - ext)), xb = Math.min(x0 + CS - 1, Math.ceil(p.x + ext));
       var za = Math.max(z0, Math.floor(p.z - ext)), zb = Math.min(z0 + CS - 1, Math.ceil(p.z + ext));
       var base = p.kind === 'moon' ? MOONROCK : p.kind === 'mars' ? MARSROCK : p.kind === 'saturn' ? RINGROCK : ALIENROCK;
@@ -2409,7 +2440,7 @@
           }
         }
         // craters: carve shallow bowls on the upper hemisphere
-        if (p.kind === 'saturn' && hd >= 10 && hd <= 13.5) put(x, p.y, z, hd > 12.6 || hd < 10.6 ? ICE : RINGROCK);
+        if (p.kind === 'saturn' && hd >= (p.far ? 10 : 33) && hd <= (p.far ? 13.5 : 44)) put(x, p.y, z, (p.far ? (hd > 12.6 || hd < 10.6) : (hd > 42.5 || hd < 34.5)) ? ICE : RINGROCK);
       }
       // craters
       var craters = p.kind === 'moon' ? 5 : p.kind === 'mars' ? 4 : 2;
@@ -2637,7 +2668,13 @@
         if (ex >= x0 && ex < x0 + CS && ez >= z0 && ez < z0 + CS && ey >= 0 && ey < SY) data[lidx(ex - x0, ey, ez - z0)] = G.edits[ek];
       }
     }
-    return { data: data };
+    c12Max(data);
+    return { data: data, maxY: c12Max.v };
+  }
+  function c12Max(data) {
+    var m = 0;
+    for (var y = SY - 1; y >= 0 && m === 0; y--) for (var i = y * CS * CS; i < (y + 1) * CS * CS; i++) if (data[i] !== AIR) { m = y; break; }
+    c12Max.v = m;
   }
 
   function buildChunk(cx, cz) {
@@ -2646,7 +2683,10 @@
     chunkData(cx, cz, true);
     chunkData(cx - 1, cz, true); chunkData(cx + 1, cz, true); chunkData(cx, cz - 1, true); chunkData(cx, cz + 1, true);
     var out = { solid: { p: [], n: [], u: [], c: [], i: [] }, water: { p: [], n: [], u: [], c: [], i: [] } };
-    for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) for (var y = 0; y < SY; y++) {
+    var yTop = 0;
+    [[cx, cz], [cx - 1, cz], [cx + 1, cz], [cx, cz - 1], [cx, cz + 1]].forEach(function (c) { var cd = chunkData(c[0], c[1], true); if (cd.maxY == null) c12Max(cd.data), cd.maxY = c12Max.v; yTop = Math.max(yTop, cd.maxY); });
+    yTop = Math.min(SY - 1, yTop + 1);
+    for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) for (var y = 0; y <= yTop; y++) {
       var id = getB(x, y, z); if (id === AIR) continue;
       var tiles = faceTiles(id), isW = id === WATER;
       for (var f = 0; f < 6; f++) {
@@ -2704,6 +2744,7 @@
     var cx = cdiv(x), cz = cdiv(z);
     var c = chunkData(cx, cz, true);
     c.data[lidx(x - cx * CS, y, z - cz * CS)] = id;
+    if (id !== AIR && y > (c.maxY || 0)) c.maxY = y; else if (id === AIR && y === c.maxY) { c12Max(c.data); c.maxY = c12Max.v; }
     if (record !== false) { G.edits[x + ',' + y + ',' + z] = id; G.dirty = true; noteEdit(x, y, z, id); }
     rebuildAround(x, z);
   }
@@ -2771,10 +2812,10 @@
       var d = Math.hypot(p.x - q.x, (p.y - q.y) * 0.8, p.z - q.z);
       if (d < bd) { bd = d; best = q; }
     });
-    if (best && p.y >= 38 && bd < best.r + 9) {
+    if (best && p.y >= 42 && bd < best.r + 12) {
       return best.kind === 'moon' ? '🌕 Moon · Low Gravity' : best.kind === 'mars' ? '🔴 Mars · Low Gravity' : best.kind === 'saturn' ? '🪐 Ring World · Low Gravity' : '🌌 Alien Planet · Low Gravity';
     }
-    if (p.y > 36) return '🚀 Space';
+    if (p.y > 40) return '🚀 Space';
     if (inCave()) return '🕳️ Crystal Cave';
     return null;
   }
@@ -3229,7 +3270,7 @@
     if (scr) scr.classList.toggle('blocks-playing', on);
     document.body.classList.toggle('blocks-playing', on);
   }
-  function onVis() { if (document.hidden) saveNow(); }
+  function onVis() { if (document.hidden) saveNow(); else if (G) setTimeout(mpHealthCheck, 300); }
   function onLeave() { saveNow(); }
   function start(o) {
     opts = o || {};
@@ -3263,6 +3304,7 @@
       document.addEventListener('keyup', onKeyUp, true);
       global.addEventListener('resize', resize);
       document.addEventListener('visibilitychange', onVis);
+      global.addEventListener('pageshow', mpHealthCheck); global.addEventListener('online', mpHealthCheck);
       global.addEventListener('pagehide', onLeave);
       if (locked()) showLock();
       famRunning = true; famSolo = false; famSchedule(500);
@@ -3281,6 +3323,7 @@
     if (global.visualViewport) global.visualViewport.removeEventListener('resize', resize);
     global.removeEventListener('orientationchange', resizeSoon);
     document.removeEventListener('visibilitychange', onVis);
+    global.removeEventListener('pageshow', mpHealthCheck); global.removeEventListener('online', mpHealthCheck);
     global.removeEventListener('pagehide', onLeave);
     global.removeEventListener('pointermove', onPointerMove);
     global.removeEventListener('pointerup', onPointerUp);
@@ -3298,6 +3341,8 @@
     start: start, stop: stop, isActive: function () { return !!G; },
     _test: {
       state: function () { return G; },
+      remote13: function () { if (!MP) return null; var q = Object.values(MP.players)[0]; return q && q.mesh ? { x: q.mesh.position.x, y: q.mesh.position.y, z: q.mesh.position.z, visible: q.mesh.visible } : null; },
+      sun13: function () { return scene.getObjectByProperty("type", "Mesh") && { r: sunBallRef ? sunBallRef.geometry.parameters.radius : null }; },
       world12: function () { return { SY: SY, space: G.space || 0, caves: caveSystems(), planets: SPAWN_PLANETS, caveFloor: CAVE_FLOOR, loc: locationLabel12(), fogFar: scene.fog.far, stars: G.stars ? G.stars.material.opacity : null, bg: scene.background.getHexString() }; },
       warpMoon: function () { warpMoon(); }, warpCave: function () { warpCave(); },
       get: function (x, y, z) { return getB(x, y, z); },
