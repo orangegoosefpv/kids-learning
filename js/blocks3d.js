@@ -1441,10 +1441,26 @@
     return out;
   }
   // smooth ground height (top surface, where feet stand)
+  var POND20 = { x: -20, z: 32, rx: 8, rz: 6, water: 12.7 };
+  function pondD20(x, z) {
+    if (Math.abs(x - POND20.x) > 20 || Math.abs(z - POND20.z) > 18) return 99;
+    return Math.hypot((x - POND20.x) / POND20.rx, (z - POND20.z) / POND20.rz) + Math.sin(x * 0.4 + z * 0.3) * 0.06;
+  }
+  function pathX20(z) { return 8.5 + Math.sin(Math.max(0, z - 23) / 16) * 3; }
+  function path20(x, z) {
+    if (z > FORT.z1 - 1 && z < 150 && Math.abs(x - pathX20(z)) < 1.5) return true;
+    if (x >= 8 && x <= 54) { var ez = 29 - Math.max(0, x - 30) * 0.55; if (Math.abs(z - ez) < 1.3) return true; }
+    // western branch toward the pond
+    if (x <= 8.5 && x >= -11) { var wz = 26 + (8.5 - x) * 0.12; if (Math.abs(z - wz) < 1.3) return true; }
+    return false;
+  }
   function groundH19(x, z) {
     var h = rawH19(x, z) + 1, zs = flatZones19(x, z), best = null;
     for (var i = 0; i < zs.length; i++) if (!best || zs[i].w > best.w) best = zs[i];
     if (best) h = h * (1 - best.w) + (best.y + 1) * best.w;
+    var pd = pondD20(x, z);
+    if (pd < 1) h = POND20.water - 0.25 - (1 - pd) * 1.8;
+    else if (pd < 1.9) { var pw = (pd - 1) / 0.9; pw = pw * pw * (3 - 2 * pw); h = (POND20.water + 0.12) * (1 - pw) + h * pw; }
     return h;
   }
   function groundTop19(x, z) { return Math.floor(groundH19(Math.floor(x) + 0.5, Math.floor(z) + 0.5) - 1 + 1e-6); }
@@ -1470,14 +1486,25 @@
   }
   /* ----- trees ----- */
   function treeAt19(x, z) {
-    var th = heightAt(x, z), bm = biomeAt(x, z);
+    var roll = h2(x, z, 31); if (roll <= 0.93) return null;
+    var th = groundTop19(x, z), bm = biomeAt(x, z);
     if (th <= SEA + 1 || Math.hypot(x - 8, z - 8) < 13) return null;
-    var roll = h2(x, z, 31), kind = null;
+    var kind = null;
     if (bm === 'snow') { if (roll > 0.955) kind = 'pine'; }
-    else if (bm === 'forest') { if (roll > 0.93 && h2(x, z, 38) >= 0.35) kind = 'oak'; }
+    else if (bm === 'forest') { if (h2(x, z, 38) >= 0.35) kind = h2(x, z, 39) < 0.32 ? 'pine' : 'oak'; }
     if (!kind) return null;
+    // thin nearby trees so canopies don't swallow each other
+    var near = Math.hypot(x - 8, z - 8) < 60;
+    if (h2(x, z, 40) < (near ? 0.5 : 0.35)) return null;
     if (x >= FORT.x0 - 4 && x <= FORT.x1 + 4 && z >= FORT.z0 - 4 && z <= FORT.z1 + 4) return null;
     if (x >= 17 && x <= 50 && z >= -24 && z <= 14) return null;
+    if (near || (z > 20 && z < 155 && Math.abs(x - 8) < 8)) {
+      if (pondD20(x, z) < 1.6) return null;
+      if (z > 21 && z < 60 && Math.abs(x - pathX20(z)) < 5) return null;
+      if (path20(x - 2, z) || path20(x + 2, z) || path20(x, z - 2) || path20(x, z + 2) || path20(x, z)) return null;
+    }
+    var villages = villagesNear18(x, z, 20);
+    for (var vi20 = 1; vi20 < villages.length; vi20++) { var v20 = villages[vi20]; if (x >= v20.x - 18 && x <= v20.x + 17 && z >= v20.z - 18 && z <= v20.z + 17) return null; }
     var top = kind === 'pine' ? th + 6 : th + 5 + ((h2(x, z, 33) * 3) | 0);
     return { x: x, z: z, th: th, top: top, kind: kind, key: x + ',' + z };
   }
@@ -1494,7 +1521,7 @@
     for (var dx = -2; dx <= 2; dx++) for (var dz = -2; dz <= 2; dz++) {
       var t = treeAt19(x + dx, z + dz); if (!t) continue;
       if (dx === 0 && dz === 0 && y >= t.th + 1 && y <= t.top + 1) return t;
-      if (y >= t.top - 2 && y <= t.top + 1 && Math.abs(dx) <= 2 && Math.abs(dz) <= 2) return t;
+      if (y >= (t.kind === 'pine' ? t.th + 3 : t.top - 2) && y <= t.top + 1 && Math.abs(dx) <= 2 && Math.abs(dz) <= 2) return t;
     }
     return null;
   }
@@ -1544,19 +1571,21 @@
     if (!treeMat19) treeMat19 = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   }
   function groundColor19(x, z, slope, c) {
-    var bm = biomeAt(Math.round(x), Math.round(z)), h = groundH19(x, z);
-    var col;
-    if (h < SEA + 1.3) col = [0.80, 0.72, 0.48];
-    else if (bm === 'desert') col = [0.86, 0.74, 0.46];
-    else if (bm === 'snow') col = [0.90, 0.93, 0.96];
-    else col = [0.36 + 0.08 * h2(Math.round(x), Math.round(z), 5), 0.55, 0.22];
-    if (slope > 0.9 && bm !== 'snow') col = [0.50, 0.38, 0.24];
-    // dirt paths
-    var path = false;
+    var b = biomeWeights(x, z), bm = biomeAt(Math.round(x), Math.round(z)), h = groundH19(x, z);
+    var n = n2(x / 14, z / 14, 45), v = (h2(Math.round(x * 3), Math.round(z * 3), 5) - 0.5) * 0.06;
+    var green = [0.22 + n * 0.12 + v, 0.43 + n * 0.16 + v, 0.10 + n * 0.05 + v * 0.5];
+    var sand = [0.84 + v, 0.70 + v, 0.43 + v], snow = [0.90 + v * 0.4, 0.93, 0.96];
+    var dw = Math.min(1, b.desert), sw = Math.min(1, b.snow) * (1 - dw);
+    var col = [0, 1, 2].map(function (i) { return green[i] * (1 - dw - sw) + sand[i] * dw + snow[i] * sw; });
+    var pd = pondD20(x, z);
+    if (pd < 1.12) col = pd < 1 ? [0.42, 0.40, 0.25] : [0.48, 0.43, 0.25];
+    else if (h < SEA + 1.3) col = [0.76, 0.68, 0.46];
+    else if (slope > 0.55) { var rt = Math.min(1, (slope - 0.55) * 2.5); var rock = dw > 0.5 ? [0.66, 0.52, 0.32] : [0.48, 0.39, 0.26]; col = col.map(function (q, i) { return q * (1 - rt) + rock[i] * rt; }); }
+    var path = path20(x, z);
     if (x >= 9 && x <= 23) { var pz = 8 + (x - 10) * (-14) / 12; if (Math.abs(z - pz) < 1.1) path = true; }
-    if (x > 20 && x < 37 && (Math.abs(z + 6) < 0.9 || Math.abs(x - 29) < 0.9)) path = true;
-    if (x >= FORT.x0 && x <= FORT.x1 && Math.abs(x - 8) < 1.3 && z >= 0 && z <= FORT.z1 + 8) path = true;
-    if (path) col = [0.62, 0.48, 0.30];
+    if (x > 20 && x < 49 && z > -23 && z < 14 && (Math.abs(z + 6) < 1.0 || Math.abs(x - 29) < 1.0 || Math.abs(x - 36) < 1.0 && z > -6)) path = true;
+    if (x >= FORT.x0 && x <= FORT.x1 && Math.abs(x - 8.5) < 1.5 && z >= 0 && z <= FORT.z1) path = true;
+    if (path && pd > 1.1) col = [0.57 + v, 0.43 + v, 0.26 + v];
     c.setRGB(col[0], col[1], col[2]);
   }
   function buildTerrain19(cx, cz) {
@@ -1575,7 +1604,7 @@
     for (var x = x0; x < x0 + CS; x += S) for (var z = z0; z < z0 + CS; z += S) {
       var a = [x, H(x, z), z], b = [x + S, H(x + S, z), z], d = [x + S, H(x + S, z + S), z + S], e = [x, H(x, z + S), z + S];
       tri(a, e, b); tri(b, e, d);
-      var wl = SEA + 0.9;
+      var wl = pondD20(x + S / 2, z + S / 2) < 1.6 ? POND20.water : SEA + 0.9;
       if (Math.min(a[1], b[1], d[1], e[1]) < wl) {
         wpos.push(x, wl, z, x, wl, z + S, x + S, wl, z, x + S, wl, z, x, wl, z + S, x + S, wl, z + S);
       }
@@ -1609,15 +1638,32 @@
       if (t.kind === 'pine') {
         addGeo(cone, '#2f6b3a', t.x + 0.5, gy + hgt * 0.55, t.z + 0.5, 2.0, 3.2, 2.0);
         addGeo(cone, '#357a40', t.x + 0.5, gy + hgt * 0.9, t.z + 0.5, 1.5, 2.8, 1.5);
+        if (biomeAt(t.x, t.z) === 'snow') {
+          addGeo(cone, '#eef3f5', t.x + 0.5, gy + hgt * 0.55 + 0.65, t.z + 0.5, 1.22, 1.95, 1.22);
+          addGeo(cone, '#f4f7f8', t.x + 0.5, gy + hgt * 0.9 + 0.6, t.z + 0.5, 0.86, 1.65, 0.86);
+        }
       } else {
         var r = 1.9 + h2(t.x, t.z, 9) * 0.6;
         addGeo(canopy, '#4c8a2e', t.x + 0.5, gy + hgt + 0.4, t.z + 0.5, r, r * 0.85, r);
         addGeo(canopy, '#5a9a34', t.x + 0.9, gy + hgt - 0.3, t.z + 0.2, r * 0.6, r * 0.5, r * 0.6);
       }
     });
-    // rocks
+    // rocks, cacti and small flowers
     var rock = new THREE.DodecahedronGeometry(1, 0).toNonIndexed();
-    if (list._rocks) list._rocks.forEach(function (r) { addGeo(rock, '#8a8a86', r[0], r[1], r[2], r[3], r[3] * 0.7, r[3]); });
+    if (list._rocks) list._rocks.forEach(function (r) { addGeo(rock, r[4] || '#85857a', r[0], r[1], r[2], r[3], r[3] * 0.7, r[3]); });
+    if (list._cacti && list._cacti.length) {
+      var cac = new THREE.CylinderGeometry(0.8, 1, 1, 6).toNonIndexed();
+      var elbow = new THREE.DodecahedronGeometry(1, 0).toNonIndexed();
+      list._cacti.forEach(function (q) {
+        var x = q[0], y = q[1], z = q[2], h = q[3];
+        addGeo(cac, '#4f8050', x, y + h / 2, z, 0.34, h, 0.34);
+        addGeo(elbow, '#578a51', x - 0.48, y + h * 0.43, z, 0.42, 0.18, 0.19);
+        addGeo(cac, '#578a51', x - 0.76, y + h * 0.43 + 0.4, z, 0.19, 0.95, 0.19);
+        addGeo(elbow, '#4a7848', x + 0.45, y + h * 0.57, z, 0.4, 0.17, 0.18);
+        addGeo(cac, '#4a7848', x + 0.72, y + h * 0.57 + 0.32, z, 0.18, 0.78, 0.18);
+      });
+    }
+    if (list._flowers && list._flowers.length) list._flowers.forEach(function (f) { addGeo(canopy, f[3], f[0], f[1] + 0.12, f[2], 0.22, 0.18, 0.22); });
     if (!pos.length) return null;
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1626,12 +1672,23 @@
     return new THREE.Mesh(g, treeMat19);
   }
   function chunkTrees19(cx, cz) {
-    var list = treeList19(cx * CS, cz * CS, cx * CS + CS, cz * CS + CS);
-    var rocks = [];
+    var list = treeList19(cx * CS, cz * CS, cx * CS + CS, cz * CS + CS).filter(function (t) { return treeDown19(t) || getB(t.x, t.th + 2, t.z) === WOOD; });
+    var rocks = [], cacti = [], flowers = [];
+    var vs = villagesNear18(cx * CS + 8, cz * CS + 8, 32);
     for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) {
-      if (h2(x, z, 91) > 0.985 && heightAt(x, z) > SEA + 1 && !(x >= FORT.x0 - 2 && x <= FORT.x1 + 2 && z >= FORT.z0 - 2 && z <= FORT.z1 + 2)) rocks.push([x + 0.5, groundH19(x + 0.5, z + 0.5) + 0.2, z + 0.5, 0.6 + h2(x, z, 92) * 0.6]);
+      var rr = h2(x, z, 91), cr = h2(x, z, 93), fr = h2(x, z, 94);
+      if (rr <= 0.985 && cr <= 0.965 && fr <= 0.975) continue;
+      if (heightAt(x, z) <= SEA + 1 || (x >= FORT.x0 - 2 && x <= FORT.x1 + 2 && z >= FORT.z0 - 2 && z <= FORT.z1 + 2)) continue;
+      if (pondD20(x + 0.5, z + 0.5) < 1.3 || path20(x + 0.5, z + 0.5)) continue;
+      var inV = false;
+      for (var vi = 0; vi < vs.length; vi++) { var vv = vs[vi]; if (vv.key === 'starter' ? (x >= 18 && x <= 50 && z >= -24 && z <= 14) : (Math.abs(x - vv.x) < 18 && Math.abs(z - vv.z) < 18)) { inV = true; break; } }
+      if (inV) continue;
+      var bm = biomeAt(x, z), gy = groundH19(x + 0.5, z + 0.5);
+      if (rr > 0.985) rocks.push([x + 0.5, gy + 0.2, z + 0.5, 0.6 + h2(x, z, 92) * 0.6, bm === 'desert' ? '#aa8b62' : bm === 'snow' ? '#b8c0c4' : '#85857a']);
+      else if (bm === 'desert' && cr > 0.965) cacti.push([x + 0.5, gy, z + 0.5, 1.8 + h2(x, z, 33) * 1.2]);
+      else if (bm === 'forest' && fr > 0.975) flowers.push([x + 0.5, gy, z + 0.5, fr > 0.992 ? '#f4e8a0' : fr > 0.983 ? '#e8d44d' : '#d9e8c8']);
     }
-    list._rocks = rocks;
+    list._rocks = rocks; list._cacti = cacti; list._flowers = flowers;
     return treeMesh19(list);
   }
   function refreshTrees19() {
@@ -3749,6 +3806,10 @@
     var desert = Math.max(0, Math.min(1, (0.40 - t) * 6));
     var snow = Math.max(0, Math.min(1, (m - 0.62) * 6));
     var lake = Math.max(0, Math.min(1, (0.34 - w) * 7));
+    // BQ3D-20: green grassland in every world around the fort, blending out beyond 160 blocks
+    var gd = Math.hypot(x - 8, z - 8), gw = Math.max(0, Math.min(1, (gd - 160) / 70));
+    gw = gw * gw * (3 - 2 * gw);
+    desert *= gw; snow *= gw; lake *= gw;
     return { desert: desert, snow: snow, lake: lake, t: t, m: m };
   }
   function biomeAt(x, z) {
@@ -3807,7 +3868,7 @@
     }
     var H = {}, x, y, z, dx, dz, dy;
     for (x = x0; x < x0 + CS; x++) for (z = z0; z < z0 + CS; z++) {
-      var h = heightAt(x, z), bm = biomeAt(x, z);
+      var h = groundTop19(x, z), bm = biomeAt(x, z);
       H[(x - x0) + ',' + (z - z0)] = h;
       for (y = 0; y <= h; y++) {
         var id = STONE;
@@ -3820,62 +3881,18 @@
       }
       for (y = h + 1; y <= SEA; y++) put(x, y, z, (bm === 'snow' && y === SEA) ? ICE : WATER);
     }
-    // 3D caves via noise, plus cave floor goodies
-    for (x = x0; x < x0 + CS; x++) for (z = z0; z < z0 + CS; z++) {
-      var top = H[(x - x0) + ',' + (z - z0)];
-      for (y = 3; y < top - 2; y++) {
-        var cv = n3(x / 9, y / 6, z / 9, 51);
-        if (cv > 0.70) put(x, y, z, AIR);
-      }
-      for (y = 3; y < top - 2; y++) {
-        if (at(x, y, z) !== AIR || !solid(at(x, y - 1, z)) || at(x, y - 1, z) === -1) continue;
-        var rr = h2(x * 7 + y, z * 3, 61);
-        if (rr > 0.988) put(x, y, z, LANTERN);
-        else if (rr < 0.004) put(x, y, z, VAULT);
-        else if (rr > 0.95 && rr < 0.962) put(x, y, z, CRYSTAL);
-      }
-    }
-    // vegetation: consider origins in an expanded area so trees crossing borders match
+    // BQ3D-20 vegetation: invisible collision blocks match the low-poly trees; flowers and cacti are meshes only
     for (x = x0 - 3; x < x0 + CS + 3; x++) for (z = z0 - 3; z < z0 + CS + 3; z++) {
-      var th = heightAt(x, z), bmv = biomeAt(x, z);
-      if (th <= SEA + 1 || Math.hypot(x - 8, z - 8) < 13) continue;
-      var roll = h2(x, z, 31);
-      if (bmv === 'desert') {
-        // sandstone pyramid / ruin occasionally
-        if (false && h2(x, z, 71) > 0.9965 && biomeWeights(x, z).desert > 0.7) {
-          for (var py = 0; py < 6; py++) {
-            var pr = 5 - py;
-            for (dx = -pr; dx <= pr; dx++) for (dz = -pr; dz <= pr; dz++) put(x + dx, th + 1 + py, z + dz, SANDSTONE);
-          }
-          put(x, th + 7, z, GOLD);
+      var tr = treeAt19(x, z); if (!tr) continue;
+      var th = tr.th, tt = tr.top;
+      for (y = th + 1; y <= tt; y++) put(x, y, z, WOOD);
+      if (tr.kind === 'pine') {
+        for (var ly = th + 3; ly <= tt + 1; ly++) {
+          var lr = ly >= tt ? 0 : (ly % 2 === 0 ? 2 : 1);
+          for (dx = -lr; dx <= lr; dx++) for (dz = -lr; dz <= lr; dz++) { if (Math.abs(dx) + Math.abs(dz) > lr) continue; put(x + dx, ly, z + dz, PINE, true); }
         }
-        if (roll > 0.965) {
-          var ch = 2 + ((h2(x, z, 33) * 2) | 0);
-          for (y = th + 1; y <= th + ch; y++) put(x, y, z, CACTUS, true);
-          put(x + 1, th + 2, z, CACTUS, true);
-        }
-        continue;
-      }
-      if (bmv === 'snow') {
-        if (roll > 0.955) {
-          var pt = th + 6;
-          for (y = th + 1; y <= pt; y++) put(x, y, z, WOOD);
-          for (var ly = th + 3; ly <= pt + 1; ly++) {
-            var lr = ly >= pt ? 0 : (ly % 2 === 0 ? 2 : 1);
-            for (dx = -lr; dx <= lr; dx++) for (dz = -lr; dz <= lr; dz++) {
-              if (Math.abs(dx) + Math.abs(dz) > lr) continue;
-              put(x + dx, ly, z + dz, PINE, true);
-            }
-          }
-          put(x, pt + 1, z, PINE, true);
-        }
-        continue;
-      }
-      if (bmv !== 'forest') continue;
-      if (roll > 0.93) {
-        if (h2(x, z, 38) < 0.35) { put(x, th + 1, z, FLOWER, true); continue; }
-        var tt = th + 5 + ((h2(x, z, 33) * 3) | 0);
-        for (y = th + 1; y <= tt; y++) put(x, y, z, WOOD);
+        put(x, tt + 1, z, PINE, true);
+      } else {
         for (dx = -2; dx <= 2; dx++) for (dz = -2; dz <= 2; dz++) for (dy = -2; dy <= 1; dy++) {
           if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) > 4) continue;
           put(x + dx, tt + dy, z + dz, LEAVES, true);
@@ -4636,6 +4653,8 @@
       vil18: function () { return { starter: starterV18().houses.length, villages: villagesNear18(G.player.x, G.player.z, 400).map(function (v) { return { key: v.key, x: v.x, z: v.z, y: v.y, houses: v.houses.length, biome: v.biome || 'starter' }; }), villagers: VIL18.list.map(function (q) { return { name: q.name, x: q.x, z: q.z, v: q.v.key }; }), near: rpgNear && rpgNear.id }; },
       talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
       warpAbs18: function (x, y, z) { warpTo(x, y, z); },
+      warp20: function (x, z) { warpTo(x, groundAt19(x, z) + 0.05, z); },
+      rs20: function (x, z) { var c = new THREE.Color(); groundColor19(x, z, 0, c); var parts = { cubes: {}, samples: [], cactus: 0, trees: 0 }; G.cmap.forEach(function (ch, k) { var p = k.split(','), x0 = +p[0] * CS, z0 = +p[1] * CS; for (var lx = 0; lx < CS; lx++) for (var lz = 0; lz < CS; lz++) { for (var y = 11; y <= Math.min(SY - 1, ch.maxY || 0); y++) { var id = ch.data[lidx(lx, y, lz)]; if (id === AIR) continue; var wx = x0 + lx, wz = z0 + lz; if (id === CACTUS) parts.cactus++; if (y <= groundTop19(wx, wz)) continue; if (id === WATER) continue; if (isGround19(wx, y, wz, id) || isTreeBlock19(wx, y, wz, id)) continue; var fort = wx >= FORT.x0 - 2 && wx <= FORT.x1 + 2 && wz >= FORT.z0 - 2 && wz <= FORT.z1 + 2; var town = wx >= 17 && wx <= 51 && wz >= -25 && wz <= 15; if (!fort && !town && y < 25) { parts.cubes[id] = (parts.cubes[id] || 0) + 1; if (parts.samples.length < 15) parts.samples.push([wx, y, wz, id]); } } } }); var ts = treeList19(-45, -35, 55, 60); return { biome: biomeAt(x, z), color: [c.r, c.g, c.b], far: [biomeAt(300, 300), biomeAt(-300, 0), biomeAt(0, -300)], trees: ts.length, oaks: ts.filter(function (t) { return t.kind === 'oak'; }).length, pines: ts.filter(function (t) { return t.kind === 'pine'; }).length, terrain: Object.keys(G.chunks).filter(function (k) { return !!G.chunks[k].terrain19; }).length, cubes: parts }; },
       rs19: function () { var R = rs19(); return { wave: R.wave, phase: R.phase, timer: R.timer, gate: R.gate, foes: R.foes.map(function (f) { return { id: f.id, x: f.x, z: f.z, hp: f.hp }; }), arrows: G.inv[ARROW] || 0, bow: RPG && RPG.bow || 0, logs: G.inv[WOOD] || 0, gold: RPG && RPG.gold, near: rpgNear && rpgNear.id, fortY: fortY19(), trees: treeList19(Math.floor(G.player.x) - 60, Math.floor(G.player.z) - 60, Math.floor(G.player.x) + 60, Math.floor(G.player.z) + 60).filter(function (t) { return !treeDown19(t); }).map(function (t) { return [t.x, t.th, t.z]; }), ground: groundAt19(G.player.x, G.player.z), hide: function (what) { Object.keys(G.chunks).forEach(function (k) { var c = G.chunks[k]; if (what === 'solid') c.solid.visible = false; if (what === 'terr' && c.terrain19) c.terrain19.visible = false; }); }, wall: (function(){var o=[]; for (var y=12;y<19;y++) o.push(getB(0,y,22)); var c=G.chunks['0,1']; return {o:o, solid:c?c.solid.geometry.getAttribute('position').count:null, tree: c&&c.trees19?c.trees19.geometry.getAttribute('position').count:null};})(), dbg: (function(){ var x=Math.floor(G.player.x), z=Math.floor(G.player.z)-6, o=[]; for (var y=8;y<22;y++){ var id=getB(x,y,z); o.push([y,id,isGround19(x,y,z,id)]); } return {top: groundTop19(x,z), h: groundH19(x+0.5,z+0.5), ha: heightAt(x,z), o:o, terr: (function(){var c=G.chunks[cdiv(x)+','+cdiv(z)]; return c? [c.terrain19.geometry.getAttribute('position').count, c.solid.geometry.getAttribute('position').count, c.solid.visible, Object.keys(G.chunks).map(function(k){return G.chunks[k].solid.geometry.getAttribute('position').count;}).reduce(function(a,b){return a+b;},0)]:null;})() }; })(), chunks: Object.keys(G.chunks).length, terrain: Object.keys(G.chunks).filter(function (k) { return !!G.chunks[k].terrain19; }).length }; },
       sel19: function (id) { G.sel = HOTBAR.indexOf(id); renderHotbar(); updateFireLabel(); },
       gold19: function (n) { RPG.gold = n; },
