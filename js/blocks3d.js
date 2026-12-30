@@ -567,7 +567,8 @@
   function fireCadence() {
     if (!G) return 0.3;
     var sel = HOTBAR[G.sel];
-    return (G.tank || sel === SWORD || sel === WAND || sel === ROCKET) ? 0.26 : 0.3;
+    if (G.tank || sel === SWORD || sel === WAND || sel === ROCKET) return 0.26;
+    return 0.3 * (RPG ? (sel === WOOD ? rpgSpeed('axe') : rpgSpeed('pick')) : 1);
   }
   function startFire(e) {
     if (!G || G.paused) return;
@@ -623,6 +624,10 @@
     if (t.id === VAULT) { openVault(t); return; }
     setB(t.x, t.y, t.z, AIR);
     addInv(t.id === GRASS ? DIRT : t.id, 1);
+    if (RPG) {
+      if (t.id === WOOD || t.id === PINE) { addXp('wood', 12); questEvent('wood'); }
+      else if ([STONE, GOLD, DIAMOND, CRYSTAL, MOONROCK, MARSROCK, ALIENROCK, RINGROCK, MOONCRYSTAL, SANDSTONE].indexOf(t.id) >= 0) { addXp('mining', 10); if (t.id === STONE) questEvent('stone'); }
+    }
     burst(t.x, t.y, t.z, BLOCK_COL[t.id] || '#999', 6, 3); snd('break'); swing();
   }
   function swing() { if (G) G.swingT = 0.25; }
@@ -639,7 +644,7 @@
     // don't place inside the player
     var p = G.player;
     if (solid(id) && x + 1 > p.x - PW && x < p.x + PW && z + 1 > p.z - PW && z < p.z + PW && y + 1 > p.y && y < p.y + PH) return;
-    setB(x, y, z, id); snd('place'); swing();
+    setB(x, y, z, id); snd('place'); swing(); if (RPG) addXp('build', 4);
     if (id === TNT) G.fuses.push({ x: x, y: y, z: z, t: 1.5 });
   }
   function isRanged() { var id = HOTBAR[G.sel]; return G.tank || id === WAND || id === ROCKET; }
@@ -689,6 +694,13 @@
 
   /* ---------- PlayClock lock (same 3-question unlock quiz as Block Quest) ---------- */
   var soloQ = null;
+  var sharedCarry = null; // remaining shared break time carried across host changes
+  function mpShared() { return !!(MP && mpCount() >= 2); }
+  function sharedLeft() {
+    if (!MP) return TEAM_TIME;
+    if (MP.role === 'host') return MP.team ? MP.team.left : TEAM_TIME;
+    return MP.teamLeft == null ? TEAM_TIME : MP.teamLeft;
+  }
   function locked() { return !!(global.PlayClock && PlayClock.isLocked()); }
   function lockShown() { return !!(UI && UI.lock.classList.contains('show')); }
   function showLock() {
@@ -715,6 +727,182 @@
       if (global.PlayClock && !PlayClock.isLocked()) { UI.lock.classList.remove('show'); G.paused = false; snd('good'); notify('🎉 Unlocked! +15:00 of play time!'); }
       else renderLock();
     } else { soloQ.wrong = 'Almost! ' + soloQ.q.hint + ' Try again!'; renderLock(); }
+  }
+
+
+  /* ---------- BQ3D-14: RuneScape-style beta (skills, gold, backpack, town, NPCs, quests, shop, bank) ---------- */
+  var RPG = null, rpgNear = null, rpgBuilt = false, rpgNpcs = [], rpgPanel = null, rpgTalkBtn = null, rpgBtn = null, rpgToast = null;
+  var TOWN = { x0: 22, x1: 36, z0: -14, z1: 2, y: 0 };
+  var SKILLS = [['mining', '⛏️', 'Mining'], ['wood', '🪓', 'Woodcutting'], ['combat', '⚔️', 'Combat'], ['build', '🧱', 'Building']];
+  var QUESTS = [
+    { id: 'logs', npc: 'lumber', name: 'Chop 10 logs', kind: 'wood', need: 10, gold: 25, xp: ['wood', 60] },
+    { id: 'stone', npc: 'miner', name: 'Mine 15 stone', kind: 'stone', need: 15, gold: 25, xp: ['mining', 60] },
+    { id: 'zomb', npc: 'miner', name: 'Defeat 3 zombies', kind: 'zomb', need: 3, gold: 40, xp: ['combat', 80] },
+    { id: 'moon', npc: 'lumber', name: 'Visit the Moon', kind: 'moon', need: 1, gold: 60, xp: ['build', 80] }
+  ];
+  var NPCS = [
+    { id: 'lumber', name: '🪵 Woody the Lumberjack', x: 27.5, z: -7.5, quest: true, shirt: '#2f8f3a' },
+    { id: 'miner', name: '⛏️ Molly the Miner', x: 31.5, z: -7.5, quest: true, shirt: '#8a5a2f' },
+    { id: 'shop', name: '🛒 Sam the Shopkeeper', x: 27.5, z: -4.5, shirt: '#c0392b' },
+    { id: 'bank', name: '🏦 Bella the Banker', x: 31.5, z: -4.5, shirt: '#2c3e90' }
+  ];
+  function rpgKey() { return 'kidsLearningLab_bq3d_rpg_v1_' + (opts.saveKey || 'guest_0'); }
+  function rpgLoad() {
+    var d = null; try { d = JSON.parse(localStorage.getItem(rpgKey()) || 'null'); } catch (e) {}
+    d = d || {};
+    RPG = { xp: Object.assign({ mining: 0, wood: 0, combat: 0, build: 0 }, d.xp || {}), gold: d.gold | 0, bank: d.bank || {}, quests: d.quests || {}, tools: Object.assign({ pick: 0, axe: 0, armor: 0 }, d.tools || {}) };
+    rpgBuilt = false;
+  }
+  function rpgSave() { if (!RPG) return; try { localStorage.setItem(rpgKey(), JSON.stringify(RPG)); } catch (e) {} }
+  function xpFor(l) { var t = 0; for (var i = 1; i < l; i++) t += Math.floor(8 * i + 4 * Math.pow(i, 1.6)); return t; }
+  function lvl(skill) { var x = RPG ? RPG.xp[skill] || 0 : 0, l = 1; while (l < 99 && xpFor(l + 1) <= x) l++; return l; }
+  function totalLvl() { return SKILLS.reduce(function (s, k) { return s + lvl(k[0]); }, 0); }
+  function addXp(skill, n) {
+    if (!RPG) return;
+    var before = lvl(skill); RPG.xp[skill] = (RPG.xp[skill] || 0) + n;
+    var after = lvl(skill), nm = SKILLS.filter(function (k) { return k[0] === skill; })[0];
+    if (after > before) {
+      snd('good'); fireworks(G.player.x, G.player.y + 1, G.player.z, 5);
+      rpgToastMsg('🎆 Level up! ' + nm[1] + ' ' + nm[2] + ' level ' + after + '!');
+      if (MP) { var msg = myName() + ' reached ' + nm[2] + ' level ' + after + '!'; if (MP.role === 'host') mpBroadcast({ t: 'lvl', m: msg }); else mpSend({ t: 'lvl', m: msg }); }
+    } else popup(G.player.x, G.player.y + 2.2, G.player.z, '+' + n + ' ' + nm[2] + ' XP', '#ffe14a');
+    rpgSave();
+  }
+  function rpgToastMsg(t) { if (!rpgToast) return; rpgToast.textContent = t; rpgToast.classList.add('show'); clearTimeout(rpgToast._t); rpgToast._t = setTimeout(function () { rpgToast && rpgToast.classList.remove('show'); }, 3200); }
+  function questProg(q) {
+    var st = RPG.quests[q.id]; if (!st) return 0;
+    if (q.kind === 'moon') return st.moon ? 1 : 0;
+    return Math.min(q.need, Math.max(0, (RPG.cnt && RPG.cnt[q.kind] || 0) - (st.base || 0)));
+  }
+  function questEvent(kind, n) {
+    if (!RPG) return;
+    RPG.cnt = RPG.cnt || {}; RPG.cnt[kind] = (RPG.cnt[kind] || 0) + (n || 1);
+  }
+  function townGen(x0, z0, put) {
+    if (x0 + CS <= TOWN.x0 - 3 || x0 > TOWN.x1 + 3 || z0 + CS <= TOWN.z0 - 3 || z0 > TOWN.z1 + 3) return;
+    if (!TOWN.y) TOWN.y = Math.max(heightAt(29, -6), SEA + 1);
+    var Y = TOWN.y;
+    function P(x, y, z, id) { put(x, y, z, id); }
+    for (var x = TOWN.x0 - 3; x <= TOWN.x1 + 3; x++) for (var z = TOWN.z0 - 3; z <= TOWN.z1 + 3; z++) {
+      var inside = x >= TOWN.x0 && x <= TOWN.x1 && z >= TOWN.z0 && z <= TOWN.z1;
+      P(x, Y, z, inside ? ((x === 29 || z === -6) ? PLANKS : GRASS) : GRASS);
+      for (var y = Y + 1; y <= Y + 9; y++) P(x, y, z, AIR);
+      for (var y2 = Y - 3; y2 < Y; y2++) P(x, y2, z, DIRT);
+    }
+    // path from spawn toward town
+    for (var px = 10; px < TOWN.x0; px++) { var pz = Math.round(8 + (px - 10) * (-6 - 8) / (TOWN.x0 - 10)); P(px, heightAt(px, pz), pz, PLANKS); }
+    function house(hx, hz, wall, roof) {
+      for (var a = 0; a < 5; a++) for (var b = 0; b < 5; b++) {
+        var edge = a === 0 || a === 4 || b === 0 || b === 4;
+        P(hx + a, Y, hz + b, PLANKS);
+        for (var h = 1; h <= 3; h++) P(hx + a, Y + h, hz + b, edge ? wall : AIR);
+      }
+      for (var r = 0; r < 3; r++) for (var a2 = r; a2 < 5 - r; a2++) for (var b2 = -1 + r; b2 < 6 - r; b2++) P(hx + a2, Y + 4 + r, hz + b2, roof);
+      P(hx + 2, Y + 1, hz + 4, AIR); P(hx + 2, Y + 2, hz + 4, AIR);
+      P(hx + 1, Y + 2, hz + 4, GLASS); P(hx + 3, Y + 2, hz + 4, GLASS);
+    }
+    house(23, -13, PLANKS, BRICK); house(31, -13, BRICK, PLANKS);
+    house(23, 0 - 0, BRICK, BRICK);
+    // fountain
+    for (var fx = 28; fx <= 30; fx++) for (var fz = -7; fz <= -5; fz++) P(fx, Y, fz, STONE);
+    P(29, Y, -6, WATER); P(29, Y + 1, -6, STONE); P(29, Y + 2, -6, WATER);
+    [[22, -14], [36, -14], [22, 2], [36, 2]].forEach(function (c) { P(c[0], Y + 1, c[1], LANTERN); });
+  }
+  function buildNpcs() {
+    if (rpgBuilt || !scene) return; rpgBuilt = true;
+    if (!TOWN.y) TOWN.y = Math.max(heightAt(29, -6), SEA + 1);
+    NPCS.forEach(function (n) {
+      var a = makeRemoteAvatar();
+      a.beacon.visible = false; a.children.forEach(function (c) { if (c.geometry && c.geometry.type === 'TorusGeometry') c.visible = false; });
+      a.tank.visible = false; a.wings.visible = false;
+      a.remove(a.tag); a.tag = makeNametag(n.name.replace(/^\S+\s/, '')); a.tag.position.y = 2.3; a.add(a.tag);
+      if (n.quest) { a.mark = makeNametag('❗'); a.mark.position.y = 3.0; a.mark.scale.set(0.7, 0.7, 1); a.add(a.mark); }
+      a.position.set(n.x, TOWN.y + 1, n.z); a.rotation.y = Math.PI;
+      scene.add(a); rpgNpcs.push(a);
+    });
+  }
+  function updateRpg(dt) {
+    if (!G || !RPG) return;
+    buildNpcs();
+    var p = G.player, best = null, bd = 3.6;
+    NPCS.forEach(function (n) { var d = Math.hypot(n.x - p.x, n.z - p.z); if (d < bd && Math.abs(p.y - (TOWN.y + 1)) < 4) { bd = d; best = n; } });
+    rpgNear = best;
+    if (rpgTalkBtn) rpgTalkBtn.classList.toggle('show', !!best && !G.paused);
+    var m = SPAWN_PLANETS[0];
+    if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < m.r + 6) {
+      QUESTS.forEach(function (q) { if (q.kind === 'moon' && RPG.quests[q.id] && !RPG.quests[q.id].moon) { RPG.quests[q.id].moon = 1; rpgSave(); notify('🌙 Moon visited! Go back to Woody to finish the quest.'); } });
+    }
+    rpgNpcs.forEach(function (a, i) { if (a.mark) a.mark.visible = NPCS[i].quest && QUESTS.some(function (q) { return q.npc === NPCS[i].id && (!RPG.quests[q.id] || !RPG.quests[q.id].done && questProg(q) < q.need); }); });
+  }
+  function rpgSpeed(kind) { if (!RPG) return 1; return kind === 'axe' ? (RPG.tools.axe ? 0.6 : 1) : (RPG.tools.pick ? 0.6 : 1); }
+  function maxHp() { return 10 + (RPG && RPG.tools.armor ? 4 : 0); }
+  function ensureRpgUI() {
+    if (rpgPanel || !UI || !UI.root) return;
+    rpgBtn = el('button', 'b3-icon b3-rpgbtn', '📜'); rpgBtn.type = 'button'; rpgBtn.title = 'Skills & Backpack'; UI.root.appendChild(rpgBtn);
+    rpgBtn.addEventListener('click', function () { openRpg('skills'); });
+    rpgTalkBtn = el('button', 'b3-talk', '💬 Talk'); rpgTalkBtn.type = 'button'; UI.root.appendChild(rpgTalkBtn);
+    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) openRpg(rpgNear.id); });
+    rpgToast = el('div', 'b3-rpgtoast'); UI.root.appendChild(rpgToast);
+    rpgPanel = el('div', 'b3-rpg'); UI.root.appendChild(rpgPanel);
+    rpgPanel.addEventListener('click', rpgClick);
+    if (UI.gear) { var gb = el('button', 'b3-icon', '📜 Skills & Backpack'); gb.type = 'button'; gb.addEventListener('click', function () { UI.menu.classList.remove('show'); openRpg('skills'); }); UI.gear.appendChild(gb); }
+  }
+  function openRpg(tab) { ensureRpgUI(); if (!RPG) rpgLoad(); rpgPanel.dataset.tab = tab; G.paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {} rpgPanel.classList.add('show'); renderRpg(); }
+  function closeRpg() { if (rpgPanel) rpgPanel.classList.remove('show'); if (G && !(UI.team && UI.team.classList.contains('show'))) G.paused = false; }
+  function bagItems() { var out = []; Object.keys(G.inv || {}).forEach(function (k) { if ((G.inv[k] || 0) > 0 && +k !== SWORD && +k !== WAND && +k !== ROCKET) out.push([+k, G.inv[k]]); }); return out; }
+  function itemName(id) { return NAMES[id] || ('Item ' + id); }
+  function renderRpg() {
+    var tab = rpgPanel.dataset.tab, h = '<div class="b3-rpg-card"><button type="button" class="b3-rpg-x" data-rx="close">✖</button>';
+    h += '<div class="b3-rpg-gold">🪙 ' + RPG.gold + ' gold</div>';
+    if (tab === 'skills' || tab === 'bag' || tab === 'quests') {
+      h += '<div class="b3-rpg-tabs">' + [['skills', '📊 Skills'], ['bag', '🎒 Backpack'], ['quests', '📜 Quests']].map(function (t) { return '<button type="button" data-rx="tab" data-tab="' + t[0] + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>';
+    }
+    if (tab === 'skills') {
+      h += '<h3>Total level ' + totalLvl() + '</h3><div class="b3-skills">' + SKILLS.map(function (k) { var l = lvl(k[0]), x = RPG.xp[k[0]] || 0, nx = xpFor(l + 1), pv = xpFor(l); return '<div class="b3-skill"><span>' + k[1] + ' ' + k[2] + '</span><b>' + l + '</b><i style="width:' + Math.round(100 * (x - pv) / Math.max(1, nx - pv)) + '%"></i></div>'; }).join('') + '</div>';
+      h += '<p>Tools: ' + (RPG.tools.pick ? '⛏️ Fast pickaxe ' : '') + (RPG.tools.axe ? '🪓 Fast axe ' : '') + (RPG.tools.armor ? '🛡️ Armor (+4 ❤️)' : '') + (!RPG.tools.pick && !RPG.tools.axe && !RPG.tools.armor ? 'none yet — visit the shop!' : '') + '</p>';
+    } else if (tab === 'bag') {
+      var items = bagItems(); h += '<h3>🎒 Backpack</h3><div class="b3-bag">';
+      for (var i = 0; i < 28; i++) { var it = items[i]; h += '<div class="b3-slot">' + (it ? '<b>' + esc(itemName(it[0])) + '</b><span>' + it[1] + '</span>' : '') + '</div>'; }
+      h += '</div>';
+    } else if (tab === 'quests') {
+      h += '<h3>📜 Quest log</h3>' + QUESTS.map(function (q) { var st = RPG.quests[q.id]; return '<div class="b3-qrow">' + esc(q.name) + ' — ' + (!st ? 'not started' : st.done ? '✅ done' : questProg(q) + '/' + q.need) + '</div>'; }).join('');
+    } else {
+      var npc = NPCS.filter(function (n) { return n.id === tab; })[0];
+      h += '<h3>' + esc(npc.name) + '</h3>';
+      if (npc.quest) {
+        h += QUESTS.filter(function (q) { return q.npc === npc.id; }).map(function (q) {
+          var st = RPG.quests[q.id];
+          if (!st) return '<div class="b3-qrow">❗ ' + esc(q.name) + ' <small>(reward ' + q.gold + ' 🪙)</small> <button type="button" data-rx="accept" data-q="' + q.id + '">Accept</button></div>';
+          if (st.done) return '<div class="b3-qrow">✅ ' + esc(q.name) + '</div>';
+          var pr = questProg(q);
+          return '<div class="b3-qrow">' + esc(q.name) + ': ' + pr + '/' + q.need + (pr >= q.need ? ' <button type="button" data-rx="claim" data-q="' + q.id + '">Claim reward</button>' : '') + '</div>';
+        }).join('');
+      } else if (npc.id === 'shop') {
+        h += '<b>Sell</b><div class="b3-shop">' + [[STONE, 1], [WOOD, 2], [GOLD, 5], [DIAMOND, 8], [CRYSTAL, 4], [RAINBOW, 3]].map(function (s) { return '<button type="button" data-rx="sell" data-id="' + s[0] + '">' + esc(itemName(s[0])) + ' (' + (G.inv[s[0]] || 0) + ') → ' + s[1] + ' 🪙</button>'; }).join('') + '</div>';
+        h += '<b>Buy</b><div class="b3-shop">' + [['pick', '⛏️ Fast pickaxe', 20], ['axe', '🪓 Fast axe', 20], ['armor', '🛡️ Armor (+4 ❤️)', 30]].map(function (s) { return '<button type="button" data-rx="buy" data-it="' + s[0] + '"' + (RPG.tools[s[0]] ? ' disabled' : '') + '>' + s[1] + ' · ' + (RPG.tools[s[0]] ? 'owned' : s[2] + ' 🪙') + '</button>'; }).join('') + '<button type="button" data-rx="buygold">Buy 5 stone · 5 🪙</button></div>';
+      } else {
+        h += '<b>Backpack → Bank</b><div class="b3-shop">' + bagItems().map(function (it) { return '<button type="button" data-rx="dep" data-id="' + it[0] + '">Deposit ' + esc(itemName(it[0])) + ' (' + it[1] + ')</button>'; }).join('') + '</div>';
+        h += '<b>Bank → Backpack</b><div class="b3-shop">' + Object.keys(RPG.bank).filter(function (k) { return RPG.bank[k] > 0; }).map(function (k) { return '<button type="button" data-rx="wd" data-id="' + k + '">Withdraw ' + esc(itemName(+k)) + ' (' + RPG.bank[k] + ')</button>'; }).join('') + '</div>';
+      }
+    }
+    h += '</div>'; rpgPanel.innerHTML = h;
+  }
+  function rpgClick(e) {
+    var b = e.target.closest('[data-rx]'); if (!b) return;
+    var a = b.getAttribute('data-rx'), id = +b.getAttribute('data-id'), q;
+    if (a === 'close') { closeRpg(); return; }
+    if (a === 'tab') rpgPanel.dataset.tab = b.getAttribute('data-tab');
+    if (a === 'accept') { RPG.quests[b.getAttribute('data-q')] = { base: (RPG.cnt && RPG.cnt[QUESTS.filter(function (x) { return x.id === b.getAttribute('data-q'); })[0].kind]) || 0 }; notify('📜 Quest accepted!'); }
+    if (a === 'claim') {
+      q = QUESTS.filter(function (x) { return x.id === b.getAttribute('data-q'); })[0];
+      if (q && RPG.quests[q.id] && !RPG.quests[q.id].done && questProg(q) >= q.need) { RPG.quests[q.id].done = 1; RPG.gold += q.gold; addXp(q.xp[0], q.xp[1]); fireworks(G.player.x, G.player.y + 1, G.player.z, 5); notify('🎉 Quest complete! +' + q.gold + ' 🪙'); }
+    }
+    if (a === 'sell') { var pr = { 3: 1, 4: 2, 9: 5, 10: 8, 24: 4, 11: 3 }[id]; if (pr && (G.inv[id] || 0) > 0) { G.inv[id]--; RPG.gold += pr; renderHotbar(); snd('good'); } else notify('Nothing to sell!'); }
+    if (a === 'buy') { var it = b.getAttribute('data-it'), cost = it === 'armor' ? 30 : 20; if (!RPG.tools[it] && RPG.gold >= cost) { RPG.gold -= cost; RPG.tools[it] = 1; if (it === 'armor') G.hp = maxHp(); snd('good'); notify('🛒 Bought!'); } else if (!RPG.tools[it]) notify('Not enough gold!'); }
+    if (a === 'buygold') { if (RPG.gold >= 5) { RPG.gold -= 5; addInv(STONE, 5); } else notify('Not enough gold!'); }
+    if (a === 'dep') { var n = G.inv[id] || 0; if (n > 0) { RPG.bank[id] = (RPG.bank[id] || 0) + n; G.inv[id] = 0; renderHotbar(); } }
+    if (a === 'wd') { var n2 = RPG.bank[id] || 0; if (n2 > 0) { RPG.bank[id] = 0; addInv(id, n2); } }
+    rpgSave(); renderRpg();
   }
 
   /* ---------- UI ---------- */
@@ -907,7 +1095,7 @@
     if (k === 'f') { toggleFly(); return; }
     if (k === 't') { toggleTank(); return; }
     if (k === 'v') { toggleView(); return; }
-    if (k === 'e') { placeBlock(); return; }
+    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) openRpg(rpgNear.id); else placeBlock(); return; }
     if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1; if (si < HOTBAR.length) { G.sel = si; renderHotbar(); showSlotLabel(); } return; }
     if (k === ' ') {
       var now = performance.now();
@@ -1051,9 +1239,10 @@
     var dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
     if (!G) return;
     if (!G.paused && !lockShown()) {
-      if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
+      if (mpShared()) { if (global.PlayClock && PlayClock.isLocked()) { /* shared break owns the quiz in Family World */ } }
+      else if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel();
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -1069,7 +1258,8 @@
     if (G.shake > 0) { G.shake -= dt; camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; }
     var t = G.paused ? null : raycast(6);
     if (t) { G.hl.visible = true; G.hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); } else G.hl.visible = false;
-    if (global.PlayClock) { var s = Math.ceil(PlayClock.left()); UI.clock.textContent = '⏱️ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+    if (mpShared()) { var s2 = Math.ceil(sharedLeft()); UI.clock.textContent = '⏱️ ' + Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0'); }
+    else if (global.PlayClock) { var s = Math.ceil(PlayClock.left()); UI.clock.textContent = '⏱️ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
     saveT += dt; if (saveT > 5) { saveT = 0; if (G.dirty) saveNow(); }
     renderer.render(scene, camera);
     G.frames = (G.frames || 0) + 1;
@@ -1651,7 +1841,7 @@
   }
   function updateHearts(dt) {
     if (G.invuln > 0) G.invuln -= dt;
-    if (G.hp < 10) { G.regenT = (G.regenT || 0) + dt; if (G.regenT > 4) { G.regenT = 0; G.hp = Math.min(10, G.hp + 1); } }
+    if (G.hp < maxHp()) { G.regenT = (G.regenT || 0) + dt; if (G.regenT > 4) { G.regenT = 0; G.hp = Math.min(maxHp(), G.hp + 1); } }
     if (UI.hearts) {
       var s = '❤️ ' + G.hp;
       if (UI.hearts.dataset.s !== s) { UI.hearts.dataset.s = s; UI.hearts.textContent = s; }
@@ -1679,7 +1869,7 @@
         removeZombieMesh(z); G.zombies.splice(i, 1);
         burst(Math.floor(z.x), Math.floor(z.y + 1), Math.floor(z.z), '#ffe14a', 14, 6); burst(Math.floor(z.x), Math.floor(z.y + 1), Math.floor(z.z), '#5fae4a', 10, 5);
         popup(z.x, z.y + 2.2, z.z, '⭐ Zombie popped!', '#ffe14a');
-        if (hostOrSolo || z.mine) { addInv(RAINBOW, 1); if (opts.onStars) opts.onStars(1); }
+        if (hostOrSolo || z.mine) { addInv(RAINBOW, 1); if (opts.onStars) opts.onStars(1); if (RPG) { RPG.gold += 5; questEvent('zomb'); addXp('combat', 30); rpgSave(); popup(z.x, z.y + 3, z.z, '+5 🪙', '#ffe14a'); } }
         snd('good');
         continue;
       }
@@ -1874,7 +2064,7 @@
       peer.on('open', function () {
         if (dead) return; opened = true; clearTimeout(to);
         if (!alive()) { try { peer.destroy(); } catch (e) {} return; }
-        MP = { role: 'host', peer: peer, players: {}, myId: 0, family: !customId, customId: customId || null, team: { left: TEAM_TIME, quiz: false, prog: {} }, snapT: 0, sendT: 0 };
+        MP = { role: 'host', peer: peer, players: {}, myId: 0, family: !customId, customId: customId || null, team: { left: sharedCarry != null ? sharedCarry : TEAM_TIME, quiz: false, prog: {} }, snapT: 0, sendT: 0 };
         peer.on('connection', mpOnConn);
         famConnecting = false;
         updateMpHud();
@@ -1908,7 +2098,7 @@
       var id = 1; while (MP.players[id]) id++;
       conn._bqId = id;
       q = MP.players[id] = { id: id, name: String(d.n || 'Friend').slice(0, 16), av: String(d.a || '').slice(0, 4), conn: conn, has: false, x: 0, y: 0, z: 0, yaw: 0, fly: false, tank: false, moving: false };
-      sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT, hp: [G.player.x, G.player.y, G.player.z] });
+      sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT, hp: [G.player.x, G.player.y, G.player.z], tl: MP.team ? MP.team.left : TEAM_TIME, qb: MP.team && MP.team.quiz ? 1 : 0 });
       var e = worldEditList();
       for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
       sendC(conn, { t: 'r' });
@@ -1926,6 +2116,7 @@
       if (m) { var before = m.hp; hitMob(m, Math.max(1, Math.min(15, d.d | 0)), true); if (m.zombie) m.mine = false; }
     }
     else if (d.t === 'tqp') teamProgress(q.id, d.n | 0);
+    else if (d.t === 'lvl') { rpgToastMsg('🎉 ' + String(d.m || '').slice(0, 60)); mpBroadcast({ t: 'lvl', m: d.m }, q); }
     else if (d.t === 'bye') mpDropConn(conn);
   }
   function mpDropConn(conn) {
@@ -1944,17 +2135,19 @@
   }
   function setRemoteRow(q, r) {
     q.x = +r[1] || 0; q.y = +r[2] || 0; q.z = +r[3] || 0; q.yaw = +r[4] || 0; q.pitch = +r[5] || 0;
-    q.fly = !!r[6]; q.tank = !!r[7]; q.moving = !!r[8]; q.sel = r[9] | 0; q.has = true;
+    q.fly = !!r[6]; q.tank = !!r[7]; q.moving = !!r[8]; q.sel = r[9] | 0; q.lv = r[10] | 0; q.has = true;
   }
   function myRow() {
     var p = G.player;
-    return [MP.myId, Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100, Math.round(p.yaw * 100) / 100, Math.round(p.pitch * 100) / 100, p.fly ? 1 : 0, G.tank ? 1 : 0, Math.hypot(p.vx, p.vz) > 0.5 ? 1 : 0, G.sel | 0];
+    return [MP.myId, Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100, Math.round(p.yaw * 100) / 100, Math.round(p.pitch * 100) / 100, p.fly ? 1 : 0, G.tank ? 1 : 0, Math.hypot(p.vx, p.vz) > 0.5 ? 1 : 0, G.sel | 0, RPG ? totalLvl() : 1];
   }
   function mpStartClient(peer, conn, w, targetId) {
-    MP = { role: 'client', peer: peer, conn: conn, players: {}, myId: w.you | 0, family: targetId === FAMILY3D_ID, teamLeft: TEAM_TIME, lastHost: performance.now(), sendT: 0 };
+    MP = { role: 'client', peer: peer, conn: conn, players: {}, myId: w.you | 0, family: targetId === FAMILY3D_ID, teamLeft: typeof w.tl === 'number' ? w.tl : TEAM_TIME, lastHost: performance.now(), sendT: 0 };
     MP.players[0] = { id: 0, name: String(w.host || 'Host').slice(0, 16), av: '', has: false, x: 0, y: 0, z: 0 };
     if (typeof w.dayT === 'number') G.dayT = w.dayT;
     if (w.night != null) G.nightLock = w.night | 0;
+    if (lockShown()) { UI.lock.classList.remove('show'); G.paused = false; }
+    if (w.qb) setTimeout(function () { if (MP && MP.role === 'client') teamShowQuiz(true); }, 50);
     if (Array.isArray(w.hp)) {
       // spawn the new player right next to the host so you see each other immediately
       var spx = +w.hp[0] + 3, spz = +w.hp[2] - 4;
@@ -1994,6 +2187,7 @@
       if (Array.isArray(d.z)) syncZombies(d.z);
     }
     else if (d.t === 'hurt') hurtPlayer(Math.max(1, Math.min(3, d.n | 0)));
+    else if (d.t === 'lvl') rpgToastMsg('🎉 ' + String(d.m || '').slice(0, 60));
     else if (d.t === 'tq') {
       teamView.list = Array.isArray(d.l) ? d.l.map(function (r) { return { id: r[0] | 0, name: String(r[1] || ''), av: String(r[2] || ''), n: r[3] | 0 }; }) : [];
       if (d.on) { if (!(UI.team && UI.team.classList.contains('show'))) teamShowQuiz(true); else renderTeam(); }
@@ -2032,6 +2226,7 @@
   }
   function mpClientLost() {
     if (!MP || MP.role !== 'client') return;
+    if (MP.teamLeft != null) sharedCarry = MP.teamLeft;
     var m = MP; MP = null; mpToken++;
     try { m.conn.close(); } catch (e) {}
     try { m.peer.destroy(); } catch (e) {}
@@ -2113,7 +2308,7 @@
       if (!q.mesh) { q.mesh = makeRemoteAvatar(); q.tagName = ''; }
       var a = q.mesh; a.visible = true;
       a.position.set(q.x, q.y, q.z); a.rotation.y = q.yaw || 0;
-      var label = (q.av ? q.av + ' ' : '') + (q.name || 'Friend');
+      var label = (q.av ? q.av + ' ' : '') + (q.name || 'Friend') + (q.lv ? ' · Lv ' + q.lv : '');
       if (q.tagName !== label) { q.tagName = label; a.remove(a.tag); a.tag = makeNametag(label); a.tag.position.y = q.tank ? 2.8 : 2.35; a.add(a.tag); }
       a.tank.visible = !!q.tank;
       a.wings.visible = !!q.fly && !q.tank;
@@ -2207,8 +2402,9 @@
     if (!MP || MP.role !== 'host') return;
     if (!MP.team) MP.team = { left: TEAM_TIME, quiz: false, prog: {} };
     var t = MP.team;
-    if (t.quiz || lockShown()) return;
+    if (t.quiz) return;
     if (mpCount() < 2) return;
+    if (lockShown()) { UI.lock.classList.remove('show'); G.paused = false; }
     t.left -= dt;
     if (t.left <= 0) { t.left = 0; teamStartQuiz(); }
   }
@@ -2257,8 +2453,8 @@
       html += '<div class="b3-quiz-q">' + esc(teamQ.q.q) + '</div>' + (teamQ.wrong ? '<div>' + esc(teamQ.wrong) + '</div>' : '');
       html += '<div class="b3-quiz-ch">' + teamQ.q.ch.map(function (c, i) { return '<button type="button" data-tq="' + i + '">' + esc(c) + '</button>'; }).join('') + '</div>';
     } else html += '<p>✅ You finished 3/3! Waiting for your teammates…</p>';
-    html += '<div class="b3-team-list"><b>👥 Team progress</b>' + list.map(function (p) {
-      return '<div class="b3-team-row' + (p.n >= TEAM_NEED ? ' ok' : '') + '"><span>' + (p.n >= TEAM_NEED ? '✅' : '✏️') + ' ' + esc((p.av ? p.av + ' ' : '') + p.name) + '</span><b>' + Math.min(TEAM_NEED, p.n) + '/' + TEAM_NEED + '</b></div>';
+    html += '<div class="b3-team-list"><b>Waiting for teammates:</b> ' + list.map(function (p) {
+      return '<span class="b3-team-row' + (p.n >= TEAM_NEED ? ' ok' : '') + '">' + esc(p.name) + ' ' + (p.n >= TEAM_NEED ? '✅' : Math.min(TEAM_NEED, p.n) + '/' + TEAM_NEED) + '</span>';
     }).join('') + '</div><small>No one plays again until everyone finishes!</small></div>';
     UI.team.innerHTML = html;
   }
@@ -2661,6 +2857,8 @@
     genCaves12(x0, z0, put, at);
     genPlanets12(x0, z0, put);
 
+    townGen(x0, z0, put);
+
     // player edits
     if (G.edits) {
       for (var ek in G.edits) {
@@ -3028,6 +3226,7 @@
     c.open = true; G.openedChests[c.key] = 1;
     c.lid.position.y += 0.25; c.lid.rotation.x = -0.9;
     addInv(RAINBOW, 3);
+    if (RPG) { var cg = 8 + Math.floor(Math.random() * 8); RPG.gold += cg; rpgSave(); popup(c.x, c.y + 2.4, c.z, '+' + cg + ' 🪙', '#ffe14a'); }
     fireworks(c.x, c.y, c.z, 4);
     snd('treasure');
     popup(c.x, c.y + 1.6, c.z, '🎁 Treasure! +3 🌈', '#ffe14a');
@@ -3081,6 +3280,7 @@
       popup(d.x, d.y + 2, d.z, '🐉 DRAGON DEFEATED! +15 ⭐', '#4fe0ff');
       notify('🐉 Sky Crystal Dragon defeated! +15 ⭐ 🎆');
       if (opts.onStars) opts.onStars(15);
+      if (RPG) { RPG.gold += 40; addXp('combat', 120); rpgSave(); }
       addInv(RAINBOW, 8);
       return;
     }
@@ -3288,6 +3488,7 @@
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
       if (sv && sv.v === 2 && Array.isArray(sv.p)) { var q = sv.p; G.player.x = q[0]; G.player.y = q[1]; G.player.z = q[2]; G.player.yaw = q[3] || 0; G.player.pitch = q[4] || 0; G.inv = sv.inv || {}; G.sel = sv.sel | 0; }
       buildUI(root);
+      rpgLoad(); rpgPanel = rpgTalkBtn = rpgBtn = rpgToast = null; rpgNpcs = []; ensureRpgUI();
       root.classList.toggle('b3-touch', !!touch);
       try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); }
       catch (e) { fallback(root, 'This browser could not start 3D graphics (WebGL). Try Block Quest 2D!'); return; }
@@ -3352,7 +3553,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -3369,6 +3570,10 @@
       zombies: function () { return G.zombies || []; },
       spawnZombie: function (x, y, z) { var zb = mkZombie(x, y, z); G.zombies.push(zb); return zb.nid; },
       setNight: function () { G.nightLock = 2; },
+      break14: function () { breakBlock(); },
+rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
+      warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },
+      gold14: function (n) { RPG.gold += n; },
       teamExpire: function () { if (MP && MP.role === 'host' && MP.team) { MP.team.left = 0.01; } },
       hp: function () { return G.hp; },
       hurtPlayer: hurtPlayer,

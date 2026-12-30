@@ -3040,3 +3040,27 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
   .b3-touch .b3-place { right: 146px; bottom: 104px; }
   .b3-touch .b3-down { right: 8px; bottom: 192px; }
 }
+/* BQ3D-14 RPG beta */
+.b3-rpgbtn{position:absolute;left:8px;top:46%;z-index:6;width:38px;height:38px;border-radius:50%;font-size:1.1rem;padding:0}
+.b3-talk{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);z-index:7;display:none;font-size:1.2rem;font-weight:800;padding:10px 22px;border-radius:18px;border:3px solid #ffe14a;background:#2c6fd1;color:#fff}
+.b3-talk.show{display:block}
+.b3-rpgtoast{position:absolute;left:50%;top:14%;transform:translateX(-50%);z-index:9;display:none;background:rgba(20,20,50,.85);color:#ffe14a;font-weight:800;padding:8px 16px;border-radius:14px;border:2px solid #ffe14a;pointer-events:none}
+.b3-rpgtoast.show{display:block}
+.b3-rpg{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+.b3-rpg.show{display:flex}
+.b3-rpg-card{position:relative;background:#3b2a1a;color:#fff4d6;border:4px solid #8a6a3a;border-radius:12px;padding:12px 14px;width:min(560px,94vw);max-height:92vh;overflow:auto;font-size:.9rem}
+.b3-rpg-card h3{margin:4px 0 8px}
+.b3-rpg-x{position:absolute;right:6px;top:6px;border:0;background:#a33;color:#fff;border-radius:8px;padding:4px 8px}
+.b3-rpg-gold{font-weight:800;color:#ffd84a}
+.b3-rpg-tabs button{margin:2px;padding:6px 10px;border-radius:8px;border:2px solid #8a6a3a;background:#5a4228;color:#fff}
+.b3-rpg-tabs button.on{background:#c89a3a;color:#222}
+.b3-skills{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.b3-skill{position:relative;background:#2a1d10;border-radius:8px;padding:6px 8px;display:flex;justify-content:space-between;overflow:hidden}
+.b3-skill i{position:absolute;left:0;bottom:0;height:4px;background:#5fd35f}
+.b3-bag{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.b3-slot{aspect-ratio:1;background:#2a1d10;border:2px solid #6a5030;border-radius:6px;font-size:.55rem;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+.b3-slot span{color:#ffd84a;font-weight:800}
+.b3-qrow{margin:6px 0;background:#2a1d10;padding:6px 8px;border-radius:8px}
+.b3-qrow button,.b3-shop button{margin:3px;padding:6px 10px;border-radius:8px;border:2px solid #ffe14a;background:#2c6fd1;color:#fff;font-weight:700}
+.b3-shop button[disabled]{opacity:.5}
+.b3-team-list .b3-team-row{display:inline-block;margin:3px 6px}
