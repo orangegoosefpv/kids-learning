@@ -1017,14 +1017,25 @@
       if (z - cz * CS === 0) dirty[ckey(cx, cz - 1)] = 1;
       if (z - cz * CS === CS - 1) dirty[ckey(cx, cz + 1)] = 1;
     });
-    Object.keys(dirty).forEach(function (ck) { if (G.chunks[ck]) { var p = ck.split(','); buildChunk(+p[0], +p[1]); } });
+    if (!G.remeshQ17) G.remeshQ17 = {};
+    Object.keys(dirty).forEach(function (ck) { if (G.chunks[ck]) G.remeshQ17[ck] = 1; });
     if (changed.length) saveWorld15();
     return changed;
   }
   var syncNo15 = 0;
-  function sendWorld15(conn) {
+  function drainRemesh17() {
+    if (!G || !G.remeshQ17) return;
+    var keys = Object.keys(G.remeshQ17), t0 = performance.now(), n = 0;
+    for (var i = 0; i < keys.length; i++) {
+      delete G.remeshQ17[keys[i]];
+      if (!G.chunks[keys[i]]) continue;
+      var p = keys[i].split(','); buildChunk(+p[0], +p[1]); n++;
+      if (n >= 1 && performance.now() - t0 > 6) break;
+    }
+  }
+  function sendWorld15(conn, only) {
     if (!G || !G.world15 || !conn) return;
-    var e = timed15(), chunks = [];
+    var e = only || timed15(), chunks = [];
     for (var i = 0; i < e.length; i += 800) chunks.push(e.slice(i, i + 800));
     if (!chunks.length) chunks.push([]);
     var round = (++syncNo15) + '-' + Date.now();
@@ -1036,13 +1047,21 @@
     if (MP.role === 'host' && d.t === 'wq') {
       var q = conn && conn._bqId != null ? MP.players[conn._bqId] : null;
       if (!q) return;
-      if (d.l.length) mpBroadcast({ t: 'ws', w: G.world15, l: d.l }, q);
-      if (!q.sync15 || q.sync15.r !== d.r) q.sync15 = { r: d.r, got: {}, count: 0 };
+      if (!q.sync15 || q.sync15.r !== d.r) q.sync15 = { r: d.r, got: {}, count: 0, keys: {} };
       var s = q.sync15;
+      for (var i = 0; i + 4 < d.l.length; i += 5) s.keys[Math.floor(+d.l[i]) + ',' + Math.floor(+d.l[i + 1]) + ',' + Math.floor(+d.l[i + 2])] = [+d.l[i + 3], +d.l[i + 4]];
+      if (d.l.length) mpBroadcast({ t: 'ws', w: G.world15, l: d.l }, q);
       if (!s.got[d.i]) { s.got[d.i] = 1; s.count++; }
       if (s.count >= (d.n || 1) && !s.sent) {
         s.sent = true;
-        Object.keys(MP.players).forEach(function (k) { sendWorld15(MP.players[k].conn); });
+        // reply only with edits this guest is missing or has older
+        var diff = [], all = timed15();
+        for (var j = 0; j + 4 < all.length; j += 5) {
+          var k = all[j] + ',' + all[j + 1] + ',' + all[j + 2], g = s.keys[k];
+          if (!g || g[1] < all[j + 4] || (g[1] === all[j + 4] && g[0] !== all[j + 3])) diff.push(all[j], all[j + 1], all[j + 2], all[j + 3], all[j + 4]);
+        }
+        if (diff.length) sendWorld15(conn, diff);
+        sendC(conn, { t: 'wok', w: G.world15 });
       }
       saveWorld15();
     }
@@ -2333,7 +2352,7 @@
       to = setTimeout(function () { if (!done) next(tryHost, 100); }, 2500);
       peer.on('open', function () {
         if (over || !alive()) { if (!over) { over = true; cleanup(); } return; }
-        conn = peer.connect(targetId, { reliable: false, serialization: 'json' });
+        conn = peer.connect(targetId, { reliable: true, serialization: 'json' });
         conn.on('open', function () { sendC(conn, { t: 'hi', n: myName(), a: myAv(), w: G && G.world15 }); });
         conn.on('data', function (d) {
           if (!d || typeof d !== 'object' || (over && !done)) return;
@@ -2444,7 +2463,8 @@
   }
   function setRemoteRow(q, r) {
     q.x = +r[1] || 0; q.y = +r[2] || 0; q.z = +r[3] || 0; q.yaw = +r[4] || 0; q.pitch = +r[5] || 0;
-    q.fly = !!r[6]; q.tank = !!r[7]; q.moving = !!r[8]; q.sel = r[9] | 0; q.lv = r[10] | 0; q.has = true;
+    q.fly = !!r[6]; q.tank = !!r[7]; q.moving = !!r[8]; q.sel = r[9] | 0; if (r.length > 10) q.lv = r[10] | 0; q.has = true;
+    q.posAt = performance.now();
   }
   function myRow() {
     var p = G.player;
@@ -2467,15 +2487,17 @@
     conn.on('close', function () { if (MP && MP.conn === conn) mpClientLost(); });
     updateMpHud();
     if (G.world15) {
+      MP.wok17 = false;
       sendWorld15(conn);
-      [2500, 8000].forEach(function (ms) { setTimeout(function () {
-        if (MP && MP.role === 'client' && MP.conn === conn && G && G.world15) sendWorld15(conn);
-      }, ms); });
+      setTimeout(function () {
+        if (MP && MP.role === 'client' && MP.conn === conn && G && G.world15 && !MP.wok17) sendWorld15(conn);
+      }, 6000);
     }
   }
   function mpClientRecv(d) {
     if (!MP || MP.role !== 'client' || !G || !d) return;
     MP.lastHost = performance.now();
+    if (d.t === 'wok') { MP.wok17 = true; return; }
     if (d.t === 'ws' || d.t === 'wq') recvWorld15(MP.conn, d);
     else if (d.t === 'login15') notify('👋 ' + String(d.n || 'Friend').slice(0, 16) + ' logged in.');
     else if (d.t === 'e') { if (!G.world15) applyEdits(d.l); }
@@ -2495,6 +2517,8 @@
       if (d.night != null) G.nightLock = d.night | 0;
       if (typeof d.tt === 'number') MP.teamLeft = d.tt;
       if (d.qb && !(UI.team && UI.team.classList.contains('show'))) teamShowQuiz(true);
+      if (!d.qb && UI.team && UI.team.classList.contains('show') && MP.quizSeen17) { teamFinish(); }
+      if (d.qb) MP.quizSeen17 = true; else MP.quizSeen17 = false;
       if (Array.isArray(d.p)) d.p.forEach(function (r) {
         var pid = r[0] | 0; if (pid === MP.myId) return;
         var q = MP.players[pid]; if (!q) q = MP.players[pid] = { id: pid, name: 'Friend', av: '', has: false };
@@ -2623,8 +2647,13 @@
       var q = MP.players[k];
       if (!q.has) { if (q.mesh) q.mesh.visible = false; return; }
       if (!q.mesh) { q.mesh = makeRemoteAvatar(); q.tagName = ''; }
-      var a = q.mesh; a.visible = true;
-      a.position.set(q.x, q.y, q.z); a.rotation.y = q.yaw || 0;
+      var a = q.mesh;
+      if (q.posAt && performance.now() - q.posAt > 10000) { a.visible = false; return; }
+      a.visible = true;
+      if (a.userData.ix == null || Math.hypot(q.x - a.userData.ix, q.y - a.userData.iy, q.z - a.userData.iz) > 12) { a.userData.ix = q.x; a.userData.iy = q.y; a.userData.iz = q.z; }
+      var kk = Math.min(1, (dt || 0.016) * 12);
+      a.userData.ix += (q.x - a.userData.ix) * kk; a.userData.iy += (q.y - a.userData.iy) * kk; a.userData.iz += (q.z - a.userData.iz) * kk;
+      a.position.set(a.userData.ix, a.userData.iy, a.userData.iz); a.rotation.y = q.yaw || 0;
       var label = (q.av ? q.av + ' ' : '') + (q.name || 'Friend') + (q.lv ? ' · Lv ' + q.lv : '');
       if (q.tagName !== label) { q.tagName = label; a.remove(a.tag); a.tag = makeNametag(label); a.tag.position.y = q.tank ? 2.8 : 2.35; a.add(a.tag); }
       a.tank.visible = !!q.tank;
@@ -2647,12 +2676,13 @@
   function r2(v) { return Math.round(v * 100) / 100; }
   function mpTick(dt) {
     if (!G) return;
+    drainRemesh17();
     if (!MP) { updateMpHud(); return; }
     flushEdits();
     if (MP.role === 'host') {
       teamTick(dt);
       var nowMs = performance.now();
-      Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.seen && nowMs - q.seen > 4000) mpDropConn(q.conn); });
+      Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.seen && nowMs - q.seen > 20000) mpDropConn(q.conn); });
       if ((MP.snapT -= dt) <= 0) {
         MP.snapT = 1 / 10;
         var rows = [myRow()];
@@ -2662,7 +2692,7 @@
       }
     } else {
       if ((MP.sendT -= dt) <= 0) { MP.sendT = 1 / 12; mpSend({ t: 'p', r: myRow() }); }
-      if (performance.now() - MP.lastHost > 3500) mpClientLost();
+      if (performance.now() - MP.lastHost > 12000) mpClientLost();
     }
     updateRemotes(dt);
     updateMpHud();
@@ -3873,6 +3903,18 @@
       },
       recv15: function (l) { return applyWorld15(l); },
       turn15: function (dx, dy) { turn(dx, dy); updateCameraView(1); },
+      net17: {
+        hostRecv: function (conn, d) { mpHostRecv(conn, d); },
+        clientRecv: function (d) { mpClientRecv(d); },
+        asHost: function (players) { MP = { role: 'host', peer: null, players: players || {}, myId: 0, family: true, team: { left: TEAM_TIME, quiz: false, prog: {} }, snapT: 0, sendT: 0 }; },
+        asClient: function (conn) { MP = { role: 'client', peer: null, conn: conn, players: { 0: { id: 0, name: 'Host', av: '', has: false, x: 0, y: 0, z: 0 } }, myId: 1, family: true, teamLeft: TEAM_TIME, lastHost: performance.now(), sendT: 0 }; },
+        mp: function () { return MP; },
+        tick: function (dt) { mpTick(dt || 0.1); },
+        setEdit: function (x, y, z, id) { setB(x, y, z, id); },
+        edits: function () { return timed15(); },
+        queue: function () { return G.remeshQ17 ? Object.keys(G.remeshQ17).length : 0; },
+        clear: function () { MP = null; }
+      },
       break14: function () { breakBlock(); },
 rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
       warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },
