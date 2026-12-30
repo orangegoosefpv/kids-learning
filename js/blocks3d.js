@@ -350,7 +350,7 @@
     return w;
   }
   var G_caveInfo = null, G_islands = null;
-  function spawnPoint() { var h = heightAt(8, 8); return { x: 8.5, y: h + 1, z: 8.5 }; }
+  function spawnPoint() { return { x: 8.5, y: fortY19() + 1, z: 14.5 }; }
 
   /* ---------- chunk meshing with exposed-face culling ---------- */
   var FACES = [
@@ -436,7 +436,7 @@
     for (var x = Math.floor(px - PW); x <= Math.floor(px + PW); x++)
       for (var y = Math.floor(py); y <= Math.floor(py + PH); y++)
         for (var z = Math.floor(pz - PW); z <= Math.floor(pz + PW); z++) {
-          if (solid(getB(x, y, z))) return true;
+          var cid = getB(x, y, z); if (solid(cid) && !isGround19(x, y, z, cid)) return true;
         }
     return false;
   }
@@ -490,6 +490,7 @@
     if (!p.fly && (below === JUMPPAD || feet === JUMPPAD) && p.vy <= 0.01) { p.vy = 17; p.onGround = false; p.fly = false; snd('boing'); burst(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z), '#ffe14a', 8, 3); G.jumps = (G.jumps || 0) + 1; }
     if (p.y > SY + 16) { p.y = SY + 16; p.vy = Math.min(p.vy, 0); }
     if (p.y < -5) { var sp3 = spawnPoint(); p.x = sp3.x; p.y = sp3.y; p.z = sp3.z; p.vy = 0; }
+    snapGround19();
   }
 
   /* ---------- targeting ---------- */
@@ -568,6 +569,7 @@
   function fireCadence() {
     if (!G) return 0.3;
     var sel = HOTBAR[G.sel];
+    if (sel === BOW) return 0.7;
     if (G.tank || sel === SWORD || sel === WAND || sel === ROCKET) return 0.26;
     return 0.3 * (RPG ? (sel === WOOD ? rpgSpeed('axe') : rpgSpeed('pick')) : 1);
   }
@@ -600,7 +602,8 @@
     var b = UI.btns.querySelector('.b3-break'); if (!b) return;
     var sel = HOTBAR[G.sel], ic = '⛏️', tx = 'Mine';
     if (G.tank) { ic = '💥'; tx = 'Fire'; }
-    else if (sel === SWORD) { ic = '⚔️'; tx = 'Attack'; }
+    else if (sel === BOW) { ic = '🏹'; tx = 'Shoot'; }
+    else if (sel === SWORD || sel === BSWORD) { ic = '⚔️'; tx = 'Attack'; }
     else if (sel === WAND || sel === ROCKET) { ic = sel === WAND ? '⚡' : '🚀'; tx = 'Fire'; }
     var key = ic + tx;
     if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = ic + '<span>' + tx + '</span>'; }
@@ -615,12 +618,17 @@
     var sel = HOTBAR[G.sel];
     if (sel === WAND) { fireWand(); return; }
     if (sel === ROCKET) { fireRocket(); return; }
+    if (sel === BOW) { shootBow19(); return; }
+    if (swordHit19()) return;
     var mob = mobInFront(sel === SWORD ? 6 : 5.5, sel === SWORD ? 0.35 : 0.5);
     if (mob) { hitMob(mob, sel === SWORD ? 5 : 2); swing(); if (sel === SWORD) snd('swoosh'); return; }
     var ch = chestInFront(); if (ch) { openChest(ch); swing(); return; }
     if (petAnimalNear()) { swing(); return; }
     swing();
     var t = raycast(6); if (!t) return;
+    var tree = (t.id === WOOD || t.id === LEAVES || t.id === PINE) && !placedEdit19(t.x, t.y, t.z) ? findTree19(t.x, t.y, t.z) : null;
+    if (tree) { chopTree19(tree); return; }
+    if (!placedEdit19(t.x, t.y, t.z)) { notify(isGround19(t.x, t.y, t.z, t.id) ? '🌱 No digging! You can build on the ground.' : '🪓 Only blocks you placed can be removed.'); return; }
     if (t.id === TNT) { explode(t.x, t.y, t.z); return; }
     if (t.id === VAULT) { openVault(t); return; }
     setB(t.x, t.y, t.z, AIR);
@@ -634,6 +642,7 @@
   function swing() { if (G) G.swingT = 0.25; }
   function placeBlock() {
     if (!G || G.paused) return;
+    if (HOTBAR[G.sel] === FOOD) { if (G.inv[FOOD] > 0) { G.inv[FOOD]--; G.hp = Math.min(maxHp(), G.hp + 3); renderHotbar(); snd('good'); notify('🍞 Yum! +3 ❤️'); } else notify('No bread. Buy some at the General Store!'); return; }
     if (G.tank) { fireShell(); return; }
     var id = HOTBAR[G.sel];
     if (id === WAND) { fireWand(); return; }
@@ -656,6 +665,7 @@
       if (dx * dx + dy * dy + dz * dz > R * R + 1) continue;
       var bx = x + dx, by = y + dy, bz = z + dz; if (!inW(bx, by, bz) || by < 1) continue;
       var id = getB(bx, by, bz); if (id === AIR) continue;
+      if (!placedEdit19(bx, by, bz)) continue;
       if (id === TNT && !(dx === 0 && dy === 0 && dz === 0)) { G.fuses.push({ x: bx, y: by, z: bz, t: 0.25 }); continue; }
       if (id === VAULT) { addInv(RAINBOW, 2); }
       setB(bx, by, bz, AIR);
@@ -836,7 +846,8 @@
     rpgNear = best;
     var vil = villagerNear18();
     if (vil && (!best || Math.hypot(vil.x - p.x, vil.z - p.z) < bd)) rpgNear = { id: 'villager', vil: vil };
-    if (rpgTalkBtn) rpgTalkBtn.classList.toggle('show', !!best && !G.paused);
+    var n19 = near19(); if (n19) rpgNear = n19;
+    if (rpgTalkBtn) rpgTalkBtn.classList.toggle('show', !!rpgNear && !G.paused);
     var m = SPAWN_PLANETS[0];
     if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < m.r + 6) {
       QUESTS.forEach(function (q) { if (q.kind === 'moon' && RPG.quests[q.id] && !RPG.quests[q.id].moon) { RPG.quests[q.id].moon = 1; rpgSave(); notify('🌙 Moon visited! Go back to Woody to finish the quest.'); } });
@@ -850,7 +861,7 @@
     rpgBtn = el('button', 'b3-icon b3-rpgbtn', '📜'); rpgBtn.type = 'button'; rpgBtn.title = 'Skills & Backpack'; UI.root.appendChild(rpgBtn);
     rpgBtn.addEventListener('click', function () { openRpg('skills'); });
     rpgTalkBtn = el('button', 'b3-talk', '💬 Talk'); rpgTalkBtn.type = 'button'; UI.root.appendChild(rpgTalkBtn);
-    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } });
+    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } });
     rpgToast = el('div', 'b3-rpgtoast'); UI.root.appendChild(rpgToast);
     rpgPanel = el('div', 'b3-rpg'); UI.root.appendChild(rpgPanel);
     rpgPanel.addEventListener('click', rpgClick);
@@ -900,6 +911,7 @@
     var b = e.target.closest('[data-rx]'); if (!b) return;
     var a = b.getAttribute('data-rx'), id = +b.getAttribute('data-id'), q;
     if (a === 'close') { closeRpg(); return; }
+    if (a === 's19buy' || a === 's19sell' || a === 's19planks' || a === 'f19') { click19(a, b); return; }
     if (a === 'vtrade') { if ((G.inv[WOOD] || 0) >= 3) { G.inv[WOOD] -= 3; RPG.gold += 2; renderHotbar(); rpgSave(); snd('good'); renderVillager18('Thanks! Here are 2 gold coins. 🪙'); } else renderVillager18('You need 3 logs. Chop some trees! 🌳'); return; }
     if (a === 'tab') rpgPanel.dataset.tab = b.getAttribute('data-tab');
     if (a === 'accept') { RPG.quests[b.getAttribute('data-q')] = { base: (RPG.cnt && RPG.cnt[QUESTS.filter(function (x) { return x.id === b.getAttribute('data-q'); })[0].kind]) || 0 }; notify('📜 Quest accepted!'); }
@@ -1392,6 +1404,496 @@
       '<div class="b3-shop"><button type="button" data-rx="vtrade">🪵 Give 3 logs → get 2 🪙</button><button type="button" data-rx="close">👋 Bye</button></div></div>';
   }
 
+
+  /* ---------- BQ3D-19: RuneScape-style terrain, fort, stores, chopping, waves ---------- */
+  var BOW = 34, ARROW = 35, FOOD = 36, BSWORD = 37;
+  NAMES[BOW] = 'Bow'; NAMES[ARROW] = 'Arrows'; NAMES[FOOD] = 'Bread'; NAMES[BSWORD] = 'Steel Sword';
+  HOTBAR = [SWORD, BOW, BSWORD, PLANKS, STONE, WOOD, BRICK, GLASS, LANTERN, FOOD, WAND, ROCKET];
+  SKILLS.push(['fletch', '🏹', 'Fletching']);
+  var FORT = { x0: -8, x1: 20, z0: -6, z1: 22, y: 0 };
+  var RS19 = null;
+  function rs19() {
+    if (!RS19) RS19 = { trees: [], treeT: 0, chop: {}, chopT: 0, chopKey: null, arrows: [], foes: [], wave: 0, phase: 'break', timer: 14, gate: 40, gateMax: 40, hud: null, npcs: [], built: false, syncT: 0, net: null, down: 0, kills: 0 };
+    return RS19;
+  }
+  function fortY19() { if (!FORT.y) FORT.y = Math.max(heightAt(8, 8), SEA + 1); return FORT.y; }
+  function rawH19(x, z) {
+    var b = biomeWeights(x, z);
+    var base = 12 + n2(x / 18, z / 18, 1) * 6 + n2(x / 6, z / 6, 2) * 2;
+    var desert = 11 + n2(x / 10, z / 10, 5) * 4;
+    var snow = 15 + n2(x / 12, z / 12, 6) * 13 + n2(x / 4, z / 4, 7) * 2;
+    var h = base * (1 - b.desert) + desert * b.desert;
+    h = h * (1 - b.snow) + snow * b.snow;
+    if (b.lake > 0) h = h * (1 - b.lake) + (5 + (1 - b.lake) * 3) * b.lake;
+    return h;
+  }
+  function flatZones19(x, z) {
+    var out = [], fy = fortY19();
+    function zone(x0, x1, z0, z1, y, m) {
+      var dx = Math.max(x0 - x, 0, x - x1), dz = Math.max(z0 - z, 0, z - z1), d = Math.hypot(dx, dz);
+      if (d < m) out.push({ y: y, w: d <= 0 ? 1 : 1 - d / m });
+    }
+    zone(FORT.x0 - 3, FORT.x1 + 3, FORT.z0 - 3, FORT.z1 + 3, fy, 10);
+    var ty = TOWN.y || Math.max(heightAt(29, -6), SEA + 1);
+    zone(17, 50, -24, 14, ty, 8);
+    var vs = villagesNear18(x, z, 40);
+    for (var i = 0; i < vs.length; i++) { var v = vs[i]; if (v.key !== 'starter') zone(v.x - 17, v.x + 16, v.z - 17, v.z + 16, v.y, 8); }
+    return out;
+  }
+  // smooth ground height (top surface, where feet stand)
+  function groundH19(x, z) {
+    var h = rawH19(x, z) + 1, zs = flatZones19(x, z), best = null;
+    for (var i = 0; i < zs.length; i++) if (!best || zs[i].w > best.w) best = zs[i];
+    if (best) h = h * (1 - best.w) + (best.y + 1) * best.w;
+    return h;
+  }
+  function groundTop19(x, z) { return Math.floor(groundH19(Math.floor(x) + 0.5, Math.floor(z) + 0.5) - 1 + 1e-6); }
+  function groundAt19(x, z) { // feet height at a point, bilinear over block centres
+    var fx = x - 0.5, fz = z - 0.5, x0 = Math.floor(fx), z0 = Math.floor(fz), tx = fx - x0, tz = fz - z0;
+    var a = groundH19(x0 + 0.5, z0 + 0.5), b = groundH19(x0 + 1.5, z0 + 0.5), c = groundH19(x0 + 0.5, z0 + 1.5), d = groundH19(x0 + 1.5, z0 + 1.5);
+    return (a + (b - a) * tx) * (1 - tz) + (c + (d - c) * tx) * tz;
+  }
+  var GROUND_IDS19 = [GRASS, DIRT, STONE, SAND, SANDSTONE, SNOW, ICE, GOLD, DIAMOND, CRYSTAL];
+  function placedEdit19(x, y, z) { if (!G || !G.edits) return false; var k = x + ',' + y + ',' + z; return Object.prototype.hasOwnProperty.call(G.edits, k) && G.edits[k] !== AIR; }
+  function isGround19(x, y, z, id) {
+    if (y < 0) return true;
+    if (GROUND_IDS19.indexOf(id) < 0) return false;
+    if (y > groundTop19(x, z)) return false;
+    return !placedEdit19(x, y, z);
+  }
+  function isTreeBlock19(x, y, z, id) {
+    if (id !== WOOD && id !== LEAVES && id !== PINE) return false;
+    if (placedEdit19(x, y, z)) return false;
+    if (y <= groundTop19(x, z) - 1) return false;
+    var t = findTree19(x, y, z);
+    return !!t;
+  }
+  /* ----- trees ----- */
+  function treeAt19(x, z) {
+    var th = heightAt(x, z), bm = biomeAt(x, z);
+    if (th <= SEA + 1 || Math.hypot(x - 8, z - 8) < 13) return null;
+    var roll = h2(x, z, 31), kind = null;
+    if (bm === 'snow') { if (roll > 0.955) kind = 'pine'; }
+    else if (bm === 'forest') { if (roll > 0.93 && h2(x, z, 38) >= 0.35) kind = 'oak'; }
+    if (!kind) return null;
+    if (x >= FORT.x0 - 4 && x <= FORT.x1 + 4 && z >= FORT.z0 - 4 && z <= FORT.z1 + 4) return null;
+    if (x >= 17 && x <= 50 && z >= -24 && z <= 14) return null;
+    var top = kind === 'pine' ? th + 6 : th + 5 + ((h2(x, z, 33) * 3) | 0);
+    return { x: x, z: z, th: th, top: top, kind: kind, key: x + ',' + z };
+  }
+  function treeList19(x0, z0, x1, z1) {
+    var out = [];
+    for (var x = x0; x < x1; x++) for (var z = z0; z < z1; z++) { var t = treeAt19(x, z); if (t) out.push(t); }
+    return out;
+  }
+  function chopKey19() { return 'kidsLearningLab_bq3d_chop19_' + ((G && G.world15) || 'x'); }
+  function loadChop19() { try { rs19().chop = JSON.parse(localStorage.getItem(chopKey19()) || '{}') || {}; } catch (e) { rs19().chop = {}; } }
+  function saveChop19() { try { localStorage.setItem(chopKey19(), JSON.stringify(rs19().chop)); } catch (e) {} }
+  function treeDown19(t) { return !!(t && rs19().chop[t.key]); }
+  function findTree19(x, y, z) {
+    for (var dx = -2; dx <= 2; dx++) for (var dz = -2; dz <= 2; dz++) {
+      var t = treeAt19(x + dx, z + dz); if (!t) continue;
+      if (dx === 0 && dz === 0 && y >= t.th + 1 && y <= t.top + 1) return t;
+      if (y >= t.top - 2 && y <= t.top + 1 && Math.abs(dx) <= 2 && Math.abs(dz) <= 2) return t;
+    }
+    return null;
+  }
+  function setTreeBlocks19(t, down, record) {
+    var x = t.x, z = t.z, y, dx, dz;
+    if (t.kind === 'pine') {
+      for (y = t.th + 1; y <= t.top; y++) setB(x, y, z, down ? AIR : WOOD, record);
+      for (var ly = t.th + 3; ly <= t.top + 1; ly++) { var lr = ly >= t.top ? 0 : (ly % 2 === 0 ? 2 : 1); for (dx = -lr; dx <= lr; dx++) for (dz = -lr; dz <= lr; dz++) { if (Math.abs(dx) + Math.abs(dz) > lr || (dx === 0 && dz === 0)) continue; if (!down || getB(x + dx, ly, z + dz) === PINE) setB(x + dx, ly, z + dz, down ? AIR : PINE, record); } }
+      setB(x, t.top + 1, z, down ? AIR : PINE, record);
+    } else {
+      for (y = t.th + 1; y <= t.top; y++) setB(x, y, z, down ? AIR : WOOD, record);
+      for (dx = -2; dx <= 2; dx++) for (dz = -2; dz <= 2; dz++) for (var dy = -2; dy <= 1; dy++) {
+        if (Math.abs(dx) + Math.abs(dz) + Math.abs(dy) > 4 || (dx === 0 && dz === 0 && dy <= 0)) continue;
+        var yy = t.top + dy; if (!down || getB(x + dx, yy, z + dz) === LEAVES) setB(x + dx, yy, z + dz, down ? AIR : LEAVES, record);
+      }
+    }
+    if (down) setB(x, t.th + 1, z, WOOD, record); // stump
+  }
+  function chopTree19(t) {
+    var R = rs19();
+    if (treeDown19(t)) { notify('🌱 This tree is growing back.'); return; }
+    if (R.chopKey !== t.key) { R.chopKey = t.key; R.chopT = 0; }
+    R.chopT += 0.34;
+    snd('break'); burst(t.x, t.th + 2, t.z, '#8a5a2f', 4, 3);
+    if (R.chopT < 1.0) { popup(t.x + 0.5, t.th + 3, t.z + 0.5, '🪓 Chopping…', '#ffe14a'); return; }
+    R.chopT = 0; R.chopKey = null;
+    R.chop[t.key] = Date.now(); saveChop19();
+    setTreeBlocks19(t, true, true);
+    var logs = 2 + ((h2(t.x, t.z, 77) * 3) | 0);
+    addInv(WOOD, logs); if (RPG) { addXp('wood', 25); questEvent('wood', logs); }
+    popup(t.x + 0.5, t.th + 3, t.z + 0.5, '🪵 +' + logs + ' logs', '#ffe14a'); snd('treasure');
+    refreshTrees19();
+  }
+  function regrow19() {
+    var R = rs19(), now = Date.now(), ch = false;
+    for (var k in R.chop) if (now - R.chop[k] > 120000) {
+      var p = k.split(','), t = treeAt19(+p[0], +p[1]); delete R.chop[k]; ch = true;
+      if (t) { setTreeBlocks19(t, false, false); for (var key in G.edits) { var q = key.split(','); if (Math.abs(+q[0] - t.x) <= 2 && Math.abs(+q[2] - t.z) <= 2 && +q[1] > t.th && G.edits[key] === AIR) { delete G.edits[key]; } } }
+    }
+    if (ch) { saveChop19(); rebuildAll(); refreshTrees19(); }
+  }
+  /* ----- terrain meshes ----- */
+  var terrMat19 = null, waterMat19 = null, treeMat19 = null;
+  function mats19() {
+    if (!terrMat19) terrMat19 = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    if (!waterMat19) waterMat19 = new THREE.MeshLambertMaterial({ color: '#3f78c8', transparent: true, opacity: 0.82, flatShading: true });
+    if (!treeMat19) treeMat19 = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  }
+  function groundColor19(x, z, slope, c) {
+    var bm = biomeAt(Math.round(x), Math.round(z)), h = groundH19(x, z);
+    var col;
+    if (h < SEA + 1.3) col = [0.80, 0.72, 0.48];
+    else if (bm === 'desert') col = [0.86, 0.74, 0.46];
+    else if (bm === 'snow') col = [0.90, 0.93, 0.96];
+    else col = [0.36 + 0.08 * h2(Math.round(x), Math.round(z), 5), 0.55, 0.22];
+    if (slope > 0.9 && bm !== 'snow') col = [0.50, 0.38, 0.24];
+    // dirt paths
+    var path = false;
+    if (x >= 9 && x <= 23) { var pz = 8 + (x - 10) * (-14) / 12; if (Math.abs(z - pz) < 1.1) path = true; }
+    if (x > 20 && x < 37 && (Math.abs(z + 6) < 0.9 || Math.abs(x - 29) < 0.9)) path = true;
+    if (x >= FORT.x0 && x <= FORT.x1 && Math.abs(x - 8) < 1.3 && z >= 0 && z <= FORT.z1 + 8) path = true;
+    if (path) col = [0.62, 0.48, 0.30];
+    c.setRGB(col[0], col[1], col[2]);
+  }
+  function buildTerrain19(cx, cz) {
+    mats19();
+    var S = 2, x0 = cx * CS, z0 = cz * CS, pos = [], col = [], wpos = [];
+    var c = new THREE.Color();
+    function H(x, z) { return groundH19(x, z); }
+    function tri(a, b, d) {
+      var ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+      var nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, nl = Math.hypot(nx, ny, nz) || 1;
+      var slope = 1 - Math.abs(ny) / nl;
+      var mx = (a[0] + b[0] + d[0]) / 3, mz = (a[2] + b[2] + d[2]) / 3;
+      groundColor19(mx, mz, slope, c);
+      [a, b, d].forEach(function (p) { pos.push(p[0], p[1], p[2]); col.push(c.r, c.g, c.b); });
+    }
+    for (var x = x0; x < x0 + CS; x += S) for (var z = z0; z < z0 + CS; z += S) {
+      var a = [x, H(x, z), z], b = [x + S, H(x + S, z), z], d = [x + S, H(x + S, z + S), z + S], e = [x, H(x, z + S), z + S];
+      tri(a, e, b); tri(b, e, d);
+      var wl = SEA + 0.9;
+      if (Math.min(a[1], b[1], d[1], e[1]) < wl) {
+        wpos.push(x, wl, z, x, wl, z + S, x + S, wl, z, x + S, wl, z, x, wl, z + S, x + S, wl, z + S);
+      }
+    }
+    // skirt under edges not needed
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    var m = new THREE.Mesh(g, terrMat19);
+    var w = null;
+    if (wpos.length) { var wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.computeVertexNormals(); w = new THREE.Mesh(wg, waterMat19); w.renderOrder = 1; }
+    return { t: m, w: w };
+  }
+  function treeMesh19(list) {
+    mats19();
+    var geos = [], pos = [], col = [];
+    var trunk = new THREE.CylinderGeometry(0.22, 0.34, 1, 6); trunk = trunk.toNonIndexed();
+    function addGeo(geo, color, mx, my, mz, sx, sy, sz) {
+      var p = geo.getAttribute('position'), cc = new THREE.Color(color);
+      for (var i = 0; i < p.count; i++) { pos.push(p.getX(i) * sx + mx, p.getY(i) * sy + my, p.getZ(i) * sz + mz); col.push(cc.r, cc.g, cc.b); }
+    }
+    var canopy = new THREE.IcosahedronGeometry(1, 0).toNonIndexed();
+    var cone = new THREE.ConeGeometry(1, 1, 6).toNonIndexed();
+    var stump = new THREE.CylinderGeometry(0.34, 0.38, 0.5, 6).toNonIndexed();
+    list.forEach(function (t) {
+      var gy = groundH19(t.x + 0.5, t.z + 0.5);
+      if (treeDown19(t)) { addGeo(stump, '#7a5230', t.x + 0.5, gy + 0.25, t.z + 0.5, 1, 1, 1); return; }
+      var hgt = t.top - t.th;
+      addGeo(trunk, '#7a5230', t.x + 0.5, gy + hgt / 2, t.z + 0.5, 1, hgt, 1);
+      if (t.kind === 'pine') {
+        addGeo(cone, '#2f6b3a', t.x + 0.5, gy + hgt * 0.55, t.z + 0.5, 2.0, 3.2, 2.0);
+        addGeo(cone, '#357a40', t.x + 0.5, gy + hgt * 0.9, t.z + 0.5, 1.5, 2.8, 1.5);
+      } else {
+        var r = 1.9 + h2(t.x, t.z, 9) * 0.6;
+        addGeo(canopy, '#4c8a2e', t.x + 0.5, gy + hgt + 0.4, t.z + 0.5, r, r * 0.85, r);
+        addGeo(canopy, '#5a9a34', t.x + 0.9, gy + hgt - 0.3, t.z + 0.2, r * 0.6, r * 0.5, r * 0.6);
+      }
+    });
+    // rocks
+    var rock = new THREE.DodecahedronGeometry(1, 0).toNonIndexed();
+    if (list._rocks) list._rocks.forEach(function (r) { addGeo(rock, '#8a8a86', r[0], r[1], r[2], r[3], r[3] * 0.7, r[3]); });
+    if (!pos.length) return null;
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, treeMat19);
+  }
+  function chunkTrees19(cx, cz) {
+    var list = treeList19(cx * CS, cz * CS, cx * CS + CS, cz * CS + CS);
+    var rocks = [];
+    for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) {
+      if (h2(x, z, 91) > 0.985 && heightAt(x, z) > SEA + 1 && !(x >= FORT.x0 - 2 && x <= FORT.x1 + 2 && z >= FORT.z0 - 2 && z <= FORT.z1 + 2)) rocks.push([x + 0.5, groundH19(x + 0.5, z + 0.5) + 0.2, z + 0.5, 0.6 + h2(x, z, 92) * 0.6]);
+    }
+    list._rocks = rocks;
+    return treeMesh19(list);
+  }
+  function refreshTrees19() {
+    if (!G || !G.chunks) return;
+    Object.keys(G.chunks).forEach(function (k) {
+      var ch = G.chunks[k], p = k.split(',');
+      if (ch.trees19) { scene.remove(ch.trees19); ch.trees19.geometry.dispose(); }
+      ch.trees19 = chunkTrees19(+p[0], +p[1]); if (ch.trees19) scene.add(ch.trees19);
+    });
+  }
+  /* ----- fort ----- */
+  function fortGen19(x0, z0, put) {
+    if (x0 > FORT.x1 + 6 || x0 + CS < FORT.x0 - 6 || z0 > FORT.z1 + 6 || z0 + CS < FORT.z0 - 6) return;
+    var Y = fortY19(), x, z, y;
+    function P(x, y, z, id) { put(x, y, z, id); }
+    for (x = FORT.x0; x <= FORT.x1; x++) for (z = FORT.z0; z <= FORT.z1; z++) {
+      var edge = x === FORT.x0 || x === FORT.x1 || z === FORT.z0 || z === FORT.z1;
+      if (!edge) continue;
+      var gate = z === FORT.z1 && x >= 7 && x <= 9;
+      var corner = (x <= FORT.x0 + 2 || x >= FORT.x1 - 2) && (z <= FORT.z0 + 2 || z >= FORT.z1 - 2);
+      if (corner) continue;
+      if (gate) { for (y = 1; y <= 3; y++) P(x, Y + y, z, AIR); P(x, Y + 4, z, PLANKS); continue; }
+      for (y = 1; y <= 4; y++) P(x, Y + y, z, WOOD);
+      if ((x + z) % 2 === 0) P(x, Y + 5, z, WOOD);
+    }
+    // corner watchtowers with stairs
+    [[FORT.x0, FORT.z0], [FORT.x1 - 2, FORT.z0], [FORT.x0, FORT.z1 - 2], [FORT.x1 - 2, FORT.z1 - 2]].forEach(function (c) {
+      for (var a = 0; a < 3; a++) for (var b = 0; b < 3; b++) {
+        var e = a === 0 || a === 2 || b === 0 || b === 2;
+        for (var yy = 1; yy <= 7; yy++) P(c[0] + a, Y + yy, c[1] + b, e ? WOOD : AIR);
+        P(c[0] + a, Y + 8, c[1] + b, e && (a + b) % 2 === 0 ? WOOD : PLANKS);
+      }
+      // stairs: spiral of planks inside
+      var steps = [[1, 0, 1], [1, 1, 2], [0, 1, 3], [0, 0, 4], [1, 0, 5], [1, 1, 6]];
+      steps.forEach(function (s) { P(c[0] + s[0], Y + s[2], c[1] + s[1], PLANKS); });
+      // doorway toward inside
+      var ix = c[0] === FORT.x0 ? c[0] + 2 : c[0], iz = c[1] === FORT.z0 ? c[1] + 2 : c[1];
+      P(ix, Y + 1, iz, AIR); P(ix, Y + 2, iz, AIR);
+    });
+    function shop(hx, hz, roof, sign) {
+      for (var a = 0; a < 6; a++) for (var b = 0; b < 5; b++) {
+        var e = a === 0 || a === 5 || b === 0 || b === 4;
+        P(hx + a, Y, hz + b, PLANKS);
+        for (var h = 1; h <= 3; h++) P(hx + a, Y + h, hz + b, e ? PLANKS : AIR);
+      }
+      for (var r = 0; r < 3; r++) for (var a2 = r; a2 < 6 - r; a2++) for (var b2 = -1 + r; b2 < 6 - r; b2++) P(hx + a2, Y + 4 + r, hz + b2, roof);
+      P(hx + 2, Y + 1, hz + 4, AIR); P(hx + 2, Y + 2, hz + 4, AIR); P(hx + 3, Y + 1, hz + 4, AIR); P(hx + 3, Y + 2, hz + 4, AIR);
+      P(hx + 1, Y + 2, hz + 4, GLASS); P(hx + 4, Y + 2, hz + 4, GLASS);
+      // counter
+      for (var cx = 1; cx <= 4; cx++) P(hx + cx, Y + 1, hz + 2, sign);
+      P(hx + 5, Y + 1, hz + 1, LANTERN);
+    }
+    shop(-5, -3, BRICK, WOOD); // General Store (west)
+    shop(11, -3, PLANKS, BRICK); // Fletcher (east)
+    // gate lanterns
+    P(6, Y + 1, FORT.z1 - 1, LANTERN); P(10, Y + 1, FORT.z1 - 1, LANTERN);
+  }
+  var NPCS19 = [
+    { id: 'store19', name: '🏪 General Store · Shopkeeper Sam', x: -2.5, z: -1.5 },
+    { id: 'fletch19', name: '🏹 Fletcher Fern', x: 13.5, z: -1.5 }
+  ];
+  function buildNpcs19() {
+    var R = rs19(); if (R.built || !scene) return; R.built = true;
+    NPCS19.forEach(function (n) {
+      var a = makeRemoteAvatar();
+      a.beacon.visible = false; a.children.forEach(function (c) { if (c.geometry && c.geometry.type === 'TorusGeometry') c.visible = false; });
+      a.tank.visible = false; a.wings.visible = false;
+      a.remove(a.tag); a.tag = makeNametag(n.name); a.tag.position.y = 2.3; a.add(a.tag);
+      a.position.set(n.x, fortY19() + 1, n.z); a.rotation.y = 0; scene.add(a); R.npcs.push(a);
+    });
+  }
+  function near19() {
+    var p = G.player, best = null;
+    NPCS19.forEach(function (n) { if (Math.hypot(n.x - p.x, n.z - p.z) < 3.6 && Math.abs(p.y - (fortY19() + 1)) < 4) best = n; });
+    return best;
+  }
+  function open19(n) {
+    ensureRpgUI(); if (!RPG) rpgLoad();
+    rpgPanel.dataset.tab = n.id; G.paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    rpgPanel.classList.add('show'); render19('');
+  }
+  function render19(msg) {
+    var tab = rpgPanel.dataset.tab, h = '<div class="b3-rpg-card"><button type="button" class="b3-rpg-x" data-rx="close">✖</button><div class="b3-rpg-gold">🪙 ' + RPG.gold + ' gold</div>';
+    if (tab === 'store19') {
+      h += '<h3>🏪 General Store</h3><p>"Welcome! Supplies for builders and defenders!"</p>';
+      h += '<b>Buy</b><div class="b3-shop">' + [['planks', '🟫 5 Planks', 2], ['stone', '⬜ 5 Stone', 2], ['glass', '🪟 5 Glass', 3], ['food', '🍞 Bread (+3 ❤️)', 2], ['arrows', '➶ 10 Arrows', 2], ['bsword', '🗡️ Steel Sword', 25]].map(function (s) { return '<button type="button" data-rx="s19buy" data-it="' + s[0] + '">' + s[1] + ' · ' + s[2] + ' 🪙</button>'; }).join('') + '</div>';
+      h += '<b>Sell</b><div class="b3-shop"><button type="button" data-rx="s19sell" data-it="logs">🪵 Sell 1 log → 1 🪙 (' + (G.inv[WOOD] || 0) + ')</button><button type="button" data-rx="s19sell" data-it="logs5">🪵 Sell 5 logs → 6 🪙</button></div>';
+      h += '<b>Trade</b><div class="b3-shop"><button type="button" data-rx="s19planks">🪵 1 log → 4 Planks</button></div>';
+    } else {
+      var fl = lvl('fletch'), wc = lvl('wood');
+      h += '<h3>🏹 Fletcher Fern</h3><p>"Bring me logs and I\'ll make you a bow!"</p><p>Fletching level ' + fl + ' · Woodcutting level ' + wc + ' · 🪵 ' + (G.inv[WOOD] || 0) + ' logs · ➶ ' + (G.inv[ARROW] || 0) + ' arrows · Bow: ' + (RPG.bow ? bowName19(RPG.bow) : 'none') + '</p>';
+      h += '<div class="b3-shop"><button type="button" data-rx="f19" data-it="short">🏹 Shortbow · 3 logs</button><button type="button" data-rx="f19" data-it="arrows">➶ 10 Arrows · 1 log</button>' +
+        '<button type="button" data-rx="f19" data-it="oak"' + (fl < 5 ? ' disabled' : '') + '>🏹 Oak Bow · 4 logs' + (fl < 5 ? ' (Fletching 5)' : '') + '</button>' +
+        '<button type="button" data-rx="f19" data-it="willow"' + (fl < 10 ? ' disabled' : '') + '>🏹 Willow Bow · 5 logs' + (fl < 10 ? ' (Fletching 10)' : '') + '</button></div>';
+    }
+    if (msg) h += '<p>' + esc(msg) + '</p>';
+    h += '</div>'; rpgPanel.innerHTML = h;
+  }
+  function bowName19(b) { return b >= 3 ? 'Willow Bow' : b === 2 ? 'Oak Bow' : 'Shortbow'; }
+  function click19(a, b) {
+    var R = rs19(), it = b.getAttribute('data-it'), msg = '';
+    function logs(n) { return (G.inv[WOOD] || 0) >= n; }
+    if (a === 's19buy') {
+      var cost = { planks: 2, stone: 2, glass: 3, food: 2, arrows: 2, bsword: 25 }[it];
+      if (RPG.gold < cost) msg = 'Not enough gold!';
+      else { RPG.gold -= cost; if (it === 'planks') addInv(PLANKS, 5); if (it === 'stone') addInv(STONE, 5); if (it === 'glass') addInv(GLASS, 5); if (it === 'food') addInv(FOOD, 1); if (it === 'arrows') addInv(ARROW, 10); if (it === 'bsword') RPG.bsword = 1; msg = '🛒 Bought!'; snd('good'); }
+    } else if (a === 's19sell') {
+      var n = it === 'logs5' ? 5 : 1;
+      if (!logs(n)) msg = 'You need ' + n + ' logs. Chop some trees!'; else { G.inv[WOOD] -= n; RPG.gold += n === 5 ? 6 : 1; msg = 'Sold!'; snd('good'); }
+    } else if (a === 's19planks') {
+      if (!logs(1)) msg = 'You need a log.'; else { G.inv[WOOD] -= 1; addInv(PLANKS, 4); msg = 'Made 4 planks!'; snd('good'); }
+    } else if (a === 'f19') {
+      var need = { short: 3, arrows: 1, oak: 4, willow: 5 }[it];
+      if (it === 'oak' && lvl('fletch') < 5) msg = 'Need Fletching level 5.';
+      else if (it === 'willow' && lvl('fletch') < 10) msg = 'Need Fletching level 10.';
+      else if (!logs(need)) msg = 'You need ' + need + ' logs. Chop some trees! 🌳';
+      else {
+        G.inv[WOOD] -= need;
+        if (it === 'arrows') { addInv(ARROW, 10); addXp('fletch', 15); msg = '➶ Made 10 arrows!'; }
+        else { var tier = it === 'willow' ? 3 : it === 'oak' ? 2 : 1; RPG.bow = Math.max(RPG.bow || 0, tier); addXp('fletch', 20 * tier); msg = '🏹 Made a ' + bowName19(tier) + '! Select the Bow in your hotbar.'; }
+        snd('good');
+      }
+    }
+    rpgSave(); renderHotbar(); render19(msg);
+  }
+  /* ----- combat: bow + foes ----- */
+  function shootBow19() {
+    var R = rs19();
+    if (!RPG || !RPG.bow) { notify('🏹 Make a bow at the Fletcher in the fort!'); return; }
+    if (!(G.inv[ARROW] > 0)) { notify('➶ No arrows! Make some at the Fletcher.'); return; }
+    G.inv[ARROW]--; renderHotbar();
+    var p = G.player, d = lookVec();
+    var m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.8), new THREE.MeshLambertMaterial({ color: '#c8a060' }));
+    scene.add(m);
+    var sp = 26;
+    R.arrows.push({ m: m, x: p.x + d[0], y: p.y + 1.4 + d[1], z: p.z + d[2], vx: d[0] * sp, vy: d[1] * sp + 1.5, vz: d[2] * sp, t: 0, dmg: 3 + RPG.bow * 2 });
+    snd('swoosh'); swing();
+  }
+  function updateArrows19(dt) {
+    var R = rs19();
+    for (var i = R.arrows.length - 1; i >= 0; i--) {
+      var a = R.arrows[i];
+      var nsub = Math.max(1, Math.ceil(dt / 0.02)), sdt = dt / nsub, gone = false;
+      for (var ss = 0; ss < nsub && !gone; ss++) {
+      a.t += sdt; a.vy -= 12 * sdt;
+      a.x += a.vx * sdt; a.y += a.vy * sdt; a.z += a.vz * sdt;
+      a.m.position.set(a.x, a.y, a.z); a.m.lookAt(a.x + a.vx, a.y + a.vy, a.z + a.vz);
+      var hit = false;
+      for (var j = 0; j < R.foes.length; j++) { var f = R.foes[j]; if (f.hp > 0 && Math.hypot(f.x - a.x, f.z - a.z) < 0.9 + (f.boss ? 0.6 : 0) && a.y > f.y - 0.2 && a.y < f.y + (f.boss ? 3 : 2)) { hurtFoe19(f, a.dmg); hit = true; break; } }
+      if (!hit) { var mob = allMobs().filter(function (m) { return m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) < 0.9 + m.size * 0.4 && Math.abs(m.y + m.size * 0.4 - a.y) < 1.2 + m.size * 0.4; })[0]; if (mob) { hitMob(mob, a.dmg); hit = true; } }
+      var gb = getB(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)); R.lastArrow = [+a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2), hit, a.t.toFixed(2), gb, +groundAt19(a.x, a.z).toFixed(2)];
+      if (hit || a.t > 4 || a.y < groundAt19(a.x, a.z) - 0.1 || (solid(gb) && !isGround19(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z), gb))) gone = true;
+      }
+      if (gone) { scene.remove(a.m); R.arrows.splice(i, 1); }
+    }
+  }
+  function mkFoe19(boss) {
+    var g = new THREE.Group();
+    var skin = boss ? '#8a5a3a' : '#6fae3a', s = boss ? 1.6 : 1;
+    var body = box(0.6, 0.7, 0.35, boss ? '#6a3a8a' : '#a0402a'); body.position.y = 0.75; g.add(body);
+    var head = box(0.5, 0.45, 0.45, skin); head.position.y = 1.32; g.add(head);
+    [-1, 1].forEach(function (sd) { var ear = box(0.25, 0.1, 0.08, skin); ear.position.set(sd * 0.36, 1.38, 0); g.add(ear); var eye = box(0.08, 0.08, 0.04, '#fff36a'); eye.position.set(sd * 0.12, 1.36, -0.24); g.add(eye); var leg = box(0.2, 0.4, 0.22, '#3a5a2a'); leg.position.set(sd * 0.16, 0.2, 0); g.add(leg); });
+    var club = box(0.12, 0.6, 0.12, '#7a5230'); club.position.set(0.45, 0.9, -0.2); g.add(club);
+    g.scale.set(s, s, s);
+    scene.add(g);
+    return g;
+  }
+  function spawnWave19() {
+    var R = rs19(), w = R.wave;
+    var boss = w % 5 === 0;
+    var n = Math.min(14, 2 + w);
+    for (var i = 0; i < n; i++) {
+      var x = 8.5 + (Math.random() - 0.5) * 14, z = FORT.z1 + 16 + Math.random() * 8;
+      R.foes.push({ id: w + '-' + i + '-' + Math.floor(Math.random() * 1e5), mesh: mkFoe19(false), x: x, z: z, y: groundAt19(x, z), hp: 6 + w, max: 6 + w, sp: 1.3 + w * 0.12, boss: false, atk: 0 });
+    }
+    if (boss) { var bx = 8.5, bz = FORT.z1 + 22; R.foes.push({ id: 'b' + w, mesh: mkFoe19(true), x: bx, z: bz, y: groundAt19(bx, bz), hp: 40 + w * 6, max: 40 + w * 6, sp: 1.1, boss: true, atk: 0 }); }
+    R.phase = 'fight';
+    notify('⚔️ Wave ' + w + ' is coming!' + (boss ? ' 👹 Boss!' : ''));
+  }
+  function hurtFoe19(f, dmg) {
+    if (!f || f.hp <= 0) return;
+    var R = rs19();
+    if (MP && MP.role === 'client') { mpSend({ t: 'fhit19', id: f.id, d: dmg }); }
+    f.hp -= dmg; popup(f.x, f.y + 2, f.z, '-' + dmg, '#ffffff'); snd('hit');
+    burst(Math.floor(f.x), Math.floor(f.y + 1), Math.floor(f.z), '#b0ff70', 4, 3);
+    if (f.hp <= 0) {
+      scene.remove(f.mesh); R.foes.splice(R.foes.indexOf(f), 1); R.kills++;
+      var gold = f.boss ? 25 : 2 + Math.floor(Math.random() * 3);
+      if (RPG) { RPG.gold += gold; addXp('combat', f.boss ? 60 : 12); rpgSave(); }
+      popup(f.x, f.y + 2.6, f.z, '+' + gold + ' 🪙', '#ffe14a');
+    }
+  }
+  function foeInFront19() {
+    var R = rs19(), p = G.player, d = lookVec(), best = null, bd = 4;
+    R.foes.forEach(function (f) { var dx = f.x - p.x, dz = f.z - p.z, dist = Math.hypot(dx, dz); if (dist > bd + (f.boss ? 1 : 0)) return; var dot = (dx * d[0] + dz * d[2]) / (dist || 1); if (dot > 0.3 || dist < 1.6) { bd = dist; best = f; } });
+    return best;
+  }
+  function swordHit19() {
+    var f = foeInFront19(); if (!f) return false;
+    var sel = HOTBAR[G.sel];
+    hurtFoe19(f, sel === BSWORD || RPG && RPG.bsword && sel === SWORD ? 7 : sel === SWORD ? 4 : 2); swing(); snd('swoosh');
+    return true;
+  }
+  function clearFoes19() { var R = rs19(); R.foes.forEach(function (f) { scene.remove(f.mesh); }); R.foes = []; }
+  function resetWaves19(msg) { var R = rs19(); clearFoes19(); R.gate = R.gateMax; R.phase = 'break'; R.timer = 15; notify(msg); }
+  function pausedWaves19() { return G.paused || lockShown() || !!(UI.team && UI.team.classList.contains('show')) || !!(MP && MP.team && MP.team.quiz); }
+  function updateWaves19(dt) {
+    var R = rs19(); if (!G || !scene) return;
+    buildNpcs19();
+    updateArrows19(dt);
+    R.treeT -= dt; if (R.treeT <= 0) { R.treeT = 5; regrow19(); }
+    var client = MP && MP.role === 'client';
+    if (!client && !pausedWaves19()) {
+      if (R.phase === 'break') {
+        R.timer -= dt;
+        if (R.timer <= 0) { R.wave++; spawnWave19(); }
+      } else {
+        var gx = 8.5, gz = FORT.z1 + 0.5, p = G.player;
+        R.foes.forEach(function (f) {
+          var tx = gx, tz = gz, dp = Math.hypot(p.x - f.x, p.z - f.z), toGate = Math.hypot(gx - f.x, gz - f.z);
+          var chase = dp < 7 && !p.fly;
+          if (chase) { tx = p.x; tz = p.z; }
+          var dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz) || 1;
+          f.atk -= dt;
+          if (chase && dp < 1.5) { if (f.atk <= 0) { f.atk = 1.4; if (G.invuln <= 0) hurtPlayer(1); } }
+          else if (!chase && toGate < 1.8) { if (f.atk <= 0) { f.atk = 1.5; R.gate -= f.boss ? 4 : 1; if (R.gate <= 0) resetWaves19('🏰 The fort gate broke! The wave starts over. You can do it!'); } }
+          else { var nx = f.x + dx / d * f.sp * dt, nz = f.z + dz / d * f.sp * dt; if (!solid(getB(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz))) || isGround19(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz), getB(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz)))) { f.x = nx; f.z = nz; } else { f.x += (Math.random() - 0.5) * 0.3; } }
+          f.y = groundAt19(f.x, f.z);
+        });
+        if (G.hp <= 1 && R.foes.length) { /* gentle */ }
+        if (!R.foes.length && R.phase === 'fight') { R.phase = 'break'; R.timer = 20; R.gate = Math.min(R.gateMax, R.gate + 10); if (RPG) { RPG.gold += 5 + R.wave * 2; rpgSave(); } notify('🎉 Wave ' + R.wave + ' cleared! +' + (5 + R.wave * 2) + ' gold'); }
+      }
+      if (MP && MP.role === 'host') { R.syncT -= dt; if (R.syncT <= 0) { R.syncT = 0.25; mpBroadcast({ t: 'wv19', w: R.wave, ph: R.phase, tm: Math.ceil(R.timer), g: R.gate, f: R.foes.map(function (f) { return [f.id, +f.x.toFixed(1), +f.z.toFixed(1), f.hp, f.boss ? 1 : 0]; }) }); } }
+    }
+    if (client && R.net) {
+      var seen = {};
+      R.net.f.forEach(function (a) { seen[a[0]] = 1; var f = R.foes.filter(function (q) { return q.id === a[0]; })[0]; if (!f) { f = { id: a[0], mesh: mkFoe19(!!a[4]), boss: !!a[4], hp: a[3], x: a[1], z: a[2] }; R.foes.push(f); } f.tx = a[1]; f.tz = a[2]; f.hp = a[3]; });
+      for (var i = R.foes.length - 1; i >= 0; i--) if (!seen[R.foes[i].id]) { scene.remove(R.foes[i].mesh); R.foes.splice(i, 1); }
+      R.foes.forEach(function (f) { f.x += (f.tx - f.x) * Math.min(1, dt * 6); f.z += (f.tz - f.z) * Math.min(1, dt * 6); });
+      R.wave = R.net.w; R.phase = R.net.ph; R.timer = R.net.tm; R.gate = R.net.g;
+    }
+    R.foes.forEach(function (f) { f.y = groundAt19(f.x, f.z); f.mesh.position.set(f.x, f.y, f.z); var p = G.player; f.mesh.rotation.y = Math.atan2(-(p.x - f.x), -(p.z - f.z)); });
+    if (!R.hud && UI && UI.root) { R.hud = el('div', 'b3-wave19', ''); UI.root.appendChild(R.hud); }
+    if (R.hud) {
+      var s = R.phase === 'fight' ? '⚔️ Wave ' + R.wave + ' · ' + R.foes.length + ' left · 🏰 ' + Math.max(0, R.gate) + '/' + R.gateMax : '🛡️ Wave ' + (R.wave + 1) + ' in ' + Math.ceil(R.timer) + 's';
+      if (HOTBAR[G.sel] === BOW) s += ' · ➶ ' + (G.inv[ARROW] || 0);
+      if (R.hud.textContent !== s) R.hud.textContent = s;
+    }
+  }
+  function applyWaveNet19(d) { rs19().net = d; }
+  function hostFoeHit19(d) { var f = rs19().foes.filter(function (q) { return q.id === d.id; })[0]; if (f) hurtFoe19(f, Math.max(1, Math.min(12, d.d | 0))); }
+  function snapGround19() {
+    if (!G || !G.player) return;
+    var p = G.player;
+    var gh = groundAt19(p.x, p.z);
+    // stand on placed/built blocks above ground if present
+    var fy = Math.floor(p.y - 0.05);
+    for (var y = Math.floor(p.y + 0.3); y >= Math.floor(gh); y--) { var id = getB(Math.floor(p.x), y, Math.floor(p.z)); if (solid(id) && !isGround19(Math.floor(p.x), y, Math.floor(p.z), id)) { gh = Math.max(gh, y + 1); break; } }
+    if (p.y < gh - 0.001 && p.y > gh - 3) { p.y = gh; if (p.vy < 0) p.vy = 0; p.onGround = true; }
+    else if (!p.fly && p.onGround && p.y > gh && p.y - gh < 1.0 && p.vy <= 0) { p.y = gh; }
+  }
+
   /* ---------- UI ---------- */
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   var noteT = null;
@@ -1552,7 +2054,7 @@
   function renderHotbar() {
     if (!UI || !G) return;
     UI.hotbar.innerHTML = HOTBAR.map(function (id, i) {
-      var n = id === TNT ? (G.inv[TNT] || 0) : null;
+      var n = (id === TNT || id === BOW || id === FOOD) ? (id === BOW ? (G.inv[ARROW] || 0) : (G.inv[id] || 0)) : null;
       return '<button type="button" class="b3-slot' + (i === G.sel ? ' sel' : '') + '" data-slot="' + i + '"><i class="b3-sw b3-sw-' + id + '"></i><span>' + NAMES[id] + '</span><b>' + ((i + 1) % 10) + '</b>' + (n != null ? '<em>' + n + '</em>' : '') + '</button>';
     }).join('');
   }
@@ -1581,7 +2083,7 @@
     if (k === 'f') { toggleFly(); return; }
     if (k === 't') { toggleTank(); return; }
     if (k === 'v') { toggleView(); return; }
-    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } else placeBlock(); return; }
+    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } else placeBlock(); return; }
     if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1; if (si < HOTBAR.length) { G.sel = si; renderHotbar(); showSlotLabel(); } return; }
     if (k === ' ') {
       var now = performance.now();
@@ -1751,7 +2253,7 @@
       if (mpShared()) { if (global.PlayClock && PlayClock.isLocked()) { /* shared break owns the quiz in Family World */ } }
       else if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWaves19(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -1834,7 +2336,7 @@
     var night = t > 0.62 && t < 0.97 ? Math.min(1, Math.min(t - 0.62, 0.97 - t) * 12) : 0;
     var sunset = t > 0.5 && t < 0.66 ? Math.sin((t - 0.5) / 0.16 * Math.PI) : 0;
     var c = new THREE.Color('#6fc3ff').lerp(new THREE.Color('#ff9a5a'), sunset).lerp(new THREE.Color('#1a2350'), night);
-    scene.background = c; scene.fog.color.copy(c).lerp(new THREE.Color('#ffffff'), 0.12 * (1 - night));
+    scene.background = c; scene.fog.color.copy(c).lerp(new THREE.Color('#ffe2b8'), 0.35 * (1 - night));
     G.hemi.intensity = 1.0 - night * 0.35; G.sunL.intensity = 1.1 - night * 0.6;
     var space = G.player ? Math.max(0, Math.min(1, (G.player.y - 38) / 30)) : 0;
     G.space = space;
@@ -2647,6 +3149,8 @@
     }
     if (d.t === 'p' && Array.isArray(d.r)) setRemoteRow(q, d.r);
     else if (d.t === 'e' && Array.isArray(d.l)) { if (!G.world15) { applyEdits(d.l); mpBroadcast({ t: 'e', l: d.l }, q); } }
+    else if (d.t === 'wv19') applyWaveNet19(d);
+    else if (d.t === 'fhit19') { if (MP.role === 'host') hostFoeHit19(d); }
     else if (d.t === 'hit') {
       var m = findMob(d.id | 0);
       if (m) { var before = m.hp; hitMob(m, Math.max(1, Math.min(15, d.d | 0)), true); if (m.zombie) m.mine = false; }
@@ -3338,7 +3842,7 @@
       var roll = h2(x, z, 31);
       if (bmv === 'desert') {
         // sandstone pyramid / ruin occasionally
-        if (h2(x, z, 71) > 0.9965 && biomeWeights(x, z).desert > 0.7) {
+        if (false && h2(x, z, 71) > 0.9965 && biomeWeights(x, z).desert > 0.7) {
           for (var py = 0; py < 6; py++) {
             var pr = 5 - py;
             for (dx = -pr; dx <= pr; dx++) for (dz = -pr; dz <= pr; dz++) put(x + dx, th + 1 + py, z + dz, SANDSTONE);
@@ -3408,17 +3912,18 @@
     surf(4, 6, LANTERN); surf(12, 6, LANTERN);
 
     // ---- BQ3D-12: rich explorable caves + flyable voxel planets ----
-    genCaves12(x0, z0, put, at);
+    // BQ3D-19: caves removed (no digging)
     genPlanets12(x0, z0, put);
 
     townGen(x0, z0, put);
+    fortGen19(x0, z0, put);
     villageGen18(x0, z0, put);
 
     // player edits
     if (G.edits) {
       for (var ek in G.edits) {
         var pp = ek.split(','), ex = +pp[0], ey = +pp[1], ez = +pp[2];
-        if (ex >= x0 && ex < x0 + CS && ez >= z0 && ez < z0 + CS && ey >= 0 && ey < SY) data[lidx(ex - x0, ey, ez - z0)] = G.edits[ek];
+        if (ex >= x0 && ex < x0 + CS && ez >= z0 && ez < z0 + CS && ey >= 0 && ey < SY) { var di = lidx(ex - x0, ey, ez - z0); if (G.edits[ek] === AIR && GROUND_IDS19.indexOf(data[di]) >= 0 && ey <= groundTop19(ex, ez)) continue; data[di] = G.edits[ek]; }
       }
     }
     c12Max(data);
@@ -3432,7 +3937,7 @@
 
   function buildChunk(cx, cz) {
     var key = ckey(cx, cz), ch = G.chunks[key];
-    if (ch) { scene.remove(ch.solid); scene.remove(ch.water); ch.solid.geometry.dispose(); ch.water.geometry.dispose(); delete G.chunks[key]; }
+    if (ch) { [ch.terrain19, ch.twater19, ch.trees19].forEach(function (m) { if (m) { scene.remove(m); m.geometry.dispose(); } }); scene.remove(ch.solid); scene.remove(ch.water); ch.solid.geometry.dispose(); ch.water.geometry.dispose(); delete G.chunks[key]; }
     chunkData(cx, cz, true);
     chunkData(cx - 1, cz, true); chunkData(cx + 1, cz, true); chunkData(cx, cz - 1, true); chunkData(cx, cz + 1, true);
     var out = { solid: { p: [], n: [], u: [], c: [], i: [] }, water: { p: [], n: [], u: [], c: [], i: [] } };
@@ -3441,6 +3946,7 @@
     yTop = Math.min(SY - 1, yTop + 1);
     for (var x = cx * CS; x < cx * CS + CS; x++) for (var z = cz * CS; z < cz * CS + CS; z++) for (var y = 0; y <= yTop; y++) {
       var id = getB(x, y, z); if (id === AIR) continue;
+      if (id === WATER || isGround19(x, y, z, id) || isTreeBlock19(x, y, z, id)) continue; // BQ3D-19 smooth terrain + low-poly trees
       var tiles = faceTiles(id), isW = id === WATER;
       for (var f = 0; f < 6; f++) {
         var F = FACES[f], nx = x + F.d[0], ny = y + F.d[1], nz = z + F.d[2], nb = getB(nx, ny, nz);
@@ -3471,10 +3977,13 @@
     ch = { solid: new THREE.Mesh(geo(out.solid), G.matSolid), water: new THREE.Mesh(geo(out.water), G.matWater) };
     ch.water.renderOrder = 1;
     scene.add(ch.solid); scene.add(ch.water); G.chunks[key] = ch;
+    var tm = buildTerrain19(cx, cz); ch.terrain19 = tm.t; scene.add(tm.t); if (tm.w) { ch.twater19 = tm.w; scene.add(tm.w); }
+    ch.trees19 = chunkTrees19(cx, cz); if (ch.trees19) scene.add(ch.trees19);
     maybeIslandRing(cx, cz);
   }
   function disposeChunkMesh(key) {
     var ch = G.chunks[key]; if (!ch) return;
+    [ch.terrain19, ch.twater19, ch.trees19].forEach(function (m) { if (m) { scene.remove(m); m.geometry.dispose(); } });
     scene.remove(ch.solid); scene.remove(ch.water); ch.solid.geometry.dispose(); ch.water.geometry.dispose();
     delete G.chunks[key];
   }
@@ -4009,7 +4518,7 @@
     WORLD_SEED = seed15(wid);
     SDX15 = (WORLD_SEED % 997) + 37;
     SDZ15 = (Math.floor(WORLD_SEED / 7) % 991) + 53;
-    TOWN.y = 0; VIL18 = { starter: null, cells: {}, list: [], npcs: [], t: 0 }; caveSystems.cache = null; caveSystems.cells = {};
+    TOWN.y = 0; VIL18 = { starter: null, cells: {}, list: [], npcs: [], t: 0 }; RS19 = null; FORT.y = 0; caveSystems.cache = null; caveSystems.cells = {};
     sharedCarry = null; netOut = []; teamQ = null; teamView = { list: [] };
     loadThree().then(function () {
       if (start.token !== token) return;
@@ -4022,7 +4531,7 @@
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
       if (sv && sv.v === 2 && Array.isArray(sv.p)) { var q = sv.p; G.player.x = q[0]; G.player.y = q[1]; G.player.z = q[2]; G.player.yaw = q[3] || 0; G.player.pitch = q[4] || 0; G.inv = sv.inv || {}; G.sel = sv.sel | 0; }
       buildUI(root);
-      rpgLoad(); worldUI15(); rpgPanel = rpgTalkBtn = rpgBtn = rpgToast = null; rpgNpcs = []; ensureRpgUI();
+      loadChop19(); rpgLoad(); worldUI15(); rpgPanel = rpgTalkBtn = rpgBtn = rpgToast = null; rpgNpcs = []; ensureRpgUI();
       root.classList.toggle('b3-touch', !!touch);
       try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); }
       catch (e) { fallback(root, 'This browser could not start 3D graphics (WebGL). Try Block Quest 2D!'); return; }
@@ -4089,7 +4598,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWaves19(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -4125,9 +4634,14 @@
         clear: function () { MP = null; }
       },
       vil18: function () { return { starter: starterV18().houses.length, villages: villagesNear18(G.player.x, G.player.z, 400).map(function (v) { return { key: v.key, x: v.x, z: v.z, y: v.y, houses: v.houses.length, biome: v.biome || 'starter' }; }), villagers: VIL18.list.map(function (q) { return { name: q.name, x: q.x, z: q.z, v: q.v.key }; }), near: rpgNear && rpgNear.id }; },
-      talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
+      talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
       warpAbs18: function (x, y, z) { warpTo(x, y, z); },
-      break14: function () { breakBlock(); },
+      rs19: function () { var R = rs19(); return { wave: R.wave, phase: R.phase, timer: R.timer, gate: R.gate, foes: R.foes.map(function (f) { return { id: f.id, x: f.x, z: f.z, hp: f.hp }; }), arrows: G.inv[ARROW] || 0, bow: RPG && RPG.bow || 0, logs: G.inv[WOOD] || 0, gold: RPG && RPG.gold, near: rpgNear && rpgNear.id, fortY: fortY19(), trees: treeList19(Math.floor(G.player.x) - 60, Math.floor(G.player.z) - 60, Math.floor(G.player.x) + 60, Math.floor(G.player.z) + 60).filter(function (t) { return !treeDown19(t); }).map(function (t) { return [t.x, t.th, t.z]; }), ground: groundAt19(G.player.x, G.player.z), hide: function (what) { Object.keys(G.chunks).forEach(function (k) { var c = G.chunks[k]; if (what === 'solid') c.solid.visible = false; if (what === 'terr' && c.terrain19) c.terrain19.visible = false; }); }, wall: (function(){var o=[]; for (var y=12;y<19;y++) o.push(getB(0,y,22)); var c=G.chunks['0,1']; return {o:o, solid:c?c.solid.geometry.getAttribute('position').count:null, tree: c&&c.trees19?c.trees19.geometry.getAttribute('position').count:null};})(), dbg: (function(){ var x=Math.floor(G.player.x), z=Math.floor(G.player.z)-6, o=[]; for (var y=8;y<22;y++){ var id=getB(x,y,z); o.push([y,id,isGround19(x,y,z,id)]); } return {top: groundTop19(x,z), h: groundH19(x+0.5,z+0.5), ha: heightAt(x,z), o:o, terr: (function(){var c=G.chunks[cdiv(x)+','+cdiv(z)]; return c? [c.terrain19.geometry.getAttribute('position').count, c.solid.geometry.getAttribute('position').count, c.solid.visible, Object.keys(G.chunks).map(function(k){return G.chunks[k].solid.geometry.getAttribute('position').count;}).reduce(function(a,b){return a+b;},0)]:null;})() }; })(), chunks: Object.keys(G.chunks).length, terrain: Object.keys(G.chunks).filter(function (k) { return !!G.chunks[k].terrain19; }).length }; },
+      sel19: function (id) { G.sel = HOTBAR.indexOf(id); renderHotbar(); updateFireLabel(); },
+      gold19: function (n) { RPG.gold = n; },
+      startWave19: function () { var R = rs19(); if (R.phase !== 'fight') { R.wave++; spawnWave19(); } },
+      talk19: function () { if (rpgNear) { if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
+      break14: function () { breakBlock(); }, ft19: function (x,y,z) { var t = findTree19(x,y,z); return { t: t, down: t ? treeDown19(t) : null, id: getB(x,y,z), placed: placedEdit19(x,y,z) }; }, place19: function () { placeBlock(); }, la19: function () { return rs19().lastArrow; }, tb19: function (x,y,z) { return isTreeBlock19(x,y,z,getB(x,y,z)); },
 rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
       warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },
       gold14: function (n) { RPG.gold += n; },

@@ -3127,3 +3127,8 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
  #blocks3d-stage .b3-pill{font-size:12px;padding:2px 6px;gap:3px}
 }
 @media(max-width:520px){#blocks3d-stage .b3-login-grid{grid-template-columns:1fr;gap:10px}}
+
+.b3-wave19{position:absolute;top:46px;left:50%;transform:translateX(-50%);background:rgba(40,25,10,.62);color:#ffe9b0;font-weight:700;font-size:13px;padding:3px 10px;border-radius:10px;pointer-events:none;z-index:4;white-space:nowrap}
+.b3-sw-34{background:linear-gradient(135deg,#8a5a2f 40%,#f4e2b0 40%,#f4e2b0 60%,#8a5a2f 60%)}
+.b3-sw-36{background:#d9a05a}
+.b3-sw-37{background:linear-gradient(160deg,#d0d8e8 55%,#6b4423 55%)}
