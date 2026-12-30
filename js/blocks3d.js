@@ -1226,7 +1226,6 @@
       if (e.target.closest('[data-close]') || e.target === UI.mpPanel) { UI.mpPanel.classList.remove('show'); return; }
       var wb = e.target.closest('[data-warp]'); if (wb) { warpTeammate(wb.getAttribute('data-warp')); return; }
       if (e.target.closest('[data-spawn]')) { warpSpawn(); return; }
-      if (e.target.closest('[data-pet]')) { G.petKind = ((G.petKind || 0) + 1) % PETS7.length; buildPet(); renderMpPanel(); notify('🐾 Your pet is now the ' + PETS7[G.petKind][1] + '!'); return; }
       if (e.target.closest('[data-solo]')) { famPlaySolo(); return; }
       if (e.target.closest('[data-rejoin]')) { famRejoin(); return; }
       if (e.target.closest('[data-reconnect]')) { mpReconnectNow(); return; }
@@ -2684,7 +2683,7 @@
         if (UI.clock) UI.clock.textContent = '⏱️ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0');
       }
     }
-    if (UI.mpPanel && UI.mpPanel.classList.contains('show')) { var sig = (MP ? MP.role + ':' + Object.keys(MP.players).map(function (k) { return k + MP.players[k].name; }).join(',') : 'none') + famSolo + (G.petKind || 0); if (sig !== UI.mpSig) { UI.mpSig = sig; renderMpPanel(); } }
+    if (UI.mpPanel && UI.mpPanel.classList.contains('show')) { var sig = (MP ? MP.role + ':' + Object.keys(MP.players).map(function (k) { return k + MP.players[k].name; }).join(',') : 'none') + famSolo; if (sig !== UI.mpSig) { UI.mpSig = sig; renderMpPanel(); } }
   }
   function renderMpPanel() {
     if (!UI || !UI.mpPanel) return;
@@ -2700,7 +2699,6 @@
     else html += '<button type="button" class="b3-mp-btn" data-solo>🏠 Play solo</button>';
     html += '<details><summary>Custom room code</summary><input class="b3-mp-code" maxlength="8" placeholder="code"><button type="button" class="b3-mp-btn" data-custom>Join code</button></details>';
     html += '<button type="button" class="b3-mp-btn b3-spawnbtn" data-spawn>🏠 Spawn</button>';
-    html += '<button type="button" class="b3-mp-btn b3-petbtn" data-pet>🐾 Pet: ' + PETS7[G && G.petKind || 0][1] + '</button>';
     html += '<button type="button" class="b3-mp-btn" data-close>Close</button></div>';
     UI.mpPanel.innerHTML = html;
   }
@@ -3345,8 +3343,7 @@
     if (UI.gearWhere && UI.gearWhere.textContent !== txt) UI.gearWhere.textContent = txt;
   }
 
-  /* ---------- BQ3D-7: radar, warp, living world, animals, pet, chests, dragon, brain boost ---------- */
-  var PETS7 = [['🐉', 'Baby Dragon', '#7b5cff', '#4ff0ff'], ['🦉', 'Wise Owl', '#b07a3a', '#ffe8b0'], ['🐶', 'Sky Puppy', '#e0b070', '#fff4dc']];
+  /* ---------- BQ3D-7: radar, warp, living world, animals, chests, dragon, brain boost ---------- */
   function boostOn() { return G && G.brainBoost > 0; }
   function dmgMul() { return boostOn() ? 2 : 1; }
 
@@ -3438,38 +3435,6 @@
     burst(Math.floor(best.x), Math.floor(best.y + 1), Math.floor(best.z), '#ff6ad5', 6, 3);
     popup(best.x, best.y + 1.6, best.z, '💖', '#ff6ad5');
     return true;
-  }
-
-  /* pet companion */
-  function buildPet() {
-    var kind = 0;
-    try { var k = String(opts.saveKey || ''); if (/guest_1/.test(k)) kind = 1; else if (/guest_2/.test(k)) kind = 2; else if (/guest_3/.test(k)) kind = 0; } catch (e) {}
-    if (G.petKind != null) kind = G.petKind;
-    G.petKind = kind;
-    if (G.pet) scene.remove(G.pet);
-    var P = PETS7[kind], g = new THREE.Group();
-    var body = box(0.5, 0.42, 0.7, P[2], true); g.add(body);
-    var head = box(0.42, 0.4, 0.4, P[3], true); head.position.set(0, 0.2, -0.45); g.add(head);
-    [-1, 1].forEach(function (sd) {
-      var e = box(0.07, 0.08, 0.04, '#101020', true); e.position.set(sd * 0.11, 0.24, -0.66); g.add(e);
-      var w = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.36), new THREE.MeshBasicMaterial({ color: P[3], transparent: true, opacity: 0.85 }));
-      w.position.set(sd * 0.55, 0.12, 0.05); w.userData.sd = sd; g.add(w); (g.wings = g.wings || []).push(w);
-    });
-    var tail = box(0.12, 0.12, 0.5, P[2], true); tail.position.set(0, 0, 0.55); g.add(tail);
-    scene.add(g); G.pet = g; G.petA = 0;
-  }
-  function updatePet(dt) {
-    if (!G.pet) return;
-    var p = G.player;
-    G.petA += dt * (boostOn() ? 3.2 : 1.1);
-    var r = 1.8;
-    var tx = p.x + Math.cos(G.petA) * r, tz = p.z + Math.sin(G.petA) * r, ty = p.y + 1.7 + Math.sin(G.petA * 2.3) * 0.25;
-    var m = G.pet.position;
-    if (m.distanceTo(new THREE.Vector3(tx, ty, tz)) > 30) m.set(tx, ty, tz);
-    m.x += (tx - m.x) * Math.min(1, dt * 4); m.y += (ty - m.y) * Math.min(1, dt * 4); m.z += (tz - m.z) * Math.min(1, dt * 4);
-    G.pet.rotation.y = -G.petA;
-    (G.pet.wings || []).forEach(function (w) { w.rotation.z = Math.sin(G.petA * 8) * 0.6 * w.userData.sd; });
-    if (boostOn() && Math.random() < dt * 12) burst(Math.floor(m.x), Math.floor(m.y), Math.floor(m.z), '#ffe14a', 1, 1);
   }
 
   /* treasure chests (mesh entities) */
@@ -3756,7 +3721,7 @@
     try { localStorage.setItem('kidsLearningLab_bq3d_mute', G.muted ? '1' : '0'); } catch (e) {}
   }
   function updateFun(dt) {
-    updateClouds(dt); updateAnimals(dt); updatePet(dt); updateChests(dt); updateDragon(dt); updateBoost(dt);
+    updateClouds(dt); updateAnimals(dt); updateChests(dt); updateDragon(dt); updateBoost(dt);
     G.radarT = (G.radarT || 0) - dt;
     if (G.radarT <= 0) { G.radarT = 0.15; scanVaults(); drawRadar(); }
     oneBossBar();
@@ -3825,7 +3790,7 @@
       renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 1.75));
       renderer.domElement.className = 'b3-canvas';
       root.insertBefore(renderer.domElement, root.firstChild);
-      setupScene(); buildSky(); buildClouds(); streamChunks(200); spawnSlimes(); buildPet();
+      setupScene(); buildSky(); buildClouds(); streamChunks(200); spawnSlimes();
       try { G.muted = localStorage.getItem('kidsLearningLab_bq3d_mute') === '1'; } catch (e) {}
       if (UI.muteBtn) UI.muteBtn.textContent = G.muted ? '🔇' : '🔊'; buildHeld(); buildAvatar(); buildTank(); resize();
       if (global.visualViewport) global.visualViewport.addEventListener('resize', resize);
@@ -3917,7 +3882,7 @@ rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('min
       hurtPlayer: hurtPlayer,
       solo: function () { return famSolo; },
       cc0: function () { return { tex: cc0Tex, sfx: sfxState, decoded: Object.keys(sfxBuf).length, ac: AC ? AC.state : null }; }, playSfx: function (k) { snd(k); },
-      fun: function () { return { clouds: (G.clouds || []).length, stars: !!G.stars, moon: !!G.moon, animals: (G.animals || []).map(function (a) { return { x: a.x, y: a.y, z: a.z, pig: a.pig, hop: a.hop }; }), pet: !!G.pet, petKind: G.petKind, chests: (G.chests || []).map(function (c) { return { x: c.x, y: c.y, z: c.z, key: c.key, open: c.open }; }), opened: G.chestsOpened || 0, dragon: G.dragon ? { x: G.dragon.x, y: G.dragon.y, z: G.dragon.z, hp: G.dragon.hp } : null, boost: G.brainBoost || 0, muted: !!G.muted, hl: !!(G.hl && G.hl.visible), radarMates: G.radarMates || 0, label: UI.slotLabel ? UI.slotLabel.textContent : '' }; },
+      fun: function () { return { clouds: (G.clouds || []).length, stars: !!G.stars, moon: !!G.moon, animals: (G.animals || []).map(function (a) { return { x: a.x, y: a.y, z: a.z, pig: a.pig, hop: a.hop }; }), chests: (G.chests || []).map(function (c) { return { x: c.x, y: c.y, z: c.z, key: c.key, open: c.open }; }), opened: G.chestsOpened || 0, dragon: G.dragon ? { x: G.dragon.x, y: G.dragon.y, z: G.dragon.z, hp: G.dragon.hp } : null, boost: G.brainBoost || 0, muted: !!G.muted, hl: !!(G.hl && G.hl.visible), radarMates: G.radarMates || 0, label: UI.slotLabel ? UI.slotLabel.textContent : '' }; },
       openChestNear: function () { var c = (G.chests || []).filter(function (c) { return !c.open; })[0]; if (c) openChest(c); return !!c; },
       petAnimal: petAnimalNear, warpSpawn: warpSpawn, warpTeammate: warpTeammate, toggleMute: toggleMute,
       dragonHit: function (d) { if (G.dragon) hitMob(G.dragon, d); return G.dragon ? G.dragon.hp : 0; },
