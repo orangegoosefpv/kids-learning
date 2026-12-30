@@ -834,6 +834,8 @@
     var p = G.player, best = null, bd = 3.6;
     NPCS.forEach(function (n) { var d = Math.hypot(n.x - p.x, n.z - p.z); if (d < bd && Math.abs(p.y - (TOWN.y + 1)) < 4) { bd = d; best = n; } });
     rpgNear = best;
+    var vil = villagerNear18();
+    if (vil && (!best || Math.hypot(vil.x - p.x, vil.z - p.z) < bd)) rpgNear = { id: 'villager', vil: vil };
     if (rpgTalkBtn) rpgTalkBtn.classList.toggle('show', !!best && !G.paused);
     var m = SPAWN_PLANETS[0];
     if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < m.r + 6) {
@@ -848,7 +850,7 @@
     rpgBtn = el('button', 'b3-icon b3-rpgbtn', '📜'); rpgBtn.type = 'button'; rpgBtn.title = 'Skills & Backpack'; UI.root.appendChild(rpgBtn);
     rpgBtn.addEventListener('click', function () { openRpg('skills'); });
     rpgTalkBtn = el('button', 'b3-talk', '💬 Talk'); rpgTalkBtn.type = 'button'; UI.root.appendChild(rpgTalkBtn);
-    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) openRpg(rpgNear.id); });
+    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } });
     rpgToast = el('div', 'b3-rpgtoast'); UI.root.appendChild(rpgToast);
     rpgPanel = el('div', 'b3-rpg'); UI.root.appendChild(rpgPanel);
     rpgPanel.addEventListener('click', rpgClick);
@@ -898,6 +900,7 @@
     var b = e.target.closest('[data-rx]'); if (!b) return;
     var a = b.getAttribute('data-rx'), id = +b.getAttribute('data-id'), q;
     if (a === 'close') { closeRpg(); return; }
+    if (a === 'vtrade') { if ((G.inv[WOOD] || 0) >= 3) { G.inv[WOOD] -= 3; RPG.gold += 2; renderHotbar(); rpgSave(); snd('good'); renderVillager18('Thanks! Here are 2 gold coins. 🪙'); } else renderVillager18('You need 3 logs. Chop some trees! 🌳'); return; }
     if (a === 'tab') rpgPanel.dataset.tab = b.getAttribute('data-tab');
     if (a === 'accept') { RPG.quests[b.getAttribute('data-q')] = { base: (RPG.cnt && RPG.cnt[QUESTS.filter(function (x) { return x.id === b.getAttribute('data-q'); })[0].kind]) || 0 }; notify('📜 Quest accepted!'); }
     if (a === 'claim') {
@@ -1184,6 +1187,211 @@
   }
 
 
+
+  /* ---------- BQ3D-18: bigger starter village, world villages, villagers ---------- */
+  var VIL18 = { starter: null, cells: {}, list: [], npcs: [], t: 0 };
+  var VNAMES18 = ['Farmer Finn', 'Baker Bea', 'Builder Bo', 'Shepherd Sue', 'Fisher Flo', 'Painter Pip', 'Cook Coco', 'Gardener Gus'];
+  var VJOBS18 = [
+    { job: 'farmer', hat: '#e8d36a', shirt: '#6aa84f' }, { job: 'baker', hat: '#ffffff', shirt: '#f4f1e8' },
+    { job: 'builder', hat: '#f2c230', shirt: '#3d6fb4' }, { job: 'shepherd', hat: '#8a5a2f', shirt: '#b07ad0' },
+    { job: 'fisher', hat: '#2f8fa0', shirt: '#e07a2f' }
+  ];
+  var VLINES18 = ['Hi there! Welcome to our village!', 'Tip: hold ⛏️ Mine to dig fast!', 'The Moon is up in the sky. Try flying!', 'Caves have shiny crystals. Bring a lantern!', 'Build anything you like, it stays in this world!', 'Do your quests in the starter town for gold!', 'Be nice to the sheep and pigs! 🐑'];
+  function vrand18(a, b, s) { return h2(a, b, s + 1800); }
+  function starterV18() {
+    if (VIL18.starter) return VIL18.starter;
+    if (!TOWN.y) TOWN.y = Math.max(heightAt(29, -6), SEA + 1);
+    var Y = TOWN.y;
+    VIL18.starter = { key: 'starter', x: 29, z: -6, y: Y, r: 24, houses: [
+      { x: 23, z: -13 }, { x: 31, z: -13 }, { x: 23, z: 0 },
+      { x: 38, z: -13 }, { x: 38, z: -4 }, { x: 31, z: 4 }, { x: 23, z: 7 }
+    ].map(function (h) { h.y = Y; h.door = [h.x + 2, h.z + 4]; h.in = [h.x + 2, h.z + 2]; return h; }) };
+    return VIL18.starter;
+  }
+  function villagesNear18(x, z, rad) {
+    var out = [starterV18()], cell = 176;
+    for (var gx = Math.floor((x - rad) / cell); gx <= Math.floor((x + rad) / cell); gx++) for (var gz = Math.floor((z - rad) / cell); gz <= Math.floor((z + rad) / cell); gz++) {
+      var k = gx + ',' + gz, v = VIL18.cells[k];
+      if (v === undefined) {
+        v = null;
+        var vx = gx * cell + 30 + Math.floor(vrand18(gx, gz, 1) * 110), vz = gz * cell + 30 + Math.floor(vrand18(gx, gz, 2) * 110);
+        if (Math.hypot(vx - 29, vz + 6) > 110 && Math.hypot(vx - 8, vz - 8) > 110) {
+          var n = 3 + Math.floor(vrand18(gx, gz, 3) * 4), biome = biomeAt(vx, vz), Y = Math.max(heightAt(vx, vz), SEA + 1);
+          var spots = [[-12, -12], [7, -12], [-12, 7], [7, 7], [-3, -13], [-3, 8]];
+          var houses = spots.slice(0, Math.max(3, Math.min(6, n))).map(function (s) { return { x: vx + s[0], z: vz + s[1], y: Y, door: [vx + s[0] + 2, vz + s[1] + 4], in: [vx + s[0] + 2, vz + s[1] + 2] }; });
+          v = { key: k, x: vx, z: vz, y: Y, r: 18, biome: biome, houses: houses, count: 2 + Math.floor(vrand18(gx, gz, 4) * 3) };
+        }
+        VIL18.cells[k] = v;
+      }
+      if (v) out.push(v);
+    }
+    return out;
+  }
+  function houseStyle18(biome) {
+    if (biome === 'desert') return { wall: SANDSTONE, roof: SANDSTONE, floor: SANDSTONE };
+    if (biome === 'snow') return { wall: WOOD, roof: SNOW, floor: PLANKS };
+    return { wall: PLANKS, roof: BRICK, floor: PLANKS };
+  }
+  function buildHouse18(P, h, st) {
+    var hx = h.x, hz = h.z, Y = h.y;
+    for (var a = 0; a < 5; a++) for (var b = 0; b < 5; b++) {
+      var edge = a === 0 || a === 4 || b === 0 || b === 4;
+      P(hx + a, Y, hz + b, st.floor);
+      for (var y = Y - 3; y < Y; y++) P(hx + a, y, hz + b, DIRT);
+      for (var hh = 1; hh <= 3; hh++) P(hx + a, Y + hh, hz + b, edge ? st.wall : AIR);
+      for (var c = 4; c <= 8; c++) P(hx + a, Y + c, hz + b, AIR);
+    }
+    for (var r = 0; r < 3; r++) for (var a2 = r; a2 < 5 - r; a2++) for (var b2 = -1 + r; b2 < 6 - r; b2++) P(hx + a2, Y + 4 + r, hz + b2, st.roof);
+    // door opening 2 tall on the south wall, windows
+    P(hx + 2, Y + 1, hz + 4, AIR); P(hx + 2, Y + 2, hz + 4, AIR);
+    P(hx + 1, Y + 2, hz + 4, GLASS); P(hx + 3, Y + 2, hz + 4, GLASS);
+    P(hx, Y + 2, hz + 2, GLASS); P(hx + 4, Y + 2, hz + 2, GLASS);
+    // furniture: bed, table, bookshelf, lantern
+    P(hx + 1, Y + 1, hz + 1, RAINBOW); P(hx + 1, Y + 1, hz + 2, RAINBOW);
+    P(hx + 2, Y + 1, hz + 1, WOOD);
+    P(hx + 3, Y + 1, hz + 1, BOOK18()); P(hx + 3, Y + 2, hz + 1, BOOK18());
+    P(hx + 3, Y + 1, hz + 3, LANTERN);
+  }
+  function BOOK18() { return BRICK; }
+  function starterExtra18(x0, z0, put) {
+    var S = starterV18(), Y = S.y;
+    if (x0 > 50 || x0 + CS < 18 || z0 > 14 || z0 + CS < -24) return;
+    function P(x, y, z, id) { put(x, y, z, id); }
+    // flatten the bigger village area
+    for (var x = 19; x <= 49; x++) for (var z = -23; z <= 13; z++) {
+      if (x <= 39 && x >= 19 && z >= -17 && z <= 5) continue; // old town already flat
+      P(x, Y, z, GRASS);
+      for (var y = Y + 1; y <= Y + 9; y++) P(x, y, z, AIR);
+      for (var y2 = Y - 3; y2 < Y; y2++) P(x, y2, z, DIRT);
+    }
+    var st = { wall: PLANKS, roof: BRICK, floor: PLANKS };
+    [S.houses[3], S.houses[4]].forEach(function (h) { buildHouse18(P, h, { wall: BRICK, roof: PLANKS, floor: PLANKS }); });
+    [S.houses[5], S.houses[6]].forEach(function (h) { buildHouse18(P, h, st); });
+    // furniture inside the 3 original houses
+    S.houses.slice(0, 3).forEach(function (h) { buildHouse18(P, h, h === S.houses[0] ? st : { wall: BRICK, roof: h === S.houses[1] ? PLANKS : BRICK, floor: PLANKS }); });
+    // paths to new houses
+    for (var pz = -6; pz <= 8; pz++) P(36, Y, pz, PLANKS);
+    for (var px = 29; px <= 40; px++) P(px, Y, -6, PLANKS);
+    for (var pz2 = 2; pz2 <= 8; pz2++) P(29, Y, pz2, PLANKS);
+    // well
+    for (var wx = 33; wx <= 35; wx++) for (var wz = -1; wz <= 1; wz++) P(wx, Y, wz, STONE);
+    P(34, Y, 0, WATER);
+    [[33, -1], [35, -1], [33, 1], [35, 1]].forEach(function (c) { P(c[0], Y + 1, c[1], WOOD); });
+    for (var rx = 33; rx <= 35; rx++) P(rx, Y + 3, 0, PLANKS);
+    // farm plot with crops and fence
+    for (var fx = 41; fx <= 48; fx++) for (var fz = 3; fz <= 11; fz++) {
+      var edge = fx === 41 || fx === 48 || fz === 3 || fz === 11;
+      if (edge) { if (!(fx === 44 && fz === 3)) P(fx, Y + 1, fz, WOOD); }
+      else { P(fx, Y, fz, DIRT); if ((fx + fz) % 2 === 0) P(fx, Y + 1, fz, FLOWER); else P(fx, Y + 1, fz, LEAVES); }
+    }
+    P(42, Y + 1, 1, LANTERN); P(47, Y + 1, -12, LANTERN);
+  }
+  function villageGen18(x0, z0, put) {
+    starterExtra18(x0, z0, put);
+    var list = villagesNear18(x0 + 8, z0 + 8, 40);
+    list.forEach(function (v) {
+      if (v.key === 'starter') return;
+      if (v.x + 20 < x0 || v.x - 20 > x0 + CS || v.z + 20 < z0 || v.z - 20 > z0 + CS) return;
+      var Y = v.y, st = houseStyle18(v.biome);
+      function P(x, y, z, id) { put(x, y, z, id); }
+      for (var x = v.x - 17; x <= v.x + 16; x++) for (var z = v.z - 17; z <= v.z + 16; z++) {
+        P(x, Y, z, v.biome === 'desert' ? SAND : v.biome === 'snow' ? SNOW : GRASS);
+        for (var y = Y + 1; y <= Y + 10; y++) P(x, y, z, AIR);
+        for (var y2 = Y - 3; y2 < Y; y2++) P(x, y2, z, DIRT);
+      }
+      for (var d = -15; d <= 15; d++) { P(v.x + d, Y, v.z, PLANKS); P(v.x, Y, v.z + d, PLANKS); }
+      v.houses.forEach(function (h) { buildHouse18(P, h, st); });
+      [[-15, -15], [14, -15], [-15, 14], [14, 14], [2, 2]].forEach(function (c) { P(v.x + c[0], Y + 1, v.z + c[1], LANTERN); });
+      // small well
+      P(v.x + 2, Y, v.z - 2, STONE); P(v.x + 3, Y, v.z - 2, WATER);
+    });
+  }
+  function mkVillager18(v, i) {
+    var a = makeRemoteAvatar(), J = VJOBS18[i % VJOBS18.length];
+    a.beacon.visible = false; a.children.forEach(function (c) { if (c.geometry && c.geometry.type === 'TorusGeometry') c.visible = false; });
+    a.tank.visible = false; a.wings.visible = false;
+    a.traverse(function (m) { if (m.material && m.material.color && m.position.y > 0.8 && m.position.y < 1.3 && m !== a.armL && m !== a.armR) m.material = m.material.clone(), m.material.color.set(J.shirt); });
+    [a.armL, a.armR].forEach(function (m) { m.material = m.material.clone(); m.material.color.set(J.shirt); });
+    var hat = box(0.66, 0.12, 0.66, J.hat); hat.position.y = 1.84; a.add(hat);
+    if (J.job === 'farmer' || J.job === 'fisher') { var top = box(0.4, 0.16, 0.4, J.hat); top.position.y = 1.96; a.add(top); }
+    var nm = VNAMES18[(i + Math.abs(v.x)) % VNAMES18.length];
+    a.remove(a.tag); a.tag = makeNametag(nm); a.tag.position.y = 2.45; a.add(a.tag);
+    var h = v.houses[i % v.houses.length];
+    var sx = v.x + ((i % 3) - 1) * 2.5, sz = v.z + 1.5 + (i % 2);
+    a.position.set(sx, v.y + 1, sz);
+    scene.add(a);
+    return { mesh: a, v: v, home: h, name: nm, job: J.job, x: sx, z: sz, y: v.y + 1, tx: sx, tz: sz, wait: Math.random() * 3, walk: 0, said: 0 };
+  }
+  function villagerFree18(x, z, y) {
+    var bx = Math.floor(x), bz = Math.floor(z), by = Math.floor(y);
+    if (solid(getB(bx, by, bz)) || solid(getB(bx, by + 1, bz))) return false;
+    var g = getB(bx, by - 1, bz);
+    return solid(g);
+  }
+  function updateVillagers18(dt) {
+    if (!G || !scene) return;
+    VIL18.t -= dt;
+    var p = G.player;
+    if (VIL18.t <= 0) {
+      VIL18.t = 1.5;
+      var near = villagesNear18(p.x, p.z, 90).filter(function (v) { return Math.hypot(v.x - p.x, v.z - p.z) < 90; });
+      var want = {};
+      near.forEach(function (v) { want[v.key] = v; });
+      for (var i = VIL18.list.length - 1; i >= 0; i--) { var q = VIL18.list[i]; if (!want[q.v.key] || Math.hypot(q.v.x - p.x, q.v.z - p.z) > 120) { scene.remove(q.mesh); VIL18.list.splice(i, 1); } }
+      near.forEach(function (v) {
+        if (VIL18.list.some(function (q) { return q.v.key === v.key; })) return;
+        var n = v.key === 'starter' ? 4 : v.count;
+        for (var k = 0; k < n; k++) VIL18.list.push(mkVillager18(v, k));
+      });
+    }
+    var night = isNightNow();
+    VIL18.list.forEach(function (q) {
+      var v = q.v;
+      q.wait -= dt;
+      if (q.wait <= 0) {
+        q.wait = 2 + Math.random() * 4;
+        if (night) { q.tx = q.home.in[0] + 0.5; q.tz = q.home.in[1] + 0.5; }
+        else {
+          for (var tries = 0; tries < 6; tries++) {
+            var tx = v.x + (Math.random() - 0.5) * v.r * 1.2, tz = v.z + (Math.random() - 0.5) * v.r * 1.2;
+            if (villagerFree18(tx, tz, v.y + 1)) { q.tx = tx; q.tz = tz; break; }
+          }
+        }
+      }
+      var dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz);
+      if (d > 0.15) {
+        var sp = (night ? 1.6 : 1.0) * dt, nx = q.x + dx / d * Math.min(sp, d), nz = q.z + dz / d * Math.min(sp, d);
+        if (villagerFree18(nx, nz, q.y)) { q.x = nx; q.z = nz; }
+        else if (villagerFree18(nx, nz, q.y + 1)) { q.x = nx; q.z = nz; q.y += 1; }
+        else { q.wait = 0; }
+        // step down
+        if (!solid(getB(Math.floor(q.x), Math.floor(q.y) - 1, Math.floor(q.z))) && solid(getB(Math.floor(q.x), Math.floor(q.y) - 2, Math.floor(q.z)))) q.y -= 1;
+        q.mesh.rotation.y = Math.atan2(-dx, -dz);
+        q.walk += dt * 8;
+        q.mesh.legL.rotation.x = Math.sin(q.walk) * 0.5; q.mesh.legR.rotation.x = -Math.sin(q.walk) * 0.5;
+      }
+      q.mesh.position.set(q.x, q.y, q.z);
+    });
+  }
+  function villagerNear18() {
+    var p = G.player, best = null, bd = 3.4;
+    VIL18.list.forEach(function (q) { var d = Math.hypot(q.x - p.x, q.z - p.z); if (d < bd && Math.abs(p.y - q.y) < 3) { bd = d; best = q; } });
+    return best;
+  }
+  function openVillager18(q) {
+    ensureRpgUI(); if (!RPG) rpgLoad();
+    rpgPanel.dataset.tab = 'villager'; rpgPanel._vil = q;
+    G.paused = true; try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    rpgPanel.classList.add('show'); renderVillager18('');
+  }
+  function renderVillager18(msg) {
+    var q = rpgPanel._vil; if (!q) return;
+    var line = VLINES18[Math.floor(Math.random() * VLINES18.length)];
+    rpgPanel.innerHTML = '<div class="b3-rpg-card"><button type="button" class="b3-rpg-x" data-rx="close">✖</button><div class="b3-rpg-gold">🪙 ' + RPG.gold + ' gold</div><h3>🙂 ' + esc(q.name) + '</h3><p>"' + esc(line) + '"</p>' +
+      (msg ? '<p>' + esc(msg) + '</p>' : '') +
+      '<div class="b3-shop"><button type="button" data-rx="vtrade">🪵 Give 3 logs → get 2 🪙</button><button type="button" data-rx="close">👋 Bye</button></div></div>';
+  }
+
   /* ---------- UI ---------- */
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   var noteT = null;
@@ -1373,7 +1581,7 @@
     if (k === 'f') { toggleFly(); return; }
     if (k === 't') { toggleTank(); return; }
     if (k === 'v') { toggleView(); return; }
-    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) openRpg(rpgNear.id); else placeBlock(); return; }
+    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } else placeBlock(); return; }
     if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1; if (si < HOTBAR.length) { G.sel = si; renderHotbar(); showSlotLabel(); } return; }
     if (k === ' ') {
       var now = performance.now();
@@ -1543,7 +1751,7 @@
       if (mpShared()) { if (global.PlayClock && PlayClock.isLocked()) { /* shared break owns the quiz in Family World */ } }
       else if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -3204,6 +3412,7 @@
     genPlanets12(x0, z0, put);
 
     townGen(x0, z0, put);
+    villageGen18(x0, z0, put);
 
     // player edits
     if (G.edits) {
@@ -3800,7 +4009,7 @@
     WORLD_SEED = seed15(wid);
     SDX15 = (WORLD_SEED % 997) + 37;
     SDZ15 = (Math.floor(WORLD_SEED / 7) % 991) + 53;
-    TOWN.y = 0; caveSystems.cache = null; caveSystems.cells = {};
+    TOWN.y = 0; VIL18 = { starter: null, cells: {}, list: [], npcs: [], t: 0 }; caveSystems.cache = null; caveSystems.cells = {};
     sharedCarry = null; netOut = []; teamQ = null; teamView = { list: [] };
     loadThree().then(function () {
       if (start.token !== token) return;
@@ -3880,7 +4089,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -3915,6 +4124,9 @@
         queue: function () { return G.remeshQ17 ? Object.keys(G.remeshQ17).length : 0; },
         clear: function () { MP = null; }
       },
+      vil18: function () { return { starter: starterV18().houses.length, villages: villagesNear18(G.player.x, G.player.z, 400).map(function (v) { return { key: v.key, x: v.x, z: v.z, y: v.y, houses: v.houses.length, biome: v.biome || 'starter' }; }), villagers: VIL18.list.map(function (q) { return { name: q.name, x: q.x, z: q.z, v: q.v.key }; }), near: rpgNear && rpgNear.id }; },
+      talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
+      warpAbs18: function (x, y, z) { warpTo(x, y, z); },
       break14: function () { breakBlock(); },
 rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
       warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },
