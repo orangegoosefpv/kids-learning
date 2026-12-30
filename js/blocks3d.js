@@ -419,6 +419,7 @@
   /* ---------- save ---------- */
   function saveNow() {
     if (!G) return;
+    if (G.world15) { saveWorld15(); rpgSave(); G.dirty = false; return; }
     try {
       var p = G.player;
       localStorage.setItem(saveKey(), JSON.stringify({ e: editKeyList(), v: 3, p: [p.x, p.y, p.z, p.yaw, p.pitch, p.fly ? 1 : 0], inv: G.inv, sel: G.sel, stars: G.starsN || 0 }));
@@ -561,7 +562,7 @@
   }
 
   /* ---------- actions ---------- */
-  function addInv(id, n) { G.inv[id] = (G.inv[id] || 0) + n; renderHotbar(); }
+  function addInv(id, n) { G.inv[id] = (G.inv[id] || 0) + n; if (RPG && G.bagLoaded15) rpgSave(); renderHotbar(); }
   /* BQ3D-8: hold-to-autofire + drag-to-aim on the primary touch button */
   var fire8 = { id: null, x: 0, y: 0, t: 0 }, lastJumpTap = 0, jumpPid = null;
   function fireCadence() {
@@ -750,10 +751,16 @@
   function rpgLoad() {
     var d = null; try { d = JSON.parse(localStorage.getItem(rpgKey()) || 'null'); } catch (e) {}
     d = d || {};
-    RPG = { xp: Object.assign({ mining: 0, wood: 0, combat: 0, build: 0 }, d.xp || {}), gold: d.gold | 0, bank: d.bank || {}, quests: d.quests || {}, tools: Object.assign({ pick: 0, axe: 0, armor: 0 }, d.tools || {}) };
+    RPG = { xp: Object.assign({ mining: 0, wood: 0, combat: 0, build: 0 }, d.xp || {}), gold: d.gold | 0, bank: d.bank || {}, quests: d.quests || {}, tools: Object.assign({ pick: 0, axe: 0, armor: 0 }, d.tools || {}), cnt: d.cnt || {} };
+    if (G && G.world15) {
+      var old = lsGet15(saveKey());
+      if (d.inv && typeof d.inv === 'object') G.inv = Object.assign({}, d.inv);
+      else if (old && old.inv && typeof old.inv === 'object') G.inv = Object.assign({}, old.inv);
+      G.bagLoaded15 = true;
+    }
     rpgBuilt = false;
   }
-  function rpgSave() { if (!RPG) return; try { localStorage.setItem(rpgKey(), JSON.stringify(RPG)); } catch (e) {} }
+  function rpgSave() { if (!RPG) return; try { if (G && G.bagLoaded15) RPG.inv = G.inv; localStorage.setItem(rpgKey(), JSON.stringify(RPG)); } catch (e) {} }
   function xpFor(l) { var t = 0; for (var i = 1; i < l; i++) t += Math.floor(8 * i + 4 * Math.pow(i, 1.6)); return t; }
   function lvl(skill) { var x = RPG ? RPG.xp[skill] || 0 : 0, l = 1; while (l < 99 && xpFor(l + 1) <= x) l++; return l; }
   function totalLvl() { return SKILLS.reduce(function (s, k) { return s + lvl(k[0]); }, 0); }
@@ -768,7 +775,7 @@
     } else popup(G.player.x, G.player.y + 2.2, G.player.z, '+' + n + ' ' + nm[2] + ' XP', '#ffe14a');
     rpgSave();
   }
-  function rpgToastMsg(t) { if (!rpgToast) return; rpgToast.textContent = t; rpgToast.classList.add('show'); clearTimeout(rpgToast._t); rpgToast._t = setTimeout(function () { rpgToast && rpgToast.classList.remove('show'); }, 3200); }
+  function rpgToastMsg(t) { chat15(t); if (!rpgToast) return; rpgToast.textContent = t; rpgToast.classList.add('show'); clearTimeout(rpgToast._t); rpgToast._t = setTimeout(function () { rpgToast && rpgToast.classList.remove('show'); }, 3200); }
   function questProg(q) {
     var st = RPG.quests[q.id]; if (!st) return 0;
     if (q.kind === 'moon') return st.moon ? 1 : 0;
@@ -905,10 +912,263 @@
     rpgSave(); renderRpg();
   }
 
+
+  /* ---------- BQ3D-15: login screen, persistent shared worlds, chat ---------- */
+  var WORLDS15 = [
+    { id: 'zion', name: 'Zion', av: '🦊', grade: 'grade3' },
+    { id: 'joziah', name: 'Joziah', av: '🐼', grade: 'grade2' },
+    { id: 'zachariah', name: 'Zachariah', av: '🦄', grade: 'prek' },
+    { id: 'dad', name: 'Dad', av: '🦅', grade: 'adult', adult: true }
+  ];
+  var SDX15 = 0, SDZ15 = 0, probeStop15 = null, pinch15 = {}, pinchD15 = 0, pinchUsed15 = false;
+  function lsGet15(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  function world15(id) { return WORLDS15.filter(function (w) { return w.id === id; })[0] || null; }
+  function worldKey15(id) { return 'kidsLearningLab_bq3d_world_v1_' + id; }
+  function peerId15(id) { return 'bq3d-coray-world-' + id; }
+  function prefix15() { var k = String((opts && opts.baseSaveKey) || (opts && opts.saveKey) || 'guest_0'); return k.replace(/_\d+$/, ''); }
+  function playerIndex15(p) {
+    if (p && p.saveKey) { var i = WORLDS15.filter(function (w) { return playerSave15(WORLDS15.indexOf(w)) === p.saveKey; })[0]; if (i) return WORLDS15.indexOf(i); }
+    return -1;
+  }
+  function playerSave15(i) {
+    var w = WORLDS15[i], list = opts.profiles15;
+    if (Array.isArray(list)) {
+      for (var j = 0; j < list.length; j++) if (String(list[j].name || '').toLowerCase() === w.id) return prefix15() + '_' + j;
+    }
+    return prefix15() + '_' + i;
+  }
+  function currentPlayer15() {
+    for (var i = 0; i < 4; i++) if (playerSave15(i) === opts.saveKey) return i;
+    for (var j = 0; j < 4; j++) if (WORLDS15[j].name.toLowerCase() === String(opts.playerName || '').toLowerCase()) return j;
+    return 0;
+  }
+  function seed15(id) {
+    var h = 2166136261; for (var i = 0; i < id.length; i++) { h ^= id.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0) % 100000 + 1000;
+  }
+  function migrate15() {
+    try {
+      for (var i = 0; i < 4; i++) {
+        var w = WORLDS15[i], key = worldKey15(w.id);
+        if (localStorage.getItem(key) != null) continue;
+        var m = {}, src = ['kidsLearningLab_bq3d_v3_' + playerSave15(i)];
+        if (prefix15() !== 'guest') src.push('kidsLearningLab_bq3d_v3_guest_' + i);
+        for (var s = src.length - 1; s >= 0; s--) {
+          var old = lsGet15(src[s]);
+          if (old && old.v === 3 && Array.isArray(old.e)) for (var j = 0; j + 3 < old.e.length; j += 4) {
+            m[old.e[j] + ',' + old.e[j + 1] + ',' + old.e[j + 2]] = [+old.e[j], +old.e[j + 1], +old.e[j + 2], +old.e[j + 3], 1];
+          }
+        }
+        var out = []; Object.keys(m).forEach(function (k) { out.push.apply(out, m[k]); });
+        localStorage.setItem(key, JSON.stringify({ v: 1, migrated: 1, e: out }));
+      }
+    } catch (e) {}
+  }
+  function wins15(tsA, idA, tsB, idB) { return tsB > tsA || (tsB === tsA && idB > idA); }
+  function merge15(edits, times, list) {
+    var changed = [];
+    if (!Array.isArray(list)) return changed;
+    for (var i = 0; i + 4 < list.length; i += 5) {
+      var x = Number(list[i]), y = Number(list[i + 1]), z = Number(list[i + 2]), id = Number(list[i + 3]), ts = Number(list[i + 4]);
+      if (![x, y, z, id, ts].every(Number.isFinite) || y < 0 || y >= SY || id < 0 || id > 33) continue;
+      x = Math.floor(x); y = Math.floor(y); z = Math.floor(z); id = id | 0;
+      var k = x + ',' + y + ',' + z;
+      if (!Object.prototype.hasOwnProperty.call(edits, k) || wins15(times[k] || 0, edits[k], ts, id)) {
+        edits[k] = id; times[k] = ts; changed.push(k);
+      }
+    }
+    return changed;
+  }
+  function timed15() {
+    var out = [];
+    for (var k in G.edits) { var p = k.split(','); out.push(+p[0], +p[1], +p[2], G.edits[k], (G.times && G.times[k]) || 1); }
+    return out;
+  }
+  function saveWorld15(g) {
+    g = g || G;
+    if (!g || !g.world15) return;
+    try {
+      var out = [];
+      for (var k in g.edits) { var p = k.split(','); out.push(+p[0], +p[1], +p[2], g.edits[k], (g.times && g.times[k]) || 1); }
+      localStorage.setItem(worldKey15(g.world15), JSON.stringify({ v: 1, migrated: 1, e: out }));
+      g.worldDirty15 = false;
+    } catch (e) {}
+  }
+  function queueWorldSave15() {
+    var g = G; if (!g || !g.world15) return;
+    g.worldDirty15 = true;
+    if (g.saveQueued15) return;
+    g.saveQueued15 = true;
+    Promise.resolve().then(function () { g.saveQueued15 = false; if (g.worldDirty15) saveWorld15(g); });
+  }
+  function applyWorld15(l) {
+    if (!G || !G.world15 || !Array.isArray(l)) return [];
+    var changed = merge15(G.edits, G.times, l), dirty = {};
+    changed.forEach(function (k) {
+      var p = k.split(','), x = +p[0], y = +p[1], z = +p[2], id = G.edits[k];
+      var cx = cdiv(x), cz = cdiv(z), ck = ckey(cx, cz), c = G.cmap.get(ck);
+      if (!c) return;
+      c.data[lidx(x - cx * CS, y, z - cz * CS)] = id;
+      if (id !== AIR && y > (c.maxY || 0)) c.maxY = y;
+      else if (id === AIR && y === c.maxY) { c12Max(c.data); c.maxY = c12Max.v; }
+      dirty[ck] = 1;
+      if (x - cx * CS === 0) dirty[ckey(cx - 1, cz)] = 1;
+      if (x - cx * CS === CS - 1) dirty[ckey(cx + 1, cz)] = 1;
+      if (z - cz * CS === 0) dirty[ckey(cx, cz - 1)] = 1;
+      if (z - cz * CS === CS - 1) dirty[ckey(cx, cz + 1)] = 1;
+    });
+    Object.keys(dirty).forEach(function (ck) { if (G.chunks[ck]) { var p = ck.split(','); buildChunk(+p[0], +p[1]); } });
+    if (changed.length) saveWorld15();
+    return changed;
+  }
+  var syncNo15 = 0;
+  function sendWorld15(conn) {
+    if (!G || !G.world15 || !conn) return;
+    var e = timed15(), chunks = [];
+    for (var i = 0; i < e.length; i += 800) chunks.push(e.slice(i, i + 800));
+    if (!chunks.length) chunks.push([]);
+    var round = (++syncNo15) + '-' + Date.now();
+    chunks.forEach(function (c, i) { sendC(conn, { t: G && MP && MP.role === 'client' ? 'wq' : 'ws', w: G.world15, l: c, r: round, i: i, n: chunks.length }); });
+  }
+  function recvWorld15(conn, d) {
+    if (!G || !MP || !G.world15 || d.w !== G.world15 || !Array.isArray(d.l)) return;
+    applyWorld15(d.l);
+    if (MP.role === 'host' && d.t === 'wq') {
+      var q = conn && conn._bqId != null ? MP.players[conn._bqId] : null;
+      if (!q) return;
+      if (d.l.length) mpBroadcast({ t: 'ws', w: G.world15, l: d.l }, q);
+      if (!q.sync15 || q.sync15.r !== d.r) q.sync15 = { r: d.r, got: {}, count: 0 };
+      var s = q.sync15;
+      if (!s.got[d.i]) { s.got[d.i] = 1; s.count++; }
+      if (s.count >= (d.n || 1) && !s.sent) {
+        s.sent = true;
+        Object.keys(MP.players).forEach(function (k) { sendWorld15(MP.players[k].conn); });
+      }
+      saveWorld15();
+    }
+  }
+  function chat15(text) {
+    if (!UI || !UI.chat15) return;
+    var row = el('div', 'b3-chat-row'); row.textContent = text;
+    UI.chat15.appendChild(row);
+    while (UI.chat15.children.length > 5) UI.chat15.removeChild(UI.chat15.firstChild);
+  }
+  function worldUI15() {
+    if (!G || !G.world15 || !UI) return;
+    var w = world15(G.world15);
+    UI.world15 = el('span', 'b3-worldname'); UI.world15.textContent = w.name + "'s World";
+    UI.pill.insertBefore(UI.world15, UI.pill.firstChild);
+    var sw = el('button', 'b3-icon b3-switchworld', '🌍 Switch World'); sw.type = 'button';
+    UI.gear.insertBefore(sw, UI.gearWhere ? UI.gearWhere.nextSibling : UI.gear.firstChild);
+    sw.addEventListener('click', function () {
+      var o = Object.assign({}, opts); delete o._play15; o._worldStep15 = true;
+      start(o);
+    });
+    UI.chat15 = el('div', 'b3-chat'); UI.root.appendChild(UI.chat15);
+    chat15('👋 ' + myName() + ' logged in to ' + w.name + "'s World.");
+  }
+  function zoom15(delta) {
+    if (!G) return;
+    G.zoom15 = Math.max(3, Math.min(14, (G.zoom15 || 7) + delta));
+  }
+  function pinchDist15() {
+    var a = Object.keys(pinch15).map(function (k) { return pinch15[k]; });
+    return a.length >= 2 ? Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) : 0;
+  }
+  function stopProbe15() { if (probeStop15) { var f = probeStop15; probeStop15 = null; try { f(); } catch (e) {} } }
+  function showLogin15(root) {
+    migrate15();
+    var pi = currentPlayer15(), counts = {}, closed = false;
+    WORLDS15.forEach(function (w) { counts[w.id] = '?'; });
+    function last15(i) { var v = null; try { v = localStorage.getItem('kidsLearningLab_bq3d_lastworld_v1_' + playerSave15(i)); } catch (e) {} return world15(v) ? v : null; }
+    var wi = last15(pi) || WORLDS15[pi].id;
+    var step = opts._worldStep15 || last15(pi) ? 2 : 1;
+    var box = el('div', 'b3-login'); root.innerHTML = ''; root.appendChild(box);
+    function render() {
+      var last = last15(pi);
+      var h = '<div class="b3-login-card"><div class="b3-logo"><span>🧊</span> Block Quest</div>';
+      h += '<div class="b3-login-grid"><section><h3>1. Who is playing?</h3><div class="b3-login-players">';
+      WORLDS15.forEach(function (w, i) {
+        h += '<button type="button" data-player15="' + i + '" class="' + (i === pi ? 'on' : '') + '" aria-pressed="' + (i === pi) + '"><span>' + w.av + '</span>' + w.name + '</button>';
+      });
+      h += '</div></section><section><h3>2. Choose a world</h3><div class="b3-login-worlds">';
+      WORLDS15.forEach(function (w) {
+        var c = counts[w.id], label = typeof c === 'number' ? (c > 0 ? c + ' playing' : 'Empty') : '?';
+        h += '<button type="button" data-world15="' + w.id + '" class="b3-world-row ' + (wi === w.id ? 'on' : '') + '" aria-pressed="' + (wi === w.id) + '"><span>🌍 ' + w.name + "'s World" + (last === w.id ? ' <small>★ last</small>' : '') + '</span><b data-count15="' + w.id + '">' + label + '</b></button>';
+      });
+      h += '</div></section></div><div class="b3-login-actions"><button type="button" data-login-home15>🏠 Home</button><button type="button" class="b3-login-play" data-play15>▶ Play ' + world15(wi).name + "'s World</button></div></div>";
+      box.innerHTML = h;
+    }
+    render();
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || closed) return;
+      if (b.hasAttribute('data-player15')) {
+        pi = +b.getAttribute('data-player15'); wi = last15(pi) || WORLDS15[pi].id; render();
+      } else if (b.hasAttribute('data-world15')) {
+        wi = b.getAttribute('data-world15'); render();
+      } else if (b.hasAttribute('data-login-home15')) {
+        stopProbe15(); playingClass(false); root.innerHTML = ''; if (opts.onExit) opts.onExit();
+      } else if (b.hasAttribute('data-play15')) {
+        closed = true; stopProbe15();
+        var p = WORLDS15[pi], w = world15(wi), o = Object.assign({}, opts);
+        o.baseSaveKey = opts.baseSaveKey || opts.saveKey || 'guest_0';
+        o.saveKey = playerSave15(pi); o.playerName = p.name; o.grade = p.grade; o.adult = !!p.adult;
+        if (Array.isArray(opts.profiles15)) {
+          var idx = +o.saveKey.split('_').pop(), pr = opts.profiles15[idx];
+          if (pr) { o.grade = pr.grade || p.grade; o.adult = !!pr.adult; }
+        }
+        try { localStorage.setItem('kidsLearningLab_bq3d_lastworld_v1_' + o.saveKey, w.id); } catch (err) {}
+        if (opts.onPlayer15) { try { opts.onPlayer15(+o.saveKey.split('_').pop()); } catch (err) {} }
+        o._play15 = w.id; delete o._worldStep15;
+        start(o);
+      }
+    });
+    if (famSoloParam()) return;
+    var peer = null, conns = [], timer = null;
+    function end() {
+      closeDone = true;
+      clearTimeout(timer);
+      conns.forEach(function (c) { try { c.close(); } catch (e) {} });
+      conns = [];
+      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+    }
+    var closeDone = false;
+    function cleanup() { closed && 0; end(); }
+    probeStop15 = cleanup;
+    function setCount(id, v) {
+      counts[id] = v;
+      var b = box.querySelector('[data-count15="' + id + '"]');
+      if (b) b.textContent = typeof v === 'number' ? (v > 0 ? v + ' playing' : 'Empty') : '?';
+    }
+    loadPeerLib().then(function () {
+      if (closed || closeDone || probeStop15 !== cleanup) return;
+      try { peer = new Peer(peerOpts()); } catch (e) { return; }
+      peer.on('open', function () {
+        if (closed || closeDone || !peer) return;
+        WORLDS15.forEach(function (w) {
+          try {
+            var c = peer.connect(peerId15(w.id), { reliable: true, serialization: 'json' });
+            conns.push(c);
+            c.on('open', function () { try { c.send({ t: 'probe' }); } catch (e) {} });
+            c.on('data', function (d) { if (d && d.t === 'count') { setCount(w.id, Math.max(0, d.n | 0)); try { c.close(); } catch (e) {} } });
+            c.on('error', function () {});
+          } catch (e) {}
+        });
+      });
+      peer.on('error', function (err) {
+        if (!err || err.type !== 'peer-unavailable') return;
+        var msg = String(err.message || '');
+        WORLDS15.forEach(function (w) { if (msg.indexOf(peerId15(w.id)) >= 0) setCount(w.id, 0); });
+      });
+      timer = setTimeout(function () { if (probeStop15 === cleanup) { probeStop15 = null; end(); } }, 6000);
+    }).catch(function () {});
+  }
+
+
   /* ---------- UI ---------- */
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   var noteT = null;
-  function notify(text) { if (!UI) return; UI.note.textContent = text; UI.note.classList.add('show'); clearTimeout(noteT); noteT = setTimeout(function () { UI.note.classList.remove('show'); }, 2200); }
+  function notify(text) { if (!UI) return; chat15(text); UI.note.textContent = text; UI.note.classList.add('show'); clearTimeout(noteT); noteT = setTimeout(function () { UI.note.classList.remove('show'); }, 2200); }
   function buildUI(root) {
     root.innerHTML = '';
     UI = { root: root };
@@ -1058,7 +1318,7 @@
     });
     UI.menu.addEventListener('click', function (e) {
       if (e.target.closest('[data-resume]') || e.target === UI.menu) { toggleMenu(false); return; }
-      if (e.target.closest('[data-reset]')) { try { localStorage.removeItem(saveKey()); } catch (err) {} toggleMenu(false); start(opts); return; }
+      if (e.target.closest('[data-reset]')) { if (G && G.world15) { G.edits = {}; G.times = {}; saveWorld15(); } else { try { localStorage.removeItem(saveKey()); } catch (err) {} } toggleMenu(false); start(opts); return; }
       if (e.target.closest('[data-home]')) exitGame();
     });
     renderHotbar();
@@ -1123,7 +1383,11 @@
       if (e.pointerType === 'touch' || touch) {
         if (e.clientX - r.left < r.width * 0.42 && e.clientY - r.top > r.height * 0.35 && stick.id == null) {
           stick.id = e.pointerId; snapStick(e, r); moveStick(e);
-        } else if (look.id == null) { look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.sx = e.clientX; look.sy = e.clientY; look.t = performance.now(); look.moved = 0; look.right = e.clientX - r.left >= r.width * 0.42; }
+        } else if (look.id == null) { if (e.pointerType === 'touch') { pinch15 = {}; pinchUsed15 = false; pinch15[e.pointerId] = { x: e.clientX, y: e.clientY }; } look.id = e.pointerId; look.x = e.clientX; look.y = e.clientY; look.sx = e.clientX; look.sy = e.clientY; look.t = performance.now(); look.moved = 0; look.right = e.clientX - r.left >= r.width * 0.42; }
+        else if (e.pointerType === 'touch' && G.third && Object.keys(pinch15).length === 1) {
+          pinch15[e.pointerId] = { x: e.clientX, y: e.clientY }; pinchD15 = pinchDist15(); pinchUsed15 = true;
+          try { e.preventDefault(); } catch (err) {}
+        }
       } else {
         if (document.pointerLockElement !== cv && !drag) { try { var pr = cv.requestPointerLock && cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (err) {} }
         drag = { x: e.clientX, y: e.clientY, moved: 0, btn: e.button };
@@ -1140,7 +1404,7 @@
       if (!G || G.paused || document.pointerLockElement !== cv) return;
       if (e.button === 0) breakBlock(); else if (e.button === 2) placeBlock();
     });
-    cv.addEventListener('wheel', function (e) { if (!G || G.paused) return; e.preventDefault(); G.sel = (G.sel + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length; renderHotbar(); showSlotLabel(); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { if (!G || G.paused) return; e.preventDefault(); if (G.third && !e.shiftKey) { zoom15(e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0); return; } G.sel = (G.sel + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length; renderHotbar(); showSlotLabel(); }, { passive: false });
     UI.hotbar.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-slot]'); if (b && G) { G.sel = +b.getAttribute('data-slot'); renderHotbar(); showSlotLabel(); } });
   }
   function turn(dx, dy) { var p = G.player; p.yaw -= dx * 0.0032; p.pitch -= dy * 0.0032; p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch)); }
@@ -1172,6 +1436,16 @@
   function onPointerMove(e) {
     if (!G) return;
     if (e.pointerId === stick.id) { moveStick(e); return; }
+    if (pinch15[e.pointerId]) {
+      pinch15[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (Object.keys(pinch15).length >= 2) {
+        var pd = pinchDist15();
+        if (pinchD15 > 0 && pd > 0) zoom15((pinchD15 - pd) * 0.035);
+        pinchD15 = pd;
+        if (e.pointerId === look.id) { look.x = e.clientX; look.y = e.clientY; }
+        return;
+      }
+    }
     if (e.pointerId === look.id) { turn(e.clientX - look.x, e.clientY - look.y); look.moved = (look.moved || 0) + Math.abs(e.clientX - look.x) + Math.abs(e.clientY - look.y); look.x = e.clientX; look.y = e.clientY; return; }
     if (drag && G && !G.paused && document.pointerLockElement !== renderer.domElement) {
       var dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; turn(dx, dy);
@@ -1179,6 +1453,15 @@
   }
   function onPointerUp(e) {
     if (e.pointerId === stick.id) resetStick();
+    if (pinch15[e.pointerId]) {
+      delete pinch15[e.pointerId];
+      var rest = Object.keys(pinch15);
+      if (rest.length === 1) {
+        var rid = +rest[0]; look.id = rid; look.x = pinch15[rid].x; look.y = pinch15[rid].y;
+        pinchD15 = 0;
+        if (!drag || e.pointerType === 'touch') return;
+      } else { pinchD15 = 0; pinchUsed15 = false; }
+    }
     if (e.pointerId === look.id) { look.id = null; }
     if (drag) {
       if (G && !G.paused && document.pointerLockElement !== renderer.domElement && drag.moved < 6 && e.target === renderer.domElement) { if (drag.btn === 2) placeBlock(); else breakBlock(); }
@@ -1714,11 +1997,13 @@
     var hx = p.x, hy = p.y + EYE, hz = p.z;
     if (!G.third) { camera.position.set(hx, hy, hz); G.camDist = 0; return; }
     var d = lookVec();
-    var back = G.tank ? 6.5 : 4.5, up = G.tank ? 1.6 : 1.4, side = G.tank ? 0 : 0.45;
-    // right vector (horizontal)
-    var rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
-    var ax = hx + rx * side, ay = hy + (G.tank ? 0 : 0.2), az = hz + rz * side;
-    var tx = ax - d[0] * back, ty = ay - d[1] * back + up, tz = az - d[2] * back;
+    var zoom = Math.max(3, Math.min(14, G.zoom15 || 7));
+    var elev = Math.max(-1.35, Math.min(1.4, 0.46 - (p.pitch + 0.08)));
+    var up = 1, side = 0;
+    var ax = hx, ay = p.y + 1.65, az = hz;
+    var tx = ax + Math.sin(p.yaw) * Math.cos(elev) * zoom;
+    var ty = ay + Math.sin(elev) * zoom;
+    var tz = az + Math.cos(p.yaw) * Math.cos(elev) * zoom;
     // ray-step from shoulder anchor toward desired camera position
     var vx = tx - ax, vy = ty - ay, vz = tz - az, len = Math.hypot(vx, vy, vz) || 1;
     var allowed = len, steps = Math.ceil(len / 0.1);
@@ -1914,6 +2199,13 @@
 
   /* remote edits */
   function noteEdit(x, y, z, id) {
+    if (G && G.world15 && !netApplying) {
+      var k = x + ',' + y + ',' + z;
+      G.times[k] = Math.max(Date.now(), (G.times[k] || 0) + 1);
+      queueWorldSave15();
+      if (MP) netOut.push(x, y, z, id, G.times[k]);
+      return;
+    }
     if (netApplying || !MP) return;
     netOut.push(x, y, z, id);
   }
@@ -1922,6 +2214,11 @@
     var list = netOut; netOut = [];
     for (var k = 0; k < list.length; k += 800) {
       var chunk = list.slice(k, k + 800);
+      if (G && G.world15) {
+        var msg15 = { t: 'ws', w: G.world15, l: chunk };
+        if (MP.role === 'host') mpBroadcast(msg15); else mpSend(msg15);
+        continue;
+      }
       if (MP.role === 'host') mpBroadcast({ t: 'e', l: chunk });
       else mpSend({ t: 'e', l: chunk });
     }
@@ -2038,7 +2335,7 @@
       peer.on('open', function () {
         if (over || !alive()) { if (!over) { over = true; cleanup(); } return; }
         conn = peer.connect(targetId, { reliable: false, serialization: 'json' });
-        conn.on('open', function () { sendC(conn, { t: 'hi', n: myName(), a: myAv() }); });
+        conn.on('open', function () { sendC(conn, { t: 'hi', n: myName(), a: myAv(), w: G && G.world15 }); });
         conn.on('data', function (d) {
           if (!d || typeof d !== 'object' || (over && !done)) return;
           if (done) { if (MP && MP.conn === conn) mpClientRecv(d); return; }
@@ -2092,25 +2389,38 @@
   function mpHostRecv(conn, d) {
     if (!MP || MP.role !== 'host' || !G || !d || typeof d !== 'object') return;
     var q = conn._bqId != null ? MP.players[conn._bqId] : null;
+    if (d.t === 'probe') { sendC(conn, { t: 'count', n: mpCount() }); return; }
     if (d.t === 'hi') {
       if (q) return;
+      if (G.world15 && d.w !== G.world15) { try { conn.close(); } catch (e) {} return; }
       if (mpCount() >= 4) { sendC(conn, { t: 'full' }); return; }
       var id = 1; while (MP.players[id]) id++;
       conn._bqId = id;
       q = MP.players[id] = { id: id, name: String(d.n || 'Friend').slice(0, 16), av: String(d.a || '').slice(0, 4), conn: conn, has: false, x: 0, y: 0, z: 0, yaw: 0, fly: false, tank: false, moving: false };
       sendC(conn, { t: 'w', you: id, host: myName(), night: G.nightLock || 0, dayT: G.dayT, hp: [G.player.x, G.player.y, G.player.z], tl: MP.team ? MP.team.left : TEAM_TIME, qb: MP.team && MP.team.quiz ? 1 : 0 });
-      var e = worldEditList();
-      for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
+      if (!G.world15) {
+        var e = worldEditList();
+        for (var k = 0; k < e.length; k += 800) sendC(conn, { t: 'e', l: e.slice(k, k + 800) });
+      }
       sendC(conn, { t: 'r' });
       mpBroadcast({ t: 'ro', l: rosterRows() });
-      notify('👋 ' + q.name + ' joined the 3D Family World!');
+      notify('👋 ' + q.name + ' logged in.');
+      mpBroadcast({ t: 'login15', n: q.name }, q);
       updateMpHud();
       return;
     }
     if (!q) return;
     q.seen = performance.now();
+    if (d.t === 'wq') { recvWorld15(conn, d); return; }
+    if (d.t === 'ws') {
+      if (G.world15 && d.w === G.world15 && Array.isArray(d.l)) {
+        applyWorld15(d.l);
+        mpBroadcast({ t: 'ws', w: G.world15, l: d.l }, q);
+      }
+      return;
+    }
     if (d.t === 'p' && Array.isArray(d.r)) setRemoteRow(q, d.r);
-    else if (d.t === 'e' && Array.isArray(d.l)) { applyEdits(d.l); mpBroadcast({ t: 'e', l: d.l }, q); }
+    else if (d.t === 'e' && Array.isArray(d.l)) { if (!G.world15) { applyEdits(d.l); mpBroadcast({ t: 'e', l: d.l }, q); } }
     else if (d.t === 'hit') {
       var m = findMob(d.id | 0);
       if (m) { var before = m.hp; hitMob(m, Math.max(1, Math.min(15, d.d | 0)), true); if (m.zombie) m.mine = false; }
@@ -2157,12 +2467,20 @@
     famConnecting = false;
     conn.on('close', function () { if (MP && MP.conn === conn) mpClientLost(); });
     updateMpHud();
+    if (G.world15) {
+      sendWorld15(conn);
+      [2500, 8000].forEach(function (ms) { setTimeout(function () {
+        if (MP && MP.role === 'client' && MP.conn === conn && G && G.world15) sendWorld15(conn);
+      }, ms); });
+    }
   }
   function mpClientRecv(d) {
     if (!MP || MP.role !== 'client' || !G || !d) return;
     MP.lastHost = performance.now();
-    if (d.t === 'e') applyEdits(d.l);
-    else if (d.t === 'r') { notify('👨‍👩‍👧‍👦 Joined 3D Family World!'); updateMpHud(); }
+    if (d.t === 'ws' || d.t === 'wq') recvWorld15(MP.conn, d);
+    else if (d.t === 'login15') notify('👋 ' + String(d.n || 'Friend').slice(0, 16) + ' logged in.');
+    else if (d.t === 'e') { if (!G.world15) applyEdits(d.l); }
+    else if (d.t === 'r') { notify(G.world15 ? '👨‍👩‍👧‍👦 Joined ' + world15(G.world15).name + "'s World!" : '👨‍👩‍👧‍👦 Joined 3D Family World!'); updateMpHud(); }
     else if (d.t === 'ro' && Array.isArray(d.l)) {
       var keep = {};
       d.l.forEach(function (r) {
@@ -2675,7 +2993,7 @@
   function ckey(cx, cz) { return cx + ',' + cz; }
   function cdiv(v) { return Math.floor(v / CS); }
   function lidx(lx, y, lz) { return (y * CS + lz) * CS + lx; }
-  function h2(x, z, s) { return hash(x + WORLD_SEED * 0.013, z - WORLD_SEED * 0.007, s + (WORLD_SEED % 97)); }
+  function h2(x, z, s) { return hash(x + WORLD_SEED * 0.013 + SDX15, z - WORLD_SEED * 0.007 + SDZ15, s + (WORLD_SEED % 97)); }
   function n2(x, z, s) {
     var xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
     var u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
@@ -3473,22 +3791,34 @@
   function onVis() { if (document.hidden) saveNow(); else if (G) setTimeout(mpHealthCheck, 300); }
   function onLeave() { saveNow(); }
   function start(o) {
-    opts = o || {};
-    var root = document.getElementById('blocks3d-stage'); if (!root) return;
+    var root = document.getElementById('blocks3d-stage');
+    if (!root) { opts = o || {}; return; }
     stop();
+    opts = o || {};
     playingClass(true);
     touch = ('ontouchstart' in global) || (navigator.maxTouchPoints > 0) || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
     root.innerHTML = '<div class="b3-fallback"><div style="font-size:3rem">🧊</div><p>Loading Block Quest 3D…</p></div>';
     var token = {}; start.token = token;
+    if (!world15(opts._play15)) { showLogin15(root); return; }
+    var wid = opts._play15;
+    FAMILY3D_ID = peerId15(wid);
+    WORLD_SEED = seed15(wid);
+    SDX15 = (WORLD_SEED % 997) + 37;
+    SDZ15 = (Math.floor(WORLD_SEED / 7) % 991) + 53;
+    TOWN.y = 0; caveSystems.cache = null; caveSystems.cells = {};
+    sharedCarry = null; netOut = []; teamQ = null; teamView = { list: [] };
     loadThree().then(function () {
       if (start.token !== token) return;
       G = { cmap: new Map(), edits: {}, chunks: {}, parts: [], fuses: [], inv: {}, sel: 1, paused: false, shake: 0, btnUp: false, btnDown: false, rewards: 0, bolts: [], rockets: [], pops: [], third: true, tank: false, kingRespawn: 0, recoil: 0, zombies: [], hp: 10, invuln: 0, regenT: 0 };
       var sv = loadSave(), sp = spawnPoint();
-      if (sv && sv.v === 3 && Array.isArray(sv.e)) for (var i = 0; i + 3 < sv.e.length; i += 4) { G.edits[sv.e[i] + ',' + sv.e[i + 1] + ',' + sv.e[i + 2]] = sv.e[i + 3]; }
+      var wd = lsGet15(worldKey15(wid)) || { e: [] };
+      G.world15 = wid; G.times = {}; G.zoom15 = 7;
+      merge15(G.edits, G.times, wd.e || []);
+      if (false && sv && sv.v === 3 && Array.isArray(sv.e)) for (var i = 0; i + 3 < sv.e.length; i += 4) { G.edits[sv.e[i] + ',' + sv.e[i + 1] + ',' + sv.e[i + 2]] = sv.e[i + 3]; }
       G.player = { x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: -0.08, fly: false, onGround: false };
       if (sv && sv.v === 2 && Array.isArray(sv.p)) { var q = sv.p; G.player.x = q[0]; G.player.y = q[1]; G.player.z = q[2]; G.player.yaw = q[3] || 0; G.player.pitch = q[4] || 0; G.inv = sv.inv || {}; G.sel = sv.sel | 0; }
       buildUI(root);
-      rpgLoad(); rpgPanel = rpgTalkBtn = rpgBtn = rpgToast = null; rpgNpcs = []; ensureRpgUI();
+      rpgLoad(); worldUI15(); rpgPanel = rpgTalkBtn = rpgBtn = rpgToast = null; rpgNpcs = []; ensureRpgUI();
       root.classList.toggle('b3-touch', !!touch);
       try { renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' }); }
       catch (e) { fallback(root, 'This browser could not start 3D graphics (WebGL). Try Block Quest 2D!'); return; }
@@ -3514,6 +3844,8 @@
     }).catch(function () { if (start.token === token) fallback(root, 'Couldn’t load the 3D engine. Check the internet and try again.'); });
   }
   function stop() {
+    stopProbe15();
+    pinch15 = {}; pinchD15 = 0; pinchUsed15 = false;
     mpShutdown();
     start.token = null;
     if (G) saveNow();
@@ -3570,6 +3902,12 @@
       zombies: function () { return G.zombies || []; },
       spawnZombie: function (x, y, z) { var zb = mkZombie(x, y, z); G.zombies.push(zb); return zb.nid; },
       setNight: function () { G.nightLock = 2; },
+      world15: function () { return { world: G.world15, seed: WORLD_SEED, peer: FAMILY3D_ID, player: opts.playerName, saveKey: opts.saveKey, zoom: G.zoom15, inv: G.inv, yaw: G.player.yaw, pitch: G.player.pitch }; },
+      merge15: function (a, b) {
+        var e = {}, t = {}; merge15(e, t, a); merge15(e, t, b); return { edits: e, times: t };
+      },
+      recv15: function (l) { return applyWorld15(l); },
+      turn15: function (dx, dy) { turn(dx, dy); updateCameraView(1); },
       break14: function () { breakBlock(); },
 rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
       warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },

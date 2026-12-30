@@ -2238,6 +2238,12 @@
     if (!window.Blocks3D) return;
     const kid = (state.profiles && state.profiles[state.activeProfile | 0]) || {};
     Blocks3D.start({
+      profiles15: (state.profiles || []).map(pr => ({ name: pr.name, grade: pr.grade, adult: !!pr.adult })),
+      onPlayer15: (i) => {
+        if (state.profiles && state.profiles[i] && (state.activeProfile | 0) !== i) {
+          state.activeProfile = i; persist(); updateChrome(); refreshHubStats();
+        }
+      },
       saveKey: blocksSaveKey(),
       playerName: kid.name || 'Player',
       grade: kidGrade(),
