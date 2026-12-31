@@ -605,6 +605,10 @@
     else if (sel === BOW) { ic = '🏹'; tx = 'Shoot'; }
     else if (sel === SWORD || sel === BSWORD) { ic = '⚔️'; tx = 'Attack'; }
     else if (sel === WAND || sel === ROCKET) { ic = sel === WAND ? '⚡' : '🚀'; tx = 'Fire'; }
+    else if (sel === AXE21) { ic = '🪓'; tx = 'Chop'; }
+    else if (sel === PICK21) { ic = '⛏️'; tx = 'Remove'; }
+    else if (sel === FOOD) { ic = '🍞'; tx = 'Eat'; }
+    else if (tabOf21(sel).id === 'blocks') { ic = '🧱'; tx = 'Build'; }
     var key = ic + tx;
     if (b.dataset.k !== key) { b.dataset.k = key; b.innerHTML = ic + '<span>' + tx + '</span>'; }
     var pb = UI.btns.querySelector('.b3-place');
@@ -612,9 +616,11 @@
     UI.btns.classList.toggle('tank', !!G.tank);
   }
 
+  function foeInFront21Safe() { return foeInFront19(); }
   function breakBlock() {
     if (!G || G.paused) return;
     if (G.tank) { fireShell(); return; }
+    if (HOTBAR[G.sel] === FOOD || tabOf21(HOTBAR[G.sel]).id === 'blocks') { placeBlock(); return; }
     var sel = HOTBAR[G.sel];
     if (sel === WAND) { fireWand(); return; }
     if (sel === ROCKET) { fireRocket(); return; }
@@ -645,6 +651,7 @@
     if (HOTBAR[G.sel] === FOOD) { if (G.inv[FOOD] > 0) { G.inv[FOOD]--; G.hp = Math.min(maxHp(), G.hp + 3); renderHotbar(); snd('good'); notify('🍞 Yum! +3 ❤️'); } else notify('No bread. Buy some at the General Store!'); return; }
     if (G.tank) { fireShell(); return; }
     var id = HOTBAR[G.sel];
+    if (id === SWORD || id === BSWORD || id === BOW || id === AXE21 || id === PICK21) return;
     if (id === WAND) { fireWand(); return; }
     if (id === ROCKET) { fireRocket(); return; }
     var t = raycast(6); if (!t) return;
@@ -847,6 +854,7 @@
     var vil = villagerNear18();
     if (vil && (!best || Math.hypot(vil.x - p.x, vil.z - p.z) < bd)) rpgNear = { id: 'villager', vil: vil };
     var n19 = near19(); if (n19) rpgNear = n19;
+    if (nearCamp21()) rpgNear = { id: 'camp21' };
     if (rpgTalkBtn) rpgTalkBtn.classList.toggle('show', !!rpgNear && !G.paused);
     var m = SPAWN_PLANETS[0];
     if (Math.hypot(p.x - m.x, p.y - m.y, p.z - m.z) < m.r + 6) {
@@ -861,7 +869,7 @@
     rpgBtn = el('button', 'b3-icon b3-rpgbtn', '📜'); rpgBtn.type = 'button'; rpgBtn.title = 'Skills & Backpack'; UI.root.appendChild(rpgBtn);
     rpgBtn.addEventListener('click', function () { openRpg('skills'); });
     rpgTalkBtn = el('button', 'b3-talk', '💬 Talk'); rpgTalkBtn.type = 'button'; UI.root.appendChild(rpgTalkBtn);
-    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } });
+    rpgTalkBtn.addEventListener('click', function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'camp21') openCamp21(); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } });
     rpgToast = el('div', 'b3-rpgtoast'); UI.root.appendChild(rpgToast);
     rpgPanel = el('div', 'b3-rpg'); UI.root.appendChild(rpgPanel);
     rpgPanel.addEventListener('click', rpgClick);
@@ -908,6 +916,8 @@
     h += '</div>'; rpgPanel.innerHTML = h;
   }
   function rpgClick(e) {
+    var cb21 = e.target.closest('[data-camp21]');
+    if (cb21) { closeRpg(); controlWaves21(cb21.getAttribute('data-camp21')); return; }
     var b = e.target.closest('[data-rx]'); if (!b) return;
     var a = b.getAttribute('data-rx'), id = +b.getAttribute('data-id'), q;
     if (a === 'close') { closeRpg(); return; }
@@ -1227,7 +1237,7 @@
       if (v === undefined) {
         v = null;
         var vx = gx * cell + 30 + Math.floor(vrand18(gx, gz, 1) * 110), vz = gz * cell + 30 + Math.floor(vrand18(gx, gz, 2) * 110);
-        if (Math.hypot(vx - 29, vz + 6) > 110 && Math.hypot(vx - 8, vz - 8) > 110) {
+        if (Math.hypot(vx - 29, vz + 6) > 110 && Math.hypot(vx - 8, vz - 8) > 110 && Math.abs(vz - WZ21) > 28 && Math.hypot(vx - CAMP21.x, vz - CAMP21.z) > 48) {
           var n = 3 + Math.floor(vrand18(gx, gz, 3) * 4), biome = biomeAt(vx, vz), Y = Math.max(heightAt(vx, vz), SEA + 1);
           var spots = [[-12, -12], [7, -12], [-12, 7], [7, 7], [-3, -13], [-3, 8]];
           var houses = spots.slice(0, Math.max(3, Math.min(6, n))).map(function (s) { return { x: vx + s[0], z: vz + s[1], y: Y, door: [vx + s[0] + 2, vz + s[1] + 4], in: [vx + s[0] + 2, vz + s[1] + 2] }; });
@@ -1413,7 +1423,7 @@
   var FORT = { x0: -8, x1: 20, z0: -6, z1: 22, y: 0 };
   var RS19 = null;
   function rs19() {
-    if (!RS19) RS19 = { trees: [], treeT: 0, chop: {}, chopT: 0, chopKey: null, arrows: [], foes: [], wave: 0, phase: 'break', timer: 14, gate: 40, gateMax: 40, hud: null, npcs: [], built: false, syncT: 0, net: null, down: 0, kills: 0 };
+    if (!RS19) RS19 = { trees: [], treeT: 0, chop: {}, chopT: 0, chopKey: null, arrows: [], foes: [], wave: 0, phase: 'idle', timer: 0, gate: 40, gateMax: 40, hud: null, npcs: [], built: false, syncT: 0, net: null, down: 0, kills: 0 };
     return RS19;
   }
   function fortY19() { if (!FORT.y) FORT.y = Math.max(heightAt(8, 8), SEA + 1); return FORT.y; }
@@ -1461,7 +1471,7 @@
     var pd = pondD20(x, z);
     if (pd < 1) h = POND20.water - 0.25 - (1 - pd) * 1.8;
     else if (pd < 1.9) { var pw = (pd - 1) / 0.9; pw = pw * pw * (3 - 2 * pw); h = (POND20.water + 0.12) * (1 - pw) + h * pw; }
-    return h;
+    return z < WZ21 + 7 ? terrain21(x, z, h) : h;
   }
   function groundTop19(x, z) { return Math.floor(groundH19(Math.floor(x) + 0.5, Math.floor(z) + 0.5) - 1 + 1e-6); }
   function groundAt19(x, z) { // feet height at a point, bilinear over block centres
@@ -1492,8 +1502,13 @@
     var kind = null;
     if (bm === 'snow') { if (roll > 0.955) kind = 'pine'; }
     else if (bm === 'forest') { if (h2(x, z, 38) >= 0.35) kind = h2(x, z, 39) < 0.32 ? 'pine' : 'oak'; }
+    if (z < WZ21 && !kind && h2(x, z, 38) >= 0.45) kind = 'oak';
     if (!kind) return null;
     // thin nearby trees so canopies don't swallow each other
+    if (Math.abs(z - WZ21) < 8) return null;
+    if (z < WZ21 + 12 && Math.abs(x - bridgeX21(x)) < 5 && z > WZ21 - 30) return null;
+    if (z < WZ21 + 12 && z > WZ21 && x > bridgeX21(x) - 12 && x < bridgeX21(x) + 5) return null;
+    if (Math.hypot(x - CAMP21.x, z - CAMP21.z) < 23) return null;
     var near = Math.hypot(x - 8, z - 8) < 60;
     if (h2(x, z, 40) < (near ? 0.5 : 0.35)) return null;
     if (x >= FORT.x0 - 4 && x <= FORT.x1 + 4 && z >= FORT.z0 - 4 && z <= FORT.z1 + 4) return null;
@@ -1581,7 +1596,15 @@
     if (pd < 1.12) col = pd < 1 ? [0.42, 0.40, 0.25] : [0.48, 0.43, 0.25];
     else if (h < SEA + 1.3) col = [0.76, 0.68, 0.46];
     else if (slope > 0.55) { var rt = Math.min(1, (slope - 0.55) * 2.5); var rock = dw > 0.5 ? [0.66, 0.52, 0.32] : [0.48, 0.39, 0.26]; col = col.map(function (q, i) { return q * (1 - rt) + rock[i] * rt; }); }
+    if (z < WZ21 - 2) {
+      var ww21 = Math.min(1, (WZ21 - 2 - z) / 8);
+      var dead21 = [0.30 + n * 0.07 + v, 0.29 + n * 0.06 + v, 0.21 + n * 0.04 + v];
+      col = col.map(function (q, i) { return q * (1 - ww21) + dead21[i] * ww21; });
+      if (Math.hypot(x - CAMP21.x, z - CAMP21.z) < 9) col = [0.38 + v, 0.32 + v, 0.23 + v];
+    }
     var path = path20(x, z);
+    if (z <= -7 && z >= CAMP21.z && Math.abs(x - 8.5) < 1.4 && !(z <= FORT.z0 + 1 && z >= FORT.z0 - 1)) path = true;
+    if (Math.abs(z - WZ21) < 3) col = onBridge21(x) ? [0.43, 0.31, 0.19] : [0.25 + v, 0.19 + v, 0.12 + v];
     if (x >= 9 && x <= 23) { var pz = 8 + (x - 10) * (-14) / 12; if (Math.abs(z - pz) < 1.1) path = true; }
     if (x > 20 && x < 49 && z > -23 && z < 14 && (Math.abs(z + 6) < 1.0 || Math.abs(x - 29) < 1.0 || Math.abs(x - 36) < 1.0 && z > -6)) path = true;
     if (x >= FORT.x0 && x <= FORT.x1 && Math.abs(x - 8.5) < 1.5 && z >= 0 && z <= FORT.z1) path = true;
@@ -1619,6 +1642,7 @@
     if (wpos.length) { var wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wpos, 3)); wg.computeVertexNormals(); w = new THREE.Mesh(wg, waterMat19); w.renderOrder = 1; }
     return { t: m, w: w };
   }
+  var deadBranch21 = null, deadBranch21b = null;
   function treeMesh19(list) {
     mats19();
     var geos = [], pos = [], col = [];
@@ -1634,6 +1658,14 @@
       var gy = groundH19(t.x + 0.5, t.z + 0.5);
       if (treeDown19(t)) { addGeo(stump, '#7a5230', t.x + 0.5, gy + 0.25, t.z + 0.5, 1, 1, 1); return; }
       var hgt = t.top - t.th;
+      if (t.z < WZ21) {
+        addGeo(trunk, '#5d5043', t.x + 0.5, gy + hgt / 2, t.z + 0.5, 1, hgt, 1);
+        if (!deadBranch21) { deadBranch21 = new THREE.CylinderGeometry(0.08, 0.16, 1, 5).toNonIndexed(); deadBranch21.rotateZ(0.85); }
+        addGeo(deadBranch21, '#5d5043', t.x + 0.05, gy + hgt * 0.65, t.z + 0.5, 1, 1.8, 1);
+        if (!deadBranch21b) { deadBranch21b = new THREE.CylinderGeometry(0.07, 0.14, 1, 5).toNonIndexed(); deadBranch21b.rotateZ(-0.8); }
+        addGeo(deadBranch21b, '#56493d', t.x + 0.95, gy + hgt * 0.8, t.z + 0.5, 1, 1.5, 1);
+        return;
+      }
       addGeo(trunk, '#7a5230', t.x + 0.5, gy + hgt / 2, t.z + 0.5, 1, hgt, 1);
       if (t.kind === 'pine') {
         addGeo(cone, '#2f6b3a', t.x + 0.5, gy + hgt * 0.55, t.z + 0.5, 2.0, 3.2, 2.0);
@@ -1664,6 +1696,12 @@
       });
     }
     if (list._flowers && list._flowers.length) list._flowers.forEach(function (f) { addGeo(canopy, f[3], f[0], f[1] + 0.12, f[2], 0.22, 0.18, 0.22); });
+    if (list._ruins) {
+      var ruin = new THREE.CylinderGeometry(0.42, 0.55, 1, 5).toNonIndexed();
+      list._ruins.forEach(function (q) {
+        for (var ri = 0; ri < 3; ri++) { var rh = ri === 1 ? 0.8 : ri === 0 ? 2.6 : 1.8; addGeo(ruin, ri === 1 ? '#77736a' : '#888378', q[0] + ri * 1.3, q[1] + rh / 2, q[2], 1, rh, 1); }
+      });
+    }
     if (!pos.length) return null;
     var g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1684,9 +1722,27 @@
       for (var vi = 0; vi < vs.length; vi++) { var vv = vs[vi]; if (vv.key === 'starter' ? (x >= 18 && x <= 50 && z >= -24 && z <= 14) : (Math.abs(x - vv.x) < 18 && Math.abs(z - vv.z) < 18)) { inV = true; break; } }
       if (inV) continue;
       var bm = biomeAt(x, z), gy = groundH19(x + 0.5, z + 0.5);
+      if (Math.abs(z - WZ21) < 6) continue;
+      if (z < WZ21) {
+        if (Math.hypot(x - CAMP21.x, z - CAMP21.z) < 22) continue;
+        if (rr > 0.975 || cr > 0.98) rocks.push([x + 0.5, gy + 0.2, z + 0.5, 0.6 + h2(x, z, 92) * 0.8, '#66645e']);
+        continue;
+      }
       if (rr > 0.985) rocks.push([x + 0.5, gy + 0.2, z + 0.5, 0.6 + h2(x, z, 92) * 0.6, bm === 'desert' ? '#aa8b62' : bm === 'snow' ? '#b8c0c4' : '#85857a']);
       else if (bm === 'desert' && cr > 0.965) cacti.push([x + 0.5, gy, z + 0.5, 1.8 + h2(x, z, 33) * 1.2]);
       else if (bm === 'forest' && fr > 0.975) flowers.push([x + 0.5, gy, z + 0.5, fr > 0.992 ? '#f4e8a0' : fr > 0.983 ? '#e8d44d' : '#d9e8c8']);
+    }
+    if (cz * CS < WZ21) {
+      for (var wx21 = cx * CS; wx21 < cx * CS + CS; wx21++) for (var wz21 = cz * CS; wz21 < cz * CS + CS; wz21++) {
+        if (wz21 >= WZ21 - 7 || Math.hypot(wx21 - CAMP21.x, wz21 - CAMP21.z) < 23) continue;
+        var wh = h2(wx21, wz21, 121);
+        if (wh > 0.985 && wz21 % 2 === 0) rocks.push([wx21 + 0.5, groundH19(wx21 + 0.5, wz21 + 0.5) + 0.15, wz21 + 0.5, 0.7, '#6d6a62']);
+        if (wh > 0.996) {
+          var ry = groundH19(wx21 + 0.5, wz21 + 0.5);
+          list._ruins = list._ruins || [];
+          list._ruins.push([wx21 + 0.5, ry, wz21 + 0.5]);
+        }
+      }
     }
     list._rocks = rocks; list._cacti = cacti; list._flowers = flowers;
     return treeMesh19(list);
@@ -1857,14 +1913,18 @@
     return g;
   }
   function spawnWave19() {
-    var R = rs19(), w = R.wave;
-    var boss = w % 5 === 0;
+    var R = rs19();
+    if (R.phase === 'idle' || !anyWild21()) return;
+    var w = R.wave, boss = w % 5 === 0;
     var n = Math.min(14, 2 + w);
-    for (var i = 0; i < n; i++) {
-      var x = 8.5 + (Math.random() - 0.5) * 14, z = FORT.z1 + 16 + Math.random() * 8;
-      R.foes.push({ id: w + '-' + i + '-' + Math.floor(Math.random() * 1e5), mesh: mkFoe19(false), x: x, z: z, y: groundAt19(x, z), hp: 6 + w, max: 6 + w, sp: 1.3 + w * 0.12, boss: false, atk: 0 });
+    for (var i = 0; i < n + (boss ? 1 : 0); i++) {
+      var isBoss = boss && i === n;
+      var sp = findSpot21(CAMP21.x, CAMP21.z - 2, 9, 18);
+      if (!sp) continue;
+      if (isBoss && !freeSpot21({boss:true}, sp.x, sp.z)) continue;
+      var hp = isBoss ? 40 + w * 6 : 6 + w;
+      R.foes.push({ id: w + '-' + i + '-' + Math.floor(Math.random() * 1e5), mesh: mkFoe19(isBoss), x: sp.x, z: sp.z, y: sp.y, hp: hp, max: hp, sp: isBoss ? 1.1 : 1.3 + w * 0.12, boss: isBoss, atk: 0 });
     }
-    if (boss) { var bx = 8.5, bz = FORT.z1 + 22; R.foes.push({ id: 'b' + w, mesh: mkFoe19(true), x: bx, z: bz, y: groundAt19(bx, bz), hp: 40 + w * 6, max: 40 + w * 6, sp: 1.1, boss: true, atk: 0 }); }
     R.phase = 'fight';
     notify('⚔️ Wave ' + w + ' is coming!' + (boss ? ' 👹 Boss!' : ''));
   }
@@ -1901,26 +1961,22 @@
     updateArrows19(dt);
     R.treeT -= dt; if (R.treeT <= 0) { R.treeT = 5; regrow19(); }
     var client = MP && MP.role === 'client';
-    if (!client && !pausedWaves19()) {
+    if (!client && R.phase !== 'idle' && !pausedWaves19()) {
       if (R.phase === 'break') {
         R.timer -= dt;
         if (R.timer <= 0) { R.wave++; spawnWave19(); }
       } else {
-        var gx = 8.5, gz = FORT.z1 + 0.5, p = G.player;
         R.foes.forEach(function (f) {
-          var tx = gx, tz = gz, dp = Math.hypot(p.x - f.x, p.z - f.z), toGate = Math.hypot(gx - f.x, gz - f.z);
-          var chase = dp < 7 && !p.fly;
-          if (chase) { tx = p.x; tz = p.z; }
-          var dx = tx - f.x, dz = tz - f.z, d = Math.hypot(dx, dz) || 1;
-          f.atk -= dt;
-          if (chase && dp < 1.5) { if (f.atk <= 0) { f.atk = 1.4; if (G.invuln <= 0) hurtPlayer(1); } }
-          else if (!chase && toGate < 1.8) { if (f.atk <= 0) { f.atk = 1.5; R.gate -= f.boss ? 4 : 1; if (R.gate <= 0) resetWaves19('🏰 The fort gate broke! The wave starts over. You can do it!'); } }
-          else { var nx = f.x + dx / d * f.sp * dt, nz = f.z + dz / d * f.sp * dt; if (!solid(getB(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz))) || isGround19(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz), getB(Math.floor(nx), Math.floor(groundAt19(nx, nz) + 0.5), Math.floor(nz)))) { f.x = nx; f.z = nz; } else { f.x += (Math.random() - 0.5) * 0.3; } }
-          f.y = groundAt19(f.x, f.z);
+          var tg = wildTarget21(f.x, f.z);
+          if (tg && Math.hypot(tg.x - CAMP21.x, tg.z - CAMP21.z) < 60) {
+            if (!attack21(f, tg, f.boss ? 2 : 1.4, dt)) steer21(f, tg.x, tg.z, f.sp, dt, 0.8);
+          } else steer21(f, CAMP21.x, CAMP21.z, f.sp, dt, 2);
         });
         if (G.hp <= 1 && R.foes.length) { /* gentle */ }
         if (!R.foes.length && R.phase === 'fight') { R.phase = 'break'; R.timer = 20; R.gate = Math.min(R.gateMax, R.gate + 10); if (RPG) { RPG.gold += 5 + R.wave * 2; rpgSave(); } notify('🎉 Wave ' + R.wave + ' cleared! +' + (5 + R.wave * 2) + ' gold'); }
       }
+    }
+    if (!client) {
       if (MP && MP.role === 'host') { R.syncT -= dt; if (R.syncT <= 0) { R.syncT = 0.25; mpBroadcast({ t: 'wv19', w: R.wave, ph: R.phase, tm: Math.ceil(R.timer), g: R.gate, f: R.foes.map(function (f) { return [f.id, +f.x.toFixed(1), +f.z.toFixed(1), f.hp, f.boss ? 1 : 0]; }) }); } }
     }
     if (client && R.net) {
@@ -1930,11 +1986,12 @@
       R.foes.forEach(function (f) { f.x += (f.tx - f.x) * Math.min(1, dt * 6); f.z += (f.tz - f.z) * Math.min(1, dt * 6); });
       R.wave = R.net.w; R.phase = R.net.ph; R.timer = R.net.tm; R.gate = R.net.g;
     }
-    R.foes.forEach(function (f) { f.y = groundAt19(f.x, f.z); f.mesh.position.set(f.x, f.y, f.z); var p = G.player; f.mesh.rotation.y = Math.atan2(-(p.x - f.x), -(p.z - f.z)); });
+    R.foes.forEach(function (f) { f.y = (MP && MP.role === 'client') ? groundAt19(f.x, f.z) : (f.y != null && isFinite(f.y) ? f.y : groundAt19(f.x, f.z)); f.mesh.position.set(f.x, f.y, f.z); var p = G.player; f.mesh.rotation.y = Math.atan2(-(p.x - f.x), -(p.z - f.z)); });
     if (!R.hud && UI && UI.root) { R.hud = el('div', 'b3-wave19', ''); UI.root.appendChild(R.hud); }
     if (R.hud) {
-      var s = R.phase === 'fight' ? '⚔️ Wave ' + R.wave + ' · ' + R.foes.length + ' left · 🏰 ' + Math.max(0, R.gate) + '/' + R.gateMax : '🛡️ Wave ' + (R.wave + 1) + ' in ' + Math.ceil(R.timer) + 's';
-      if (HOTBAR[G.sel] === BOW) s += ' · ➶ ' + (G.inv[ARROW] || 0);
+      var s = R.phase === 'fight' ? '⚔️ Wave ' + R.wave + ' · ' + R.foes.length + ' left' : R.phase === 'break' ? '🛡️ Wave ' + (R.wave + 1) + ' in ' + Math.ceil(R.timer) + 's' : '';
+      if (HOTBAR[G.sel] === BOW) s += (s ? ' · ' : '') + '➶ ' + (G.inv[ARROW] || 0);
+      R.hud.style.display = s ? '' : 'none';
       if (R.hud.textContent !== s) R.hud.textContent = s;
     }
   }
@@ -1949,6 +2006,412 @@
     for (var y = Math.floor(p.y + 0.3); y >= Math.floor(gh); y--) { var id = getB(Math.floor(p.x), y, Math.floor(p.z)); if (solid(id) && !isGround19(Math.floor(p.x), y, Math.floor(p.z), id)) { gh = Math.max(gh, y + 1); break; } }
     if (p.y < gh - 0.001 && p.y > gh - 3) { p.y = gh; if (p.vy < 0) p.vy = 0; p.onGround = true; }
     else if (!p.fly && p.onGround && p.y > gh && p.y - gh < 1.0 && p.vy <= 0) { p.y = gh; }
+  }
+
+
+  /* ---------- BQ3D-21: safe lands, Wilderness, opt-in waves, tabbed hotbar ---------- */
+  var WZ21 = -140, CAMP21 = { x: 8.5, z: -188 };
+  var AXE21 = 38, PICK21 = 39;
+  NAMES[AXE21] = 'Axe'; NAMES[PICK21] = 'Pickaxe';
+  HOTBAR = HOTBAR.concat([AXE21, PICK21]);
+  var TABS21 = [
+    { id: 'weapons', name: '⚔️ Weapons', items: [SWORD, BOW, BSWORD, WAND, ROCKET] },
+    { id: 'tools', name: '🛠️ Tools', items: [AXE21, PICK21, FOOD] },
+    { id: 'blocks', name: '🧱 Blocks', items: [PLANKS, STONE, WOOD, BRICK, GLASS, LANTERN] }
+  ];
+  var ICON21 = {};
+  [[SWORD,'⚔️','Sword'],[BOW,'🏹','Bow'],[BSWORD,'🗡️','Steel sword'],[WAND,'🪄','Wand'],[ROCKET,'🚀','Launcher'],
+   [AXE21,'🪓','Axe'],[PICK21,'⛏️','Pickaxe'],[FOOD,'🍞','Bread'],[PLANKS,'🟫','Planks'],[STONE,'⬜','Stone'],
+   [WOOD,'🪵','Logs'],[BRICK,'🧱','Bricks'],[GLASS,'🪟','Glass'],[LANTERN,'🏮','Lantern']].forEach(function (a) { ICON21[a[0]] = a; });
+  function tabOf21(id) { for (var i = 0; i < TABS21.length; i++) if (TABS21[i].items.indexOf(id) >= 0) return TABS21[i]; return TABS21[0]; }
+  function setTab21(id) {
+    var t = TABS21.filter(function (q) { return q.id === id; })[0]; if (!t || !G) return;
+    G.tabSel21 = G.tabSel21 || {};
+    var cur = HOTBAR[G.sel]; G.tabSel21[tabOf21(cur).id] = cur;
+    var want = G.tabSel21[id]; if (t.items.indexOf(want) < 0) want = t.items[0];
+    G.sel = HOTBAR.indexOf(want); renderHotbar(); updateFireLabel(); showSlotLabel();
+  }
+  function cycleTab21() { var cur = tabOf21(HOTBAR[G.sel]), i = TABS21.indexOf(cur); setTab21(TABS21[(i + 1) % TABS21.length].id); }
+  function renderTabs21() {
+    UI.root.classList.add('b3-tabs21-on');
+    if (!UI.tabs21) {
+      UI.tabs21 = el('div', 'b3-tabs21', ''); UI.root.appendChild(UI.tabs21);
+      UI.tabs21.addEventListener('pointerdown', function (e) {
+        var b = e.target.closest('[data-ht21]'); if (!b || !G || G.paused) return;
+        e.preventDefault(); e.stopPropagation(); setTab21(b.getAttribute('data-ht21'));
+      });
+    }
+    var cur = tabOf21(HOTBAR[G.sel]);
+    var key = cur.id;
+    if (UI.tabs21.dataset.k !== key) {
+      UI.tabs21.dataset.k = key;
+      UI.tabs21.innerHTML = TABS21.map(function (t) { return '<button type="button" data-ht21="' + t.id + '" class="' + (t.id === cur.id ? 'on' : '') + '">' + t.name + '</button>'; }).join('');
+    }
+    UI.hotbar.innerHTML = cur.items.map(function (id, j) {
+      var i = HOTBAR.indexOf(id), a = ICON21[id];
+      var n = id === BOW ? (G.inv[ARROW] || 0) : id === FOOD ? (G.inv[FOOD] || 0) : null;
+      var icon = cur.id === 'blocks' ? '<i class="b3-sw b3-sw-' + id + '"></i>' : '<i class="b3-emoji21">' + a[1] + '</i>';
+      return '<button type="button" class="b3-slot' + (i === G.sel ? ' sel' : '') + '" data-slot="' + i + '" data-item="' + id + '" title="' + esc(NAMES[id]) + '" aria-label="' + esc(NAMES[id]) + '">' + icon + '<span>' + a[2] + '</span><b>' + (j + 1) + '</b>' + (n != null ? '<em>' + n + '</em>' : '') + '</button>';
+    }).join('');
+    updateFireLabel();
+  }
+
+  function inFort21(x, z) { return x >= FORT.x0 - 1 && x <= FORT.x1 + 2 && z >= FORT.z0 - 1 && z <= FORT.z1 + 2; }
+  function inWild21(x, z) { return z < WZ21 && !inFort21(x, z); }
+  function monsterOk21(x, z) { return z < WZ21 - 3.2 && !inFort21(x, z); }
+  function bridgeX21(x) { return 8.5 + Math.round((x - 8.5) / 80) * 80; }
+  function onBridge21(x) { return Math.abs(x - bridgeX21(x)) <= 2.5; }
+  function northX21(z) { return 8.5; }
+  function terrain21(x, z, h) {
+    var cd = Math.hypot(x - CAMP21.x, z - CAMP21.z);
+    if (cd < 27) {
+      var R = RS19;
+      if (!RS19 || RS19.campY == null) { /* computed lazily below */ }
+      var cy = campY21();
+      var w = cd <= 20 ? 1 : 1 - (cd - 20) / 7;
+      h = h * (1 - w) + cy * w;
+    }
+    var d = Math.abs(z - WZ21);
+    if (d < 7) {
+      var bx = bridgeX21(x), bd = Math.abs(x - bx);
+      var base = Math.max(SEA + 3.2, 13 + n2(x / 30, 3, 61) * 3);
+      var w2 = d <= 4 ? 1 : 1 - (d - 4) / 3;
+      var target = base;
+      if (bd > 2.5 && d < 3) {
+        var edge = Math.min(1, (bd - 2.5) / 1.0);
+        target = base - 1.8 * (1 - d / 3) * edge;
+      } else if (bd > 2.5 && d < 4) target = base;
+      h = h * (1 - w2) + target * w2;
+    }
+    return h;
+  }
+  function campY21() {
+    var R = rs19();
+    if (R.campY == null) R.campY = Math.max(SEA + 2, Math.floor(rawH19(CAMP21.x, CAMP21.z)) + 1);
+    return R.campY;
+  }
+  function players21() {
+    var out = [{ x: G.player.x, y: G.player.y, z: G.player.z, me: true }];
+    if (MP && MP.role === 'host') Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.has) out.push({ x: q.x, y: q.y, z: q.z, q: q }); });
+    return out;
+  }
+  function wildTarget21(x, z) {
+    var best = null, bd = Infinity;
+    players21().forEach(function (p) { if (!inWild21(p.x, p.z)) return; var d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } });
+    return best;
+  }
+  function anyWild21() { return !!wildTarget21(0, 0); }
+
+  function obstacle21(x, y, z) { var id = getB(x, y, z); return solid(id) && !isGround19(x, y, z, id); }
+  function stand21(m, x, z) {
+    var r = m.king || m.boss ? 0.55 : 0.28;
+    if (!monsterOk21(x, z + r)) return null;
+    var gh = groundAt19(x, z), cy = isFinite(m.y) ? m.y : gh;
+    if (gh > cy + 1.05) return null;
+    var obs = [];
+    var y0 = Math.floor(Math.min(gh, cy)), y1 = Math.ceil(Math.max(gh, cy) + 2.7);
+    for (var bx = Math.floor(x - r); bx <= Math.floor(x + r); bx++) for (var bz = Math.floor(z - r); bz <= Math.floor(z + r); bz++) {
+      for (var y = y0; y <= y1; y++) if (obstacle21(bx, y, bz)) obs.push(y);
+    }
+    var feet = gh, height = m.king || m.boss ? 2.4 : 1.6;
+    for (var pass = 0; pass < 4; pass++) {
+      var changed = false;
+      for (var i = 0; i < obs.length; i++) {
+        var oy = obs[i];
+        if (oy + 1 > feet + 0.001 && oy < feet + height) {
+          if (oy + 1 <= cy + 1.05 && oy + 1 > feet) { feet = oy + 1; changed = true; }
+          else return null;
+        }
+      }
+      if (!changed) break;
+    }
+    for (var k = 0; k < obs.length; k++) if (obs[k] + 1 > feet + 0.001 && obs[k] < feet + height) return null;
+    return feet;
+  }
+  function tryMove21(m, mx, mz) {
+    var n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.3)), ox = m.x, oy = m.y, oz = m.z;
+    for (var i = 0; i < n; i++) {
+      var nx = m.x + mx / n, nz = m.z + mz / n, yy = stand21(m, nx, nz);
+      if (yy == null) { m.x = ox; m.y = oy; m.z = oz; return false; }
+      m.x = nx; m.z = nz; m.y = yy;
+    }
+    return true;
+  }
+  function steer21(m, tx, tz, speed, dt, stop) {
+    var dx = tx - m.x, dz = tz - m.z, d = Math.hypot(dx, dz);
+    if (d <= (stop || 0.15)) return true;
+    if (m.give21 > 0) { m.give21 -= dt; return false; }
+    var len = Math.min(d - (stop || 0), speed * dt);
+    if (len <= 0) return true;
+    var ang = Math.atan2(dz, dx), side = m.side21 || 1;
+    // keep sliding around an obstacle for a short time
+    if (m.avoid21 > 0) {
+      m.avoid21 -= dt;
+      var aa = ang + 1.25 * side;
+      if (tryMove21(m, Math.cos(aa) * len, Math.sin(aa) * len)) return true;
+      m.avoid21 = 0;
+    }
+    if (tryMove21(m, Math.cos(ang) * len, Math.sin(ang) * len)) { m.blocked21 = Math.max(0, (m.blocked21 || 0) - dt * 0.5); return true; }
+    var opts21 = [0.65 * side, 1.25 * side, 1.57 * side, -0.65 * side, -1.25 * side, -1.57 * side, 2.2 * side];
+    for (var i = 0; i < opts21.length; i++) {
+      var a = ang + opts21[i];
+      if (tryMove21(m, Math.cos(a) * len, Math.sin(a) * len)) {
+        m.side21 = opts21[i] > 0 ? 1 : -1; m.avoid21 = 0.35;
+        m.blocked21 = (m.blocked21 || 0) + dt;
+        if (m.blocked21 > 8) { m.blocked21 = 0; m.give21 = 1.5; m.side21 = -m.side21; m.avoid21 = 0; }
+        return true;
+      }
+    }
+    m.blocked21 = (m.blocked21 || 0) + dt;
+    if (m.blocked21 > 4) { m.blocked21 = 0; m.give21 = 1.5; }
+    return false;
+  }
+  function sight21(m, p) {
+    var d = Math.hypot(p.x - m.x, p.z - m.z), n = Math.ceil(d / 0.4);
+    for (var i = 1; i < n; i++) {
+      var f = i / n, x = m.x + (p.x - m.x) * f, z = m.z + (p.z - m.z) * f, y = m.y + 0.9 + (p.y - m.y) * f;
+      if (obstacle21(Math.floor(x), Math.floor(y), Math.floor(z))) return false;
+    }
+    return true;
+  }
+  function attack21(m, p, range, dt) {
+    m.atk21 = Math.max(0, (m.atk21 || 0) - dt);
+    if (!p || !inWild21(p.x, p.z) || !monsterOk21(m.x, m.z)) return false;
+    var d = Math.hypot(p.x - m.x, p.z - m.z);
+    if (d > range || Math.abs(p.y - m.y) > 2.2 || !sight21(m, p)) return false;
+    if (m.atk21 <= 0) {
+      m.atk21 = 1.5;
+      if (p.me) hurtPlayer(1);
+      else if (p.q && p.q.conn) sendC(p.q.conn, { t: 'hurt', n: 1 });
+    }
+    return true;
+  }
+  function freeSpot21(m, x, z) {
+    var y = groundAt19(x, z);
+    return stand21({ y: y, king: m && m.king, boss: m && m.boss }, x, z) != null;
+  }
+  function findSpot21(cx, cz, minD, maxD) {
+    for (var i = 0; i < 30; i++) {
+      var a = Math.random() * Math.PI * 2, d = minD + Math.random() * (maxD - minD);
+      var x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+      if (!monsterOk21(x, z)) continue;
+      var ch = G.cmap.get(ckey(cdiv(Math.floor(x)), cdiv(Math.floor(z))));
+      if (!ch) continue;
+      if (freeSpot21(null, x, z)) return { x: x, y: groundAt19(x, z), z: z };
+    }
+    return null;
+  }
+  function removeMob21(list, i, kind) {
+    var m = list[i]; scene.remove(m.g);
+    if (m === G.king) G.king = null;
+    list.splice(i, 1);
+  }
+  function enforceSafe21() {
+    if (!G || !scene) return;
+    (G.slimes || []).slice().forEach(function () {});
+    ['slimes', 'zombies'].forEach(function (k) {
+      var list = G[k] || [];
+      for (var i = list.length - 1; i >= 0; i--) if (!monsterOk21(list[i].x, list[i].z)) removeMob21(list, i);
+    });
+    if (G.dragon && !monsterOk21(G.dragon.x, G.dragon.z)) { scene.remove(G.dragon.g); G.dragon = null; }
+    var R = rs19();
+    for (var j = R.foes.length - 1; j >= 0; j--) if (!monsterOk21(R.foes[j].x, R.foes[j].z)) { scene.remove(R.foes[j].mesh); R.foes.splice(j, 1); }
+  }
+  function moveRoam21(m, dt, speed, range) {
+    var p = wildTarget21(m.x, m.z);
+    var d = p ? Math.hypot(p.x - m.x, p.z - m.z) : Infinity;
+    var ox = m.x, oz = m.z;
+    if (p && d < range) {
+      if (!attack21(m, p, (m.king ? 2.2 : 1.15), dt)) steer21(m, p.x, p.z, speed, dt, 0.8);
+    } else {
+      m.wander21 = (m.wander21 || 0) - dt;
+      if (m.wander21 <= 0 || m.wx21 == null || Math.hypot(m.wx21 - m.x, m.wz21 - m.z) < 1) {
+        m.wander21 = 3 + Math.random() * 4;
+        m.wx21 = m.x + (Math.random() - 0.5) * 8; m.wz21 = Math.min(WZ21 - 5, m.z + (Math.random() - 0.5) * 8);
+      }
+      steer21(m, m.wx21, m.wz21, speed * 0.35, dt, 0.2);
+    }
+    m.dir = Math.atan2(m.z - oz, m.x - ox || 0.00001);
+    if (Math.abs(m.x - ox) + Math.abs(m.z - oz) > 0.0001) m.face21 = Math.atan2(m.x - ox, m.z - oz);
+  }
+
+  function signBoard21(lines, w, h, bg, fg) {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 512;
+    var x = c.getContext('2d');
+    x.fillStyle = bg || '#8a5a2e'; x.fillRect(0, 0, 1024, 512);
+    x.strokeStyle = '#3d2512'; x.lineWidth = 24; x.strokeRect(12, 12, 1000, 488);
+    x.fillStyle = fg || '#fff4d6'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    lines.forEach(function (l, i) {
+      var size = i === 0 ? 112 : 64;
+      x.font = 'bold ' + size + 'px Trebuchet MS, sans-serif';
+      while (x.measureText(l).width > 940 && size > 20) { size -= 4; x.font = 'bold ' + size + 'px Trebuchet MS, sans-serif'; }
+      x.fillText(l, 512, lines.length === 1 ? 256 : 115 + i * (282 / (lines.length - 1)));
+    });
+    var tex = new THREE.CanvasTexture(c);
+    var mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  }
+  function addBox21(g, w, h, d, col, x, y, z) { var b = box(w, h, d, col); b.position.set(x, y, z); g.add(b); return b; }
+  function buildBorder21() {
+    var R = rs19(), p = G.player;
+    if (!R.border21) { R.border21 = {}; }
+    var want = {};
+    if (Math.abs(p.z - WZ21) < 150) {
+      var c = bridgeX21(p.x);
+      for (var i = -1; i <= 1; i++) want['b' + (c + i * 80)] = c + i * 80;
+    }
+    if (Math.hypot(p.x - CAMP21.x, p.z - CAMP21.z) < 150) want.camp = 'camp';
+    Object.keys(R.border21).forEach(function (k) { if (!(k in want)) { scene.remove(R.border21[k]); delete R.border21[k]; } });
+    Object.keys(want).forEach(function (k) {
+      if (R.border21[k]) return;
+      var g = new THREE.Group();
+      if (k === 'camp') {
+        var cy = campY21(); g.position.set(CAMP21.x, cy, CAMP21.z);
+        addBox21(g, 0.22, 5, 0.22, '#5b3c22', 0, 2.5, 0);
+        addBox21(g, 2.2, 1.5, 0.1, '#a8322d', 1.15, 4.1, 0);
+        addBox21(g, 0.7, 0.7, 0.13, '#e8c45a', 1.15, 4.1, 0);
+        // horn on a wooden stand
+        addBox21(g, 1.4, 0.8, 0.7, '#6e4a2b', -2, 0.4, 1.5);
+        var horn = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.3, 7), new THREE.MeshLambertMaterial({ color: '#e5cf91', flatShading: true }));
+        horn.rotation.z = Math.PI / 2; horn.position.set(-2, 1.15, 1.5); g.add(horn);
+        [-1, 1].forEach(function (s) {
+          var tent = new THREE.Mesh(new THREE.ConeGeometry(2.4, 3.2, 4), new THREE.MeshLambertMaterial({ color: s < 0 ? '#6d5a3c' : '#76503a', flatShading: true }));
+          tent.rotation.y = Math.PI / 4; tent.position.set(s * 6, 1.6, -4); g.add(tent);
+        });
+        var label = signBoard21(['GOBLIN CAMP', 'Start goblin waves here'], 5, 2.5, '#49301d', '#ffe9b0');
+        label.position.set(0, 6.2, 0); g.add(label);
+      } else {
+        var bx = want[k], by = groundAt19(bx, WZ21);
+        g.position.set(bx, by, WZ21);
+        addBox21(g, 4.6, 0.3, 9, '#8b6238', 0, 0.08, 0);
+        for (var z = -4; z <= 4; z += 2) {
+          addBox21(g, 4.7, 0.06, 0.12, '#5e3f22', 0, 0.25, z);
+        }
+        [-1, 1].forEach(function (s) {
+          addBox21(g, 0.18, 0.18, 9, '#6b4726', s * 2.3, 1.05, 0);
+          [-4, 0, 4].forEach(function (zz) { addBox21(g, 0.25, 1.4, 0.25, '#5b3c22', s * 2.3, 0.55, zz); });
+        });
+        var sy = groundAt19(bx - 6, WZ21 + 6) - by;
+        addBox21(g, 0.35, 4.6, 0.35, '#5b3c22', -9.8, sy + 2.3, 6);
+        addBox21(g, 0.35, 4.6, 0.35, '#5b3c22', -3.2, sy + 2.3, 6);
+        var board = signBoard21(['⚠️ WILDERNESS', 'Monsters ahead!', 'Turn back to stay safe.'], 7, 3.5);
+        board.position.set(-6.5, sy + 3.1, 6.19); g.add(board);
+        addBox21(g, 7.1, 3.6, 0.2, '#6b4726', -6.5, sy + 3.1, 6);
+      }
+      scene.add(g); R.border21[k] = g;
+    });
+  }
+  function closeWarn21(enter) {
+    var R = rs19(); if (!R.warn21) return;
+    R.warn21.remove(); R.warn21 = null;
+    if (enter) { R.warned21 = true; try { localStorage.setItem('kidsLearningLab_bq3d_wild21_' + (opts.saveKey || 'guest_0'), '1'); } catch (e) {} }
+    else { var p = G.player, bx = bridgeX21(p.x); warpTo(bx, groundAt19(bx, WZ21 + 7) + 0.05, WZ21 + 7); p.yaw = Math.PI; }
+    if (!lockShown() && !(UI.team && UI.team.classList.contains('show'))) G.paused = false;
+  }
+  function showWarn21() {
+    var R = rs19(); if (R.warn21 || !UI || !UI.root) return;
+    R.warn21 = el('div', 'b3-warn21', '<div class="b3-warncard21"><h2>⚠️ Enter the Wilderness?</h2><p>Monsters live north of the ditch. South of the ditch and inside the fort are always safe.</p><p>If you lose here, you return to the fort and keep all your items.</p><div><button type="button" data-w21="enter">Enter</button><button type="button" data-w21="back">Go back</button></div></div>');
+    UI.root.appendChild(R.warn21);
+    R.warn21.addEventListener('click', function (e) { var b = e.target.closest('[data-w21]'); if (b) closeWarn21(b.getAttribute('data-w21') === 'enter'); });
+    G.paused = true; keys = {}; stick.id = null; stick.x = stick.y = 0;
+    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+  }
+
+  function stopLocal21() { var R = rs19(); clearFoes19(); R.phase = 'idle'; R.wave = 0; R.timer = 0; R.starter21 = null; }
+  function startWaves21(who) {
+    var R = rs19();
+    if (R.phase !== 'idle') return;
+    R.phase = 'break'; R.wave = 0; R.timer = 5; R.starter21 = who || 'me';
+    notify('📯 Goblin waves starting! Get ready at the Goblin Camp.');
+  }
+  function controlWaves21(action) {
+    var p = G.player;
+    if (action === 'start' && (!inWild21(p.x, p.z) || Math.hypot(p.x - CAMP21.x, p.z - CAMP21.z) > 8)) return;
+    if (MP && MP.role === 'client') { mpSend({ t: 'wctl21', a: action }); return; }
+    if (action === 'start') startWaves21('me');
+    else { stopLocal21(); notify('🛑 Goblin waves stopped.'); }
+  }
+  function nearCamp21() { var p = G.player; return inWild21(p.x, p.z) && Math.hypot(p.x - CAMP21.x, p.z - (CAMP21.z + 1)) < 5.5; }
+  function openCamp21() {
+    ensureRpgUI(); if (!RPG) rpgLoad();
+    var R = rs19();
+    rpgPanel.dataset.tab = 'camp21'; G.paused = true;
+    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    rpgPanel.classList.add('show');
+    rpgPanel.innerHTML = '<div class="b3-rpg-card"><button type="button" class="b3-rpg-x" data-rx="close">✖</button><h3>📯 Goblin Camp</h3><p>Start the goblin waves only when you are ready. Leave the Wilderness or tap Stop to end them.</p><div class="b3-shop">' +
+      (R.phase === 'idle' ? '<button type="button" data-camp21="start">⚔️ Start Waves</button>' : '<button type="button" data-camp21="stop">🛑 Stop Waves</button>') +
+      '<button type="button" data-rx="close">Close</button></div></div>';
+  }
+
+  function updateWild21(dt) {
+    var R = rs19(), p = G.player;
+    if (!p || !UI || !UI.root) return;
+    var host = !(MP && MP.role === 'client');
+    enforceSafe21();
+    var wild = inWild21(p.x, p.z);
+    if (wild && !R.wasWild21) {
+      var seen = R.warned21;
+      try { seen = seen || localStorage.getItem('kidsLearningLab_bq3d_wild21_' + (opts.saveKey || 'guest_0')) === '1'; } catch (e) {}
+      if (!seen) showWarn21();
+    }
+    R.wasWild21 = inWild21(p.x, p.z);
+    wild = R.wasWild21;
+    if (!R.badge21) {
+      R.badge21 = el('div', 'b3-wildbadge21', '☠️ Wilderness'); UI.root.appendChild(R.badge21);
+      R.campBtn21 = el('button', 'b3-campbtn21', ''); R.campBtn21.type = 'button'; UI.root.appendChild(R.campBtn21);
+      R.campBtn21.addEventListener('click', function () { if (!G.paused) openCamp21(); });
+      R.stop21 = el('button', 'b3-stop21', '🛑 Stop'); R.stop21.type = 'button'; UI.root.appendChild(R.stop21);
+      R.stop21.addEventListener('click', function () { if (!R.warn21) controlWaves21('stop'); });
+    }
+    R.badge21.style.display = wild ? 'block' : 'none';
+    R.campBtn21.style.display = nearCamp21() && !G.paused ? 'block' : 'none';
+    var ct = R.phase === 'idle' ? '⚔️ Start Waves' : '📯 Goblin Camp';
+    if (R.campBtn21.textContent !== ct) R.campBtn21.textContent = ct;
+    R.stop21.style.display = R.phase !== 'idle' ? 'block' : 'none';
+
+    R.borderT21 = (R.borderT21 || 0) - dt;
+    if (R.borderT21 <= 0) { R.borderT21 = 1; buildBorder21(); }
+
+    if (host) {
+      var active = R.phase !== 'idle';
+      if (active) {
+        var starterHere = false;
+        if (R.starter21 && R.starter21 !== 'me' && MP && MP.role === 'host') {
+          var rq = MP.players[R.starter21];
+          starterHere = !!(rq && rq.has && inWild21(rq.x, rq.z));
+        } else starterHere = wild;
+        if (!starterHere) { stopLocal21(); notify('🏡 You left the Wilderness. The goblin waves stopped.'); }
+      }
+      R.roamT21 = (R.roamT21 || 0) - dt;
+      if (R.roamT21 <= 0) {
+        R.roamT21 = 2;
+        var wp = players21().filter(function (q) { return inWild21(q.x, q.z); });
+        ['slimes', 'zombies'].forEach(function (k) {
+          var list = G[k] || (G[k] = []);
+          for (var i = list.length - 1; i >= 0; i--) {
+            var m = list[i];
+            if (!wp.some(function (q) { return Math.hypot(q.x - m.x, q.z - m.z) < 65; })) removeMob21(list, i);
+          }
+        });
+        if (!wp.length && G.dragon) { scene.remove(G.dragon.g); G.dragon = null; }
+        wp.forEach(function (q) {
+          var nearby = G.slimes.concat(G.zombies).filter(function (m) { return Math.hypot(m.x - q.x, m.z - q.z) < 35; }).length;
+          for (var tries = 0; nearby < 4 && tries < 4; tries++) {
+            var s = findSpot21(q.x, q.z, 10, 22); if (!s) break;
+            if (nearby % 2 === 0) G.slimes.push(mkSlime(s.x, s.y, s.z, false));
+            else G.zombies.push(mkZombie(s.x, s.y, s.z));
+            nearby++;
+          }
+          if (!G.king && !(G.kingRespawn > 0) && q.z < WZ21 - 65) {
+            var ks = findSpot21(q.x, q.z, 18, 28);
+            if (ks) { G.king = mkSlime(ks.x, ks.y, ks.z, true); G.slimes.push(G.king); }
+          }
+        });
+      }
+    }
+    if (UI.dboss && !G.dragon) UI.dboss.classList.remove('show');
+    if (UI.boss && !G.king) UI.boss.classList.remove('show');
+    enforceSafe21();
   }
 
   /* ---------- UI ---------- */
@@ -2110,10 +2573,7 @@
   }
   function renderHotbar() {
     if (!UI || !G) return;
-    UI.hotbar.innerHTML = HOTBAR.map(function (id, i) {
-      var n = (id === TNT || id === BOW || id === FOOD) ? (id === BOW ? (G.inv[ARROW] || 0) : (G.inv[id] || 0)) : null;
-      return '<button type="button" class="b3-slot' + (i === G.sel ? ' sel' : '') + '" data-slot="' + i + '"><i class="b3-sw b3-sw-' + id + '"></i><span>' + NAMES[id] + '</span><b>' + ((i + 1) % 10) + '</b>' + (n != null ? '<em>' + n + '</em>' : '') + '</button>';
-    }).join('');
+    renderTabs21();
   }
   function toggleMenu(on) {
     if (!UI || !G || lockShown()) return;
@@ -2140,8 +2600,9 @@
     if (k === 'f') { toggleFly(); return; }
     if (k === 't') { toggleTank(); return; }
     if (k === 'v') { toggleView(); return; }
-    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } else placeBlock(); return; }
-    if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1; if (si < HOTBAR.length) { G.sel = si; renderHotbar(); showSlotLabel(); } return; }
+    if (k === 'e') { if (rpgNear && rpgPanel && !rpgPanel.classList.contains('show')) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'camp21') openCamp21(); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } else placeBlock(); return; }
+    if ((k === 'tab' || k === 'q') && !G.paused) { e.preventDefault(); if (!e.repeat) cycleTab21(); return; }
+    if (/^[0-9]$/.test(k)) { var si = k === '0' ? 9 : +k - 1, ti21 = tabOf21(HOTBAR[G.sel]).items; if (si < ti21.length) { G.sel = HOTBAR.indexOf(ti21[si]); renderHotbar(); showSlotLabel(); } return; }
     if (k === ' ') {
       var now = performance.now();
       if (now - lastSpace < 300) { toggleFly(); lastSpace = 0; } else lastSpace = now;
@@ -2189,7 +2650,7 @@
       if (!G || G.paused || document.pointerLockElement !== cv) return;
       if (e.button === 0) breakBlock(); else if (e.button === 2) placeBlock();
     });
-    cv.addEventListener('wheel', function (e) { if (!G || G.paused) return; e.preventDefault(); if (G.third && !e.shiftKey) { zoom15(e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0); return; } G.sel = (G.sel + (e.deltaY > 0 ? 1 : HOTBAR.length - 1)) % HOTBAR.length; renderHotbar(); showSlotLabel(); }, { passive: false });
+    cv.addEventListener('wheel', function (e) { if (!G || G.paused) return; e.preventDefault(); if (G.third && !e.shiftKey) { zoom15(e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0); return; } var wt21 = tabOf21(HOTBAR[G.sel]).items, wi21 = wt21.indexOf(HOTBAR[G.sel]); G.sel = HOTBAR.indexOf(wt21[(wi21 + (e.deltaY > 0 ? 1 : wt21.length - 1)) % wt21.length]); renderHotbar(); showSlotLabel(); }, { passive: false });
     UI.hotbar.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-slot]'); if (b && G) { G.sel = +b.getAttribute('data-slot'); renderHotbar(); showSlotLabel(); } });
   }
   function turn(dx, dy) { var p = G.player; p.yaw -= dx * 0.0032; p.pitch -= dy * 0.0032; p.pitch = Math.max(-1.5, Math.min(1.5, p.pitch)); }
@@ -2310,7 +2771,7 @@
       if (mpShared()) { if (global.PlayClock && PlayClock.isLocked()) { /* shared break owns the quiz in Family World */ } }
       else if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
       else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWaves19(dt);
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -2402,6 +2863,11 @@
       scene.background = c; scene.fog.color.copy(c);
       scene.fog.near = 90 + space * 110; scene.fog.far = 420 + space * 300;
     } else { scene.fog.near = 90; scene.fog.far = 420; }
+    if (G.player && G.player.z < WZ21 + 5 && G.player.y < 60) {
+      var sk21 = Math.min(1, Math.max(0, (WZ21 + 5 - G.player.z) / 15));
+      c = c.clone().lerp(new THREE.Color('#595b55'), 0.72 * sk21);
+      scene.background = c; scene.fog.color.lerp(new THREE.Color('#4d4c43'), 0.75 * sk21);
+    }
     G.stars.material.opacity = Math.max(night, space);
     G.moon.visible = night > 0.2 && space < 0.5;
     if (UI.dayBtn) UI.dayBtn.textContent = night > 0.4 ? '🌙' : '☀️';
@@ -2423,10 +2889,7 @@
     return { g: grp, body: body, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, size: size, king: !!king, hp: king ? 30 : 3, maxhp: king ? 30 : 3, t: Math.random() * 2, hurt: 0, dir: Math.random() * 6.28 };
   }
   function spawnSlimes() {
-    G.slimes = [];
-    var spots = [[-2, 2], [16, 0], [-4, 16], [18, 18], [0, -8], [20, 6], [30, 24], [24, -6], [-16, -12]];
-    spots.forEach(function (q) { var h = heightAt(q[0], q[1]); if (h > SEA) G.slimes.push(mkSlime(q[0] + 0.5, h + 1, q[1] + 0.5, false)); });
-    var kh = heightAt(18, 16); G.king = mkSlime(18.5, kh + 1, 16.5, true); G.slimes.push(G.king);
+    G.slimes = []; G.king = null;
   }
   function groundY(x, z, fromY) {
     for (var y = Math.min(SY - 1, Math.floor(fromY)); y >= 0; y--) if (solid(getB(Math.floor(x), y, Math.floor(z)))) return y + 1;
@@ -2454,30 +2917,17 @@
         continue;
       }
       m.t -= dt;
-      var gy = groundY(m.x, m.z, m.y + 0.5);
-      var onG = m.y <= gy + 0.01;
-      if (onG && m.t <= 0) {
-        m.t = m.king ? 1.6 : 1.1 + Math.random();
-        var dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz);
-        if (d < (m.king ? 18 : 10)) m.dir = Math.atan2(dz, dx); else m.dir += (Math.random() - 0.5) * 2;
-        var sp = m.king ? 3 : 2.4;
-        m.vx = Math.cos(m.dir) * sp; m.vz = Math.sin(m.dir) * sp; m.vy = m.king ? 6 : 5;
-      }
-      m.vy -= 18 * dt;
-      var nx = m.x + m.vx * dt, nz = m.z + m.vz * dt;
-      if (!solid(getB(Math.floor(nx), Math.floor(m.y + 0.3), Math.floor(m.z)))) m.x = nx;
-      if (!solid(getB(Math.floor(m.x), Math.floor(m.y + 0.3), Math.floor(nz)))) m.z = nz;
-      m.y += m.vy * dt;
-      gy = groundY(m.x, m.z, m.y + 0.5);
-      if (m.y < gy) { m.y = gy; m.vy = 0; m.vx *= 0.3; m.vz *= 0.3; }
+      moveRoam21(m, dt, m.king ? 2.2 : 1.8, m.king ? 18 : 12);
+      var gy = m.y;
+      m.vy = Math.sin(Date.now() / 180 + m.size) > 0 ? 1 : 0;
       var sq = m.vy > 0.5 ? 1.15 : (m.y <= gy + 0.01 ? 0.9 : 1);
       m.g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
       m.g.position.set(m.x, m.y, m.z);
-      m.g.rotation.y = -m.dir + Math.PI / 2;
+      if (m.face21 != null) m.g.rotation.y = m.face21;
       if (m.hurt > 0) { m.hurt -= dt; m.body.material.emissive = new THREE.Color(m.hurt > 0 ? '#ff2020' : '#000000'); }
       // gentle bump: small knockback, no damage (kid friendly)
       var pd = Math.hypot(p.x - m.x, p.z - m.z);
-      if (pd < m.size * 0.6 + 0.3 && Math.abs(p.y - m.y) < m.size && m.bumpT == null) { p.vx += (p.x - m.x) * 6; p.vz += (p.z - m.z) * 6; p.vy = Math.max(p.vy, 4); m.bumpT = 1; }
+      if (inWild21(p.x, p.z) && pd < m.size * 0.6 + 0.3 && Math.abs(p.y - m.y) < m.size && m.bumpT == null) { p.vx += (p.x - m.x) * 6; p.vz += (p.z - m.z) * 6; p.vy = Math.max(p.vy, 4); m.bumpT = 1; }
       if (m.bumpT != null) { m.bumpT -= dt; if (m.bumpT <= 0) m.bumpT = null; }
     }
     // boss bar
@@ -2674,7 +3124,7 @@
     // king respawn
     if (!G.king && G.kingRespawn > 0) {
       G.kingRespawn -= dt;
-      if (G.kingRespawn <= 0) { var kh = heightAt(18, 16); G.king = mkSlime(18.5, kh + 1, 16.5, true); G.slimes.push(G.king); notify('👑 A new Giant King Slime appeared!'); }
+      if (G.kingRespawn <= 0) { G.kingRespawn = 0; }
     }
     updatePops(dt);
   }
@@ -2886,6 +3336,7 @@
   }
   function removeZombieMesh(z) { if (z && z.g) scene.remove(z.g); }
   function spawnZombieNear() {
+    if (!inWild21(G.player.x, G.player.z)) return;
     var p = G.player, a = Math.random() * Math.PI * 2, d = 9 + Math.random() * 7;
     var x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
     var y = inCave() ? groundY(x, z, p.y + 1) : heightAt(Math.floor(x), Math.floor(z)) + 1;
@@ -2899,6 +3350,7 @@
   }
   function hurtPlayer(n) {
     if (!G || G.hp <= 0) return;
+    if (!G.player || !inWild21(G.player.x, G.player.z)) return;
     if (G.invuln > 0) return;
     G.hp = Math.max(0, G.hp - n); G.invuln = 1.2; G.regenT = 0;
     snd('hit'); G.shake = 0.3;
@@ -2906,7 +3358,7 @@
     if (G.hp <= 0) {
       var sp = spawnPoint(); G.player.x = sp.x; G.player.y = sp.y; G.player.z = sp.z; G.player.vx = G.player.vy = G.player.vz = 0;
       G.hp = 10; G.invuln = 2;
-      notify('💫 You got dizzy! Back at spawn, blocks are safe.');
+      controlWaves21('stop'); notify('🏡 You fell in the Wilderness! You are safe at the fort and kept all your items.');
     }
   }
   function updateHearts(dt) {
@@ -2922,16 +3374,6 @@
     if (!G.zombies) G.zombies = [];
     var hostOrSolo = !(MP && MP.role === 'client');
     if (hostOrSolo) {
-      var night = isNightNow(), cave = inCave();
-      G.zSpawnT = (G.zSpawnT || 3) - dt;
-      if ((night || cave) && G.zSpawnT <= 0) {
-        G.zSpawnT = 4;
-        if (G.zombies.length < 6) spawnZombieNear();
-      }
-      if (!night && !cave) {
-        for (var j = G.zombies.length - 1; j >= 0; j--) { removeZombieMesh(G.zombies[j]); G.zombies.splice(j, 1); }
-      }
-    }
     var p = G.player;
     for (var i = G.zombies.length - 1; i >= 0; i--) {
       var z = G.zombies[i];
@@ -2944,32 +3386,12 @@
         continue;
       }
       if (hostOrSolo) {
-        var tg = nearestTarget(z.x, z.z);
-        var dx = tg.x - z.x, dz = tg.z - z.z, d = Math.hypot(dx, dz) || 1;
-        z.dir = Math.atan2(dx, dz);
-        var sp = 2.2;
-        var nx = z.x + dx / d * sp * dt, nz = z.z + dz / d * sp * dt;
-        var fy = Math.floor(z.y + 0.2);
-        if (!solid(getB(Math.floor(nx), fy, Math.floor(z.z))) || !solid(getB(Math.floor(nx), fy + 1, Math.floor(z.z)))) {
-          if (solid(getB(Math.floor(nx), fy, Math.floor(z.z))) && !solid(getB(Math.floor(nx), fy + 1, Math.floor(z.z))) && !solid(getB(Math.floor(nx), fy + 2, Math.floor(z.z)))) { z.x = nx; z.y = fy + 1; }
-          else if (!solid(getB(Math.floor(nx), fy, Math.floor(z.z)))) z.x = nx;
-        }
-        if (!solid(getB(Math.floor(z.x), fy, Math.floor(nz)))) z.z = nz;
-        else if (!solid(getB(Math.floor(z.x), fy + 1, Math.floor(nz))) && !solid(getB(Math.floor(z.x), fy + 2, Math.floor(nz)))) { z.z = nz; z.y = fy + 1; }
-        z.vy -= 18 * dt; z.y += z.vy * dt;
-        var gy = groundY(z.x, z.z, z.y + 0.6);
-        if (z.y < gy) { z.y = gy; z.vy = 0; }
-        // bump local player
-        if (Math.hypot(p.x - z.x, p.z - z.z) < 1.0 && Math.abs(p.y - z.y) < 1.8) {
-          if (G.invuln <= 0) { hurtPlayer(1); p.vx += (p.x - z.x) * 5; p.vz += (p.z - z.z) * 5; }
-        }
-        if (tg.q && Math.hypot(tg.q.x - z.x, tg.q.z - z.z) < 1.0 && Math.abs(tg.q.y - z.y) < 1.8) {
-          if (!(tg.q.hurtCd > 0)) { tg.q.hurtCd = 1.2; sendC(tg.q.conn, { t: 'hurt', n: 1 }); }
-        }
+        moveRoam21(z, dt, 2.0, 16);
+        z.dir = z.face21 || 0;
       } else {
         var k = Math.min(1, dt * 10);
         z.x += ((z.tx == null ? z.x : z.tx) - z.x) * k; z.y += ((z.ty == null ? z.y : z.ty) - z.y) * k; z.z += ((z.tz == null ? z.z : z.tz) - z.z) * k;
-        if (Math.hypot(p.x - z.x, p.z - z.z) < 1.0 && Math.abs(p.y - z.y) < 1.8 && G.invuln <= 0) { hurtPlayer(1); p.vx += (p.x - z.x) * 5; p.vz += (p.z - z.z) * 5; }
+        if (inWild21(p.x, p.z) && sight21(z, p) && Math.hypot(p.x - z.x, p.z - z.z) < 1.0 && Math.abs(p.y - z.y) < 1.8 && G.invuln <= 0) { hurtPlayer(1); p.vx += (p.x - z.x) * 5; p.vz += (p.z - z.z) * 5; }
       }
       z.walk += dt * 7;
       z.legL.rotation.x = Math.sin(z.walk) * 0.6; z.legR.rotation.x = -Math.sin(z.walk) * 0.6;
@@ -2977,6 +3399,7 @@
       z.g.rotation.y = z.dir || 0;
       if (z.hurt > 0) { z.hurt -= dt; z.body.material.emissive = new THREE.Color('#ff2020'); z.head.material.emissive = new THREE.Color('#ff2020'); }
       else { z.body.material.emissive = new THREE.Color('#000000'); z.head.material.emissive = new THREE.Color('#000000'); }
+    }
     }
     if (MP && MP.role === 'host') Object.keys(MP.players).forEach(function (k) { var q = MP.players[k]; if (q.hurtCd > 0) q.hurtCd -= dt; });
   }
@@ -3208,6 +3631,7 @@
     else if (d.t === 'e' && Array.isArray(d.l)) { if (!G.world15) { applyEdits(d.l); mpBroadcast({ t: 'e', l: d.l }, q); } }
     else if (d.t === 'wv19') applyWaveNet19(d);
     else if (d.t === 'fhit19') { if (MP.role === 'host') hostFoeHit19(d); }
+    else if (d.t === 'wctl21') { if (MP.role === 'host') { if (d.a === 'start') { if (q.has && inWild21(q.x, q.z) && Math.hypot(q.x - CAMP21.x, q.z - CAMP21.z) < 10) { var sk21 = Object.keys(MP.players).filter(function (k) { return MP.players[k] === q; })[0]; if (sk21 != null) startWaves21(sk21); } } else if (d.a === 'stop') stopLocal21(); } }
     else if (d.t === 'hit') {
       var m = findMob(d.id | 0);
       if (m) { var before = m.hp; hitMob(m, Math.max(1, Math.min(15, d.d | 0)), true); if (m.zombie) m.mine = false; }
@@ -4308,11 +4732,15 @@
     return { dragon: true, nid: mobSeq++, g: g, body: body, x: x, y: y, z: z, vx: 0, vy: 0, vz: 0, size: 3.2, hp: 40, maxhp: 40, hurt: 0, a: 0, cx: x, cz: z };
   }
   function dragonHome() {
-    // near the starter sky island (8, -22)
-    return { x: 8.5, z: -22.5, y: 36 };
+    return { x: 35.5, z: WZ21 - 110, y: 36 };
   }
   function updateDragon(dt) {
     var p = G.player;
+    if (!anyWild21()) {
+      if (G.dragon) { scene.remove(G.dragon.g); G.dragon = null; }
+      if (UI.dboss) UI.dboss.classList.remove('show');
+      return;
+    }
     if (!G.dragon && !(G.dragonRespawn > 0)) {
       var h = dragonHome();
       if (Math.hypot(p.x - h.x, p.z - h.z) < 90) G.dragon = mkDragon(h.x + 10, h.y, h.z);
@@ -4615,7 +5043,7 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWaves19(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
@@ -4651,15 +5079,34 @@
         clear: function () { MP = null; }
       },
       vil18: function () { return { starter: starterV18().houses.length, villages: villagesNear18(G.player.x, G.player.z, 400).map(function (v) { return { key: v.key, x: v.x, z: v.z, y: v.y, houses: v.houses.length, biome: v.biome || 'starter' }; }), villagers: VIL18.list.map(function (q) { return { name: q.name, x: q.x, z: q.z, v: q.v.key }; }), near: rpgNear && rpgNear.id }; },
-      talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
+      talk18: function () { if (rpgNear) { if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else if (rpgNear.id === 'camp21') openCamp21(); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
       warpAbs18: function (x, y, z) { warpTo(x, y, z); },
       warp20: function (x, z) { warpTo(x, groundAt19(x, z) + 0.05, z); },
       rs20: function (x, z) { var c = new THREE.Color(); groundColor19(x, z, 0, c); var parts = { cubes: {}, samples: [], cactus: 0, trees: 0 }; G.cmap.forEach(function (ch, k) { var p = k.split(','), x0 = +p[0] * CS, z0 = +p[1] * CS; for (var lx = 0; lx < CS; lx++) for (var lz = 0; lz < CS; lz++) { for (var y = 11; y <= Math.min(SY - 1, ch.maxY || 0); y++) { var id = ch.data[lidx(lx, y, lz)]; if (id === AIR) continue; var wx = x0 + lx, wz = z0 + lz; if (id === CACTUS) parts.cactus++; if (y <= groundTop19(wx, wz)) continue; if (id === WATER) continue; if (isGround19(wx, y, wz, id) || isTreeBlock19(wx, y, wz, id)) continue; var fort = wx >= FORT.x0 - 2 && wx <= FORT.x1 + 2 && wz >= FORT.z0 - 2 && wz <= FORT.z1 + 2; var town = wx >= 17 && wx <= 51 && wz >= -25 && wz <= 15; if (!fort && !town && y < 25) { parts.cubes[id] = (parts.cubes[id] || 0) + 1; if (parts.samples.length < 15) parts.samples.push([wx, y, wz, id]); } } } }); var ts = treeList19(-45, -35, 55, 60); return { biome: biomeAt(x, z), color: [c.r, c.g, c.b], far: [biomeAt(300, 300), biomeAt(-300, 0), biomeAt(0, -300)], trees: ts.length, oaks: ts.filter(function (t) { return t.kind === 'oak'; }).length, pines: ts.filter(function (t) { return t.kind === 'pine'; }).length, terrain: Object.keys(G.chunks).filter(function (k) { return !!G.chunks[k].terrain19; }).length, cubes: parts }; },
       rs19: function () { var R = rs19(); return { wave: R.wave, phase: R.phase, timer: R.timer, gate: R.gate, foes: R.foes.map(function (f) { return { id: f.id, x: f.x, z: f.z, hp: f.hp }; }), arrows: G.inv[ARROW] || 0, bow: RPG && RPG.bow || 0, logs: G.inv[WOOD] || 0, gold: RPG && RPG.gold, near: rpgNear && rpgNear.id, fortY: fortY19(), trees: treeList19(Math.floor(G.player.x) - 60, Math.floor(G.player.z) - 60, Math.floor(G.player.x) + 60, Math.floor(G.player.z) + 60).filter(function (t) { return !treeDown19(t); }).map(function (t) { return [t.x, t.th, t.z]; }), ground: groundAt19(G.player.x, G.player.z), hide: function (what) { Object.keys(G.chunks).forEach(function (k) { var c = G.chunks[k]; if (what === 'solid') c.solid.visible = false; if (what === 'terr' && c.terrain19) c.terrain19.visible = false; }); }, wall: (function(){var o=[]; for (var y=12;y<19;y++) o.push(getB(0,y,22)); var c=G.chunks['0,1']; return {o:o, solid:c?c.solid.geometry.getAttribute('position').count:null, tree: c&&c.trees19?c.trees19.geometry.getAttribute('position').count:null};})(), dbg: (function(){ var x=Math.floor(G.player.x), z=Math.floor(G.player.z)-6, o=[]; for (var y=8;y<22;y++){ var id=getB(x,y,z); o.push([y,id,isGround19(x,y,z,id)]); } return {top: groundTop19(x,z), h: groundH19(x+0.5,z+0.5), ha: heightAt(x,z), o:o, terr: (function(){var c=G.chunks[cdiv(x)+','+cdiv(z)]; return c? [c.terrain19.geometry.getAttribute('position').count, c.solid.geometry.getAttribute('position').count, c.solid.visible, Object.keys(G.chunks).map(function(k){return G.chunks[k].solid.geometry.getAttribute('position').count;}).reduce(function(a,b){return a+b;},0)]:null;})() }; })(), chunks: Object.keys(G.chunks).length, terrain: Object.keys(G.chunks).filter(function (k) { return !!G.chunks[k].terrain19; }).length }; },
       sel19: function (id) { G.sel = HOTBAR.indexOf(id); renderHotbar(); updateFireLabel(); },
       gold19: function (n) { RPG.gold = n; },
-      startWave19: function () { var R = rs19(); if (R.phase !== 'fight') { R.wave++; spawnWave19(); } },
-      talk19: function () { if (rpgNear) { if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
+      startWave19: function () { var R = rs19(); if (R.phase === 'idle') { startWaves21('me'); } if (R.phase !== 'fight') { R.wave++; spawnWave19(); } },
+      w21: function () { var R = rs19(); return { border: WZ21, camp: CAMP21, wild: inWild21(G.player.x, G.player.z), hp: G.hp, slimes: (G.slimes || []).map(function (m) { return [m.x, m.y, m.z, m.king]; }), zombies: (G.zombies || []).map(function (m) { return [m.x, m.y, m.z]; }), dragon: G.dragon ? [G.dragon.x, G.dragon.y, G.dragon.z] : null, foes: R.foes.map(function (m) { return [m.x, m.y, m.z]; }), phase: R.phase, wave: R.wave, objects: Object.keys(R.border21 || {}), ditch: [groundAt19(28.5, WZ21), groundAt19(28.5, WZ21 + 4)], bridge: groundAt19(8.5, WZ21), selected: HOTBAR[G.sel] }; },
+      night21: function (on) { G.nightLock = on ? 2 : 1; },
+      wallTest21: function () {
+        var R = rs19(), p = G.player;
+        for (var i = 0; i < G.zombies.length; i++) removeZombieMesh(G.zombies[i]); G.zombies = [];
+        for (var j = 0; j < G.slimes.length; j++) scene.remove(G.slimes[j].g); G.slimes = []; G.king = null;
+        var cx = Math.floor(CAMP21.x), cz = Math.floor(CAMP21.z) - 8;
+        var gy = groundTop19(cx, cz);
+        var wall = [];
+        for (var x = cx - 18; x <= cx + 18; x++) for (var y = 1; y <= 3; y++) { setB(x, gy + y, cz, PLANKS, false); wall.push([x, gy + y, cz]); }
+        // enclose a small area so the monster cannot route around the ends
+        for (var z = cz; z <= cz + 8; z++) { [-18, 18].forEach(function (dx) { for (var y = 1; y <= 3; y++) { setB(cx + dx, gy + y, z, PLANKS, false); wall.push([cx + dx, gy + y, z]); } }); }
+        warpTo(cx + 0.5, groundAt19(cx + 0.5, cz + 3.5), cz + 3.5);
+        var zb = mkZombie(cx + 0.5, groundAt19(cx + 0.5, cz - 3.5), cz - 3.5); G.zombies.push(zb);
+        R.testWall21 = wall;
+        return { wallZ: cz, start: [zb.x, zb.y, zb.z], player: [G.player.x, G.player.y, G.player.z] };
+      },
+      clearWall21: function () { var R = rs19(); (R.testWall21 || []).forEach(function (q) { setB(q[0], q[1], q[2], AIR, false); }); R.testWall21 = []; },
+      stray21: function () { var sp = spawnPoint(); G.zombies.push(mkZombie(sp.x, sp.y, sp.z)); },
+      talk19: function () { if (rpgNear) { if (rpgNear.id === 'camp21') openCamp21(); else if (rpgNear.id === 'store19' || rpgNear.id === 'fletch19') open19(rpgNear); else if (rpgNear.id === 'villager') openVillager18(rpgNear.vil); else openRpg(rpgNear.id); } return rpgNear && rpgNear.id; },
       break14: function () { breakBlock(); }, ft19: function (x,y,z) { var t = findTree19(x,y,z); return { t: t, down: t ? treeDown19(t) : null, id: getB(x,y,z), placed: placedEdit19(x,y,z) }; }, place19: function () { placeBlock(); }, la19: function () { return rs19().lastArrow; }, tb19: function (x,y,z) { return isTreeBlock19(x,y,z,getB(x,y,z)); },
 rpg14: function () { return RPG ? { xp: RPG.xp, gold: RPG.gold, mining: lvl('mining'), quests: RPG.quests, near: rpgNear && rpgNear.id, npcs: rpgNpcs.length, town: [TOWN.y, getB(29, TOWN.y, -6)], team: !!document.querySelector('.b3-team.show'), wait: (document.querySelector('.b3-team') || {}).innerText } : null; },
       warp14: function (x, z) { var y = heightAt(Math.floor(x), Math.floor(z)); warpTo(x, (TOWN.y || y) + 1, z); },
