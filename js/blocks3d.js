@@ -628,7 +628,7 @@
     if (swordHit19()) return;
     var mob = mobInFront(sel === SWORD ? 6 : 5.5, sel === SWORD ? 0.35 : 0.5);
     if (mob) { hitMob(mob, sel === SWORD ? 5 : 2); swing(); if (sel === SWORD) snd('swoosh'); return; }
-    var ch = chestInFront(); if (ch) { openChest(ch); swing(); return; }
+    var ch = chestInFront(); if (ch) { if (l2kid() && inWild21(ch.x, ch.z)) l2wildLock(ch); else openChest(ch); swing(); return; }
     if (petAnimalNear()) { swing(); return; }
     swing();
     var t = raycast(6); if (!t) return;
@@ -724,9 +724,9 @@
     if (MP.role === 'host') return MP.team ? MP.team.left : TEAM_TIME;
     return MP.teamLeft == null ? TEAM_TIME : MP.teamLeft;
   }
-  function locked() { return !!(global.PlayClock && PlayClock.isLocked()); }
-  function lockShown() { return !!(UI && UI.lock.classList.contains('show')); }
-  function showLock() {
+  function locked() { return false; }
+  function lockShown() { return false; }
+  function showLock() { return;
     if (!G || !UI) return;
     G.paused = true; keys = {}; saveNow();
     try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
@@ -911,9 +911,12 @@
           var pr = questProg(q);
           return '<div class="b3-qrow">' + esc(q.name) + ': ' + pr + '/' + q.need + (pr >= q.need ? ' <button type="button" data-rx="claim" data-q="' + q.id + '">Claim reward</button>' : '') + '</div>';
         }).join('');
-      } else if (npc.id === 'shop') {
+      }
+      if (l2kid() && (npc.id === 'lumber' || npc.id === 'miner')) h += '<div class="b3-shop"><button type="button" data-l2note="' + npc.id + '">📜 Read quest note</button></div>';
+      if (l2kid() && RPG.learn2 && RPG.learn2.quest && !RPG.learn2.quest.done) h += '<div class="b3-shop"><button type="button" data-l2deliver="' + npc.id + '">📜 Deliver quest note items</button></div>';
+      else if (npc.id === "shop") {
         h += '<b>Sell</b><div class="b3-shop">' + [[STONE, 1], [WOOD, 2], [GOLD, 5], [DIAMOND, 8], [CRYSTAL, 4], [RAINBOW, 3]].map(function (s) { return '<button type="button" data-rx="sell" data-id="' + s[0] + '">' + esc(itemName(s[0])) + ' (' + (G.inv[s[0]] || 0) + ') → ' + s[1] + ' 🪙</button>'; }).join('') + '</div>';
-        h += '<b>Buy</b><div class="b3-shop">' + [['pick', '⛏️ Fast pickaxe', 20], ['axe', '🪓 Fast axe', 20], ['armor', '🛡️ Armor (+4 ❤️)', 30]].map(function (s) { return '<button type="button" data-rx="buy" data-it="' + s[0] + '"' + (RPG.tools[s[0]] ? ' disabled' : '') + '>' + s[1] + ' · ' + (RPG.tools[s[0]] ? 'owned' : s[2] + ' 🪙') + '</button>'; }).join('') + '<button type="button" data-rx="buygold">Buy 5 stone · 5 🪙</button></div>';
+        h += '<b>Buy</b><div class="b3-shop">' + [['pick', '⛏️ Fast pickaxe', 20], ['axe', '🪓 Fast axe', 20], ['armor', '🛡️ Armor (+4 ❤️)', 30]].map(function (s) { return '<button type="button" data-rx="buy" data-it="' + s[0] + '"' + (RPG.tools[s[0]] ? ' disabled' : '') + '>' + s[1] + ' · ' + (RPG.tools[s[0]] ? 'owned' : s[2] + ' 🪙') + '</button>'; }).join('') + '<button type="button" data-rx="buygold">Buy 5 stone · 5 🪙</button></div>' + (l2kid() ? '<b>Buy with coins</b><div class="b3-shop"><button type="button" data-l2shop="food">🍞 Bread · 🏷️ 2 🪙</button><button type="button" data-l2shop="planks">🟫 5 Planks · 🏷️ 2 🪙</button></div>' : '');
       } else {
         h += '<b>Backpack → Bank</b><div class="b3-shop">' + bagItems().map(function (it) { return '<button type="button" data-rx="dep" data-id="' + it[0] + '">Deposit ' + esc(itemName(it[0])) + ' (' + it[1] + ')</button>'; }).join('') + '</div>';
         h += '<b>Bank → Backpack</b><div class="b3-shop">' + Object.keys(RPG.bank).filter(function (k) { return RPG.bank[k] > 0; }).map(function (k) { return '<button type="button" data-rx="wd" data-id="' + k + '">Withdraw ' + esc(itemName(+k)) + ' (' + RPG.bank[k] + ')</button>'; }).join('') + '</div>';
@@ -922,6 +925,10 @@
     h += '</div>'; rpgPanel.innerHTML = h;
   }
   function rpgClick(e) {
+    var l2s = e.target.closest('[data-l2shop]'); if (l2s) { l2buy(l2s.getAttribute('data-l2shop'), 'sam'); return; }
+    var l2n = e.target.closest('[data-l2note]'); if (l2n) { l2openNote(l2n.getAttribute('data-l2note')); return; }
+    var l2d = e.target.closest('[data-l2deliver]'); if (l2d) { l2deliver(l2d.getAttribute('data-l2deliver')); return; }
+    var l2b = e.target.closest('[data-l2build]'); if (l2b) { l2openBuild(); return; }
     var ls = e.target.closest('[data-learn-shop]');
     if (ls) { openLearnShop19(ls.getAttribute('data-learn-shop')); return; }
     var cb21 = e.target.closest('[data-camp21]');
@@ -1419,7 +1426,7 @@
     var line = VLINES18[Math.floor(Math.random() * VLINES18.length)];
     rpgPanel.innerHTML = '<div class="b3-rpg-card"><button type="button" class="b3-rpg-x" data-rx="close">✖</button><div class="b3-rpg-gold">🪙 ' + RPG.gold + ' gold</div><h3>🙂 ' + esc(q.name) + '</h3><p>"' + esc(line) + '"</p>' +
       (msg ? '<p>' + esc(msg) + '</p>' : '') +
-      '<div class="b3-shop"><button type="button" data-rx="vtrade">🪵 Give 3 logs → get 2 🪙</button><button type="button" data-rx="close">👋 Bye</button></div></div>';
+      '<div class="b3-shop"><button type="button" data-rx="vtrade">🪵 Give 3 logs → get 2 🪙</button>' + (l2kid() ? '<button type="button" data-l2build="1">🏗️ Build request</button><button type="button" data-l2note="vil">📜 Read quest note</button>' : '') + '<button type="button" data-rx="close">👋 Bye</button></div></div>';
   }
 
 
@@ -1841,7 +1848,6 @@
       h += '<b>Buy</b><div class="b3-shop">' + [['planks', '🟫 5 Planks', 2], ['stone', '⬜ 5 Stone', 2], ['glass', '🪟 5 Glass', 3], ['food', '🍞 Bread (+3 ❤️)', 2], ['arrows', '➶ 10 Arrows', 2], ['bsword', '🗡️ Steel Sword', 25]].map(function (s) { return '<button type="button" data-rx="s19buy" data-it="' + s[0] + '">' + s[1] + ' · ' + s[2] + ' 🪙</button>'; }).join('') + '</div>';
       h += '<b>Sell</b><div class="b3-shop"><button type="button" data-rx="s19sell" data-it="logs">🪵 Sell 1 log → 1 🪙 (' + (G.inv[WOOD] || 0) + ')</button><button type="button" data-rx="s19sell" data-it="logs5">🪵 Sell 5 logs → 6 🪙</button></div>';
       h += '<b>Trade</b><div class="b3-shop"><button type="button" data-rx="s19planks">🪵 1 log → 4 Planks</button></div>';
-      h += learnShop19('store');
     } else {
       var fl = lvl('fletch'), wc = lvl('wood');
       h += '<h3>🏹 Fletcher Fern</h3><p>"Bring me logs and I\'ll make you a bow!"</p><p>Fletching level ' + fl + ' · Woodcutting level ' + wc + ' · 🪵 ' + (G.inv[WOOD] || 0) + ' logs · ➶ ' + (G.inv[ARROW] || 0) + ' arrows · Bow: ' + (RPG.bow ? bowName19(RPG.bow) : 'none') + '</p>';
@@ -1849,7 +1855,6 @@
         '<button type="button" data-rx="f19" data-it="oak"' + (fl < 5 ? ' disabled' : '') + '>🏹 Oak Bow · 4 logs' + (fl < 5 ? ' (Fletching 5)' : '') + '</button>' +
         '<button type="button" data-rx="f19" data-it="willow"' + (fl < 10 ? ' disabled' : '') + '>🏹 Willow Bow · 5 logs' + (fl < 10 ? ' (Fletching 10)' : '') + '</button></div>';
     }
-    if (tab !== 'store19') h += learnShop19('fletcher');
     if (msg) h += '<p>' + esc(msg) + '</p>';
     h += '</div>'; rpgPanel.innerHTML = h;
   }
@@ -1889,6 +1894,7 @@
     var R = rs19(), it = b.getAttribute('data-it'), msg = '';
     function logs(n) { return (G.inv[WOOD] || 0) >= n; }
     if (a === 's19buy') {
+      l2buy(it, 'store'); return;
       var cost = { planks: 2, stone: 2, glass: 3, food: 2, arrows: 2, bsword: 25 }[it];
       if (RPG.gold < cost) msg = 'Not enough gold!';
       else { RPG.gold -= cost; if (it === 'planks') addInv(PLANKS, 5); if (it === 'stone') addInv(STONE, 5); if (it === 'glass') addInv(GLASS, 5); if (it === 'food') addInv(FOOD, 1); if (it === 'arrows') addInv(ARROW, 10); if (it === 'bsword') RPG.bsword = 1; msg = '🛒 Bought!'; snd('good'); }
@@ -1898,6 +1904,7 @@
     } else if (a === 's19planks') {
       if (!logs(1)) msg = 'You need a log.'; else { G.inv[WOOD] -= 1; addInv(PLANKS, 4); msg = 'Made 4 planks!'; snd('good'); }
     } else if (a === 'f19') {
+      l2craft(it); return;
       var need = { short: 3, arrows: 1, oak: 4, willow: 5 }[it];
       if (it === 'oak' && lvl('fletch') < 5) msg = 'Need Fletching level 5.';
       else if (it === 'willow' && lvl('fletch') < 10) msg = 'Need Fletching level 10.';
@@ -1995,7 +2002,7 @@
   }
   function clearFoes19() { var R = rs19(); R.foes.forEach(function (f) { scene.remove(f.mesh); }); R.foes = []; }
   function resetWaves19(msg) { var R = rs19(); clearFoes19(); R.gate = R.gateMax; R.phase = 'break'; R.timer = 15; notify(msg); }
-  function pausedWaves19() { return G.paused || lockShown() || !!(UI.team && UI.team.classList.contains('show')) || !!(MP && MP.team && MP.team.quiz); }
+  function pausedWaves19() { return G.paused; }
   function updateWaves19(dt) {
     var R = rs19(); if (!G || !scene) return;
     buildNpcs19();
@@ -2455,6 +2462,407 @@
     enforceSafe21();
   }
 
+  /* ---------- LEARN2: in-game learning (no quiz breaks) ---------- */
+  var L2 = { ui: null, task: null, hunt: null, chest: null, tick: 0, note: null };
+  function l2grade() { if (opts.adult) return 'adult'; var g = opts.grade || 'grade2'; return g === 'prek' || g === 'grade2' || g === 'grade3' ? g : 'grade2'; }
+  function l2kid() { return l2grade() !== 'adult'; }
+  function l2R(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function l2P(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function l2S(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function l2rep(s, n) { var o = []; for (var i = 0; i < n; i++) o.push(s); return o.join(' '); }
+  function l2clean(t) { return String(t || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\uFE0F\u200D]/gu, ' ').replace(/×/g, ' times ').replace(/\s+/g, ' ').trim(); }
+  function l2speak(t) { try { if (!global.speechSynthesis) return; global.speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(l2clean(t)); u.lang = 'en-US'; u.rate = 0.85; global.speechSynthesis.speak(u); } catch (e) {} }
+  function l2skillName(id) {
+    var m = global.KidsLearn && KidsLearn.MAP, out = id;
+    if (m) Object.keys(m).forEach(function (g) { m[g].forEach(function (s) { if (s.id === id) out = s.name; }); });
+    return out;
+  }
+  function l2toast(t) {
+    if (!UI || !UI.root) return;
+    var e = el('div', 'l2-toast', esc(t)); UI.root.appendChild(e);
+    setTimeout(function () { if (e.parentNode) e.parentNode.removeChild(e); }, 2800);
+  }
+  // Record an in-game learning moment in the adaptive engine (counts on the Progress page).
+  function l2learn(skill, ok, label) {
+    if (!l2kid() || !global.KidsLearn || !skill) return;
+    var g = l2grade(), r = null;
+    try { r = KidsLearn.gameResult ? KidsLearn.gameResult(g, skill, ok, label) : null; } catch (e) {}
+    if (ok) l2toast(r && r.up ? '📚 Learned: +1 ' + r.name + ' (level ' + r.level + ')' : '📚 ' + l2skillName(skill) + ': nice work!');
+  }
+  function l2level(skill) {
+    try {
+      var d = KidsLearn.data(), k = Object.keys(d).filter(function (x) { return x.slice(-(l2grade().length + 1)) === '_' + l2grade(); })[0];
+      var s = k && d[k].skills[skill]; return s ? s.level : 1;
+    } catch (e) { return 1; }
+  }
+  function l2host() { return (UI && UI.root) || document.body; }
+  function l2close() {
+    if (L2.ui) { L2.ui.remove(); L2.ui = null; }
+    L2.task = null;
+    try { if (global.speechSynthesis) global.speechSynthesis.cancel(); } catch (e) {}
+    if (G && !(rpgPanel && rpgPanel.classList.contains('show'))) G.paused = false;
+  }
+  function l2open(html, task) {
+    if (L2.ui) L2.ui.remove();
+    L2.ui = el('div', 'l2-overlay', '<div class="l2-card' + (l2grade() === 'prek' ? ' l2-prek' : '') + '">' + html + '</div>');
+    l2host().appendChild(L2.ui);
+    L2.task = task || null;
+    if (G) G.paused = true;
+    try { document.exitPointerLock && document.exitPointerLock(); } catch (e) {}
+    if (task && task.say && l2grade() === 'prek') setTimeout(function () { l2speak(task.say); }, 250);
+  }
+  function l2msg(t, bad) { var m = L2.ui && L2.ui.querySelector('.l2-msg'); if (m) { m.textContent = t; m.className = 'l2-msg' + (bad ? ' bad' : ''); } }
+  function l2head(title) { return '<div class="l2-head"><h3>' + title + '</h3><button type="button" class="l2-x" data-l2="close">✖</button></div>'; }
+  function l2listen(say) { return '<button type="button" class="l2-listen" data-l2="listen" data-say="' + esc(say) + '">🔊 Listen</button>'; }
+
+  /* ----- shopping: pay with coins ----- */
+  var L2ITEMS = {
+    planks: { name: '5 Planks', icon: '🟫', price: 2, unit: 'pack of planks' },
+    stone: { name: '5 Stone', icon: '⬜', price: 2, unit: 'pack of stone' },
+    glass: { name: '5 Glass', icon: '🪟', price: 3, unit: 'pack of glass' },
+    food: { name: 'Bread', icon: '🍞', price: 2, unit: 'bread' },
+    arrows: { name: '10 Arrows', icon: '➶', price: 2, unit: 'bundle of arrows' },
+    bsword: { name: 'Steel Sword', icon: '🗡️', price: 25, unit: 'sword' }
+  };
+  function l2give(it) {
+    if (it === 'planks') addInv(PLANKS, 5); if (it === 'stone') addInv(STONE, 5); if (it === 'glass') addInv(GLASS, 5);
+    if (it === 'food') addInv(FOOD, 1); if (it === 'arrows') addInv(ARROW, 10); if (it === 'bsword') RPG.bsword = 1;
+  }
+  function l2buy(it, shop) {
+    var I = L2ITEMS[it]; if (!I || !RPG) return;
+    if (!l2kid()) { // Dad: light shopping, unchanged
+      if (RPG.gold < I.price) { render19('Not enough gold!'); return; }
+      RPG.gold -= I.price; l2give(it); snd('good'); rpgSave(); renderHotbar(); render19('🛒 Bought!'); return;
+    }
+    var g = l2grade(), skill = g === 'prek' ? 'p_count' : g === 'grade2' ? 'g2_money' : 'g3_mul';
+    var lv = l2level(skill), t = { kind: 'pay', it: it, shop: shop, skill: skill, paid: [], wrong: 0 };
+    var price = I.price, text, say;
+    if (g === 'prek') {
+      price = Math.max(1, Math.min(5, I.price + (lv >= 3 ? 1 : 0)));
+      if (I.price > 5) price = 5;
+      t.price = price; t.cost = Math.min(I.price, RPG.gold);
+      text = 'Price: ' + l2rep('🪙', price) + '<br><b>' + price + '</b> coins';
+      say = 'The ' + I.name + ' costs ' + price + ' coins. Count ' + price + ' coins to pay.';
+    } else if (g === 'grade2') {
+      price = lv >= 2 ? I.price * 5 : I.price;
+      if (lv >= 3 && Math.random() < 0.5) { // change making
+        var paid = price + l2P([5, 10, 20]);
+        t.change = paid - price; t.price = t.change; t.cost = I.price;
+        text = 'Price tag: <b>' + price + ' 🪙</b><br>You pay with <b>' + paid + ' 🪙</b>. Put the change (' + paid + ' − ' + price + ') on the counter.';
+        say = text;
+      } else { t.price = price; t.cost = I.price; text = 'Price tag: <b>' + price + ' 🪙</b><br>Tap coins to pay exactly ' + price + '.'; say = text; }
+    } else {
+      var n = lv >= 2 ? l2R(2, 4) : 1;
+      t.n = n; t.price = I.price * n; t.cost = I.price * n;
+      if (lv >= 3 && Math.random() < 0.5) {
+        var pay3 = Math.ceil((t.price + 1) / 10) * 10 + 10;
+        t.change = pay3 - t.price; t.price = t.change; skill = t.skill = 'g3_addsub';
+        text = n + ' × ' + I.unit + ' at <b>' + I.price + ' 🪙</b> each.<br>You pay <b>' + pay3 + ' 🪙</b>. Make the change: ' + pay3 + ' − ' + (I.price * n) + '.';
+      } else text = (n > 1 ? 'You buy <b>' + n + '</b> × ' + I.unit + '. Each costs <b>' + I.price + ' 🪙</b>.<br>Pay the total: ' + n + ' × ' + I.price + '.' : 'Price tag: <b>' + I.price + ' 🪙</b>. Tap coins to pay exactly ' + I.price + '.');
+      say = text;
+    }
+    t.say = say;
+    var coins = g === 'prek' ? [[1, '🪙', '1']] : [[1, '🪙', '1'], [5, '🪙', '5'], [10, '🪙', '10']];
+    l2open(l2head((shop === 'sam' ? '🛒 Sam\'s Shop' : '🏪 General Store') + ' · ' + I.icon + ' ' + I.name) +
+      '<div class="l2-note">' + text + ' ' + l2listen(say) + '</div>' +
+      '<div class="l2-tray" data-l2tray>Counter: (empty)</div><div class="l2-paid">On the counter: <b data-l2sum>0</b></div>' +
+      '<div class="l2-coins">' + coins.map(function (c) { return '<button type="button" class="l2-coin" draggable="true" data-l2="coin" data-v="' + c[0] + '"><span>' + c[1] + '</span><b>' + c[2] + '</b></button>'; }).join('') + '</div>' +
+      '<p class="l2-tip">Tap a coin to put it on the counter. Tap a coin on the counter to take it back.</p>' +
+      '<div class="l2-msg"></div><button type="button" class="l2-go" data-l2="pay">💰 Pay</button>', t);
+    l2drawTray();
+  }
+  function l2drawTray() {
+    var t = L2.task; if (!t || !L2.ui) return;
+    var tray = L2.ui.querySelector('[data-l2tray]'), sum = t.paid.reduce(function (a, b) { return a + b; }, 0);
+    tray.innerHTML = t.paid.length ? t.paid.map(function (v, i) { return '<button type="button" class="l2-coin small" data-l2="uncoin" data-i="' + i + '">🪙<b>' + v + '</b></button>'; }).join('') : 'Counter: (empty)';
+    L2.ui.querySelector('[data-l2sum]').textContent = sum;
+  }
+  function l2pay() {
+    var t = L2.task; if (!t) return;
+    var sum = t.paid.reduce(function (a, b) { return a + b; }, 0), I = L2ITEMS[t.it];
+    if (sum === t.price) {
+      l2learn(t.skill, t.wrong === 0, 'shop');
+      var shop = t.shop, n = t.n || 1;
+
+      RPG.gold = Math.max(0, RPG.gold - t.cost); for (var i = 0; i < n; i++) l2give(t.it); snd('good'); rpgSave(); renderHotbar();
+      l2close();
+      if (shop === 'sam') renderRpg(); else render19('🛒 Paid ' + sum + ' and bought ' + (n > 1 ? n + ' × ' : '') + I.name + '!');
+      notify('🛒 Bought ' + I.name + '!');
+    } else {
+      t.wrong++; l2learn(t.skill, false, 'shop');
+      var hint = sum < t.price ? 'That is ' + sum + '. You need ' + (t.price - sum) + ' more. Try again!' : 'That is ' + sum + ', which is too much. Take some coins back and try again!';
+      l2msg('🙂 Almost! ' + hint, true); if (l2grade() === 'prek') l2speak('Almost! ' + hint);
+    }
+  }
+
+  /* ----- crafting by reading (Fletcher) ----- */
+  var L2REC = {
+    short: { name: 'Shortbow', icon: '🏹', tier: 1, need: { logs: 3 } },
+    arrows: { name: '10 Arrows', icon: '➶', need: { logs: 1 } },
+    oak: { name: 'Oak Bow', icon: '🏹', tier: 2, fl: 5, need: { logs: 4, string: 1 } },
+    willow: { name: 'Willow Bow', icon: '🏹', tier: 3, fl: 10, need: { logs: 5, string: 2 } }
+  };
+  var L2ING = { logs: ['🪵', 'logs'], string: ['🧵', 'string'], stone: ['⬜', 'stone'], feather: ['🪶', 'feathers'] };
+  function l2adultCraft(it) {
+    var Rc = L2REC[it], logs = Rc.need.logs;
+    if (Rc.fl && lvl('fletch') < Rc.fl) { render19('Need Fletching level ' + Rc.fl + '.'); return; }
+    if ((G.inv[WOOD] || 0) < logs) { render19('You need ' + logs + ' logs. Chop some trees!'); return; }
+    G.inv[WOOD] -= logs;
+    if (it === 'arrows') { addInv(ARROW, 10); addXp('fletch', 15); render19('Made 10 arrows!'); }
+    else { RPG.bow = Math.max(RPG.bow || 0, Rc.tier); addXp('fletch', 20 * Rc.tier); render19('Made a ' + Rc.name + '!'); }
+    snd('good'); rpgSave(); renderHotbar();
+  }
+  function l2craft(it) {
+    var Rc = L2REC[it]; if (!Rc) return;
+    if (!l2kid()) { l2adultCraft(it); return; }
+    if (Rc.fl && lvl('fletch') < Rc.fl) { render19('Need Fletching level ' + Rc.fl + '.'); return; }
+    var g = l2grade(), skill = g === 'prek' ? 'p_count' : g === 'grade2' ? 'g2_read' : 'g3_read';
+    var t = { kind: 'craft', it: it, skill: skill, put: {}, wrong: 0 };
+    var parts = Object.keys(Rc.need).map(function (k) { return Rc.need[k] + ' ' + L2ING[k][1]; });
+    var card, say;
+    if (g === 'prek') { card = '🏹 ' + Rc.name + '<br>Put ' + Rc.need.logs + ' logs:<br>' + l2rep('🪵', Rc.need.logs); say = 'Put ' + Rc.need.logs + ' logs to make ' + Rc.name + '.'; t.prek = true; }
+    else if (g === 'grade2') { card = '📜 Recipe card<br><b>' + Rc.name + '</b>: ' + parts.join(' and ') + '.'; say = Rc.name + ' needs ' + parts.join(' and ') + '.'; }
+    else { card = '📜 Recipe card<br>To craft a <b>' + Rc.name + '</b>, first gather ' + parts.join(', then add ') + '.'; say = card; }
+    t.say = say;
+    var keys = t.prek ? ['logs'] : ['logs', 'string', 'stone'];
+    l2open(l2head('🏹 Fletcher Fern · Recipe') + '<div class="l2-note l2-recipe">' + card + ' ' + l2listen(say) + '</div>' +
+      '<p>Read the recipe. Tap an ingredient to add one. Tap the table to take one back.</p>' +
+      '<div class="l2-tray" data-l2table>Table: (empty)</div>' +
+      '<div class="l2-coins">' + keys.map(function (k) { return '<button type="button" class="l2-coin" data-l2="ing" data-k="' + k + '"><span>' + L2ING[k][0] + '</span><b>' + L2ING[k][1] + '</b></button>'; }).join('') + '</div>' +
+      '<div class="l2-msg"></div><button type="button" class="l2-go" data-l2="craft">🔨 Craft</button>', t);
+  }
+  function l2drawTable() {
+    var t = L2.task; if (!t || !L2.ui) return;
+    var ks = Object.keys(t.put).filter(function (k) { return t.put[k] > 0; });
+    L2.ui.querySelector('[data-l2table]').innerHTML = ks.length ? ks.map(function (k) { return '<button type="button" class="l2-coin small" data-l2="uning" data-k="' + k + '">' + l2rep(L2ING[k][0], t.put[k]) + '</button>'; }).join(' ') : 'Table: (empty)';
+  }
+  function l2doCraft() {
+    var t = L2.task; if (!t) return;
+    var Rc = L2REC[t.it], ok = true;
+    ['logs', 'string', 'stone', 'feather'].forEach(function (k) { if ((t.put[k] || 0) !== (Rc.need[k] || 0)) ok = false; });
+    if (!ok) {
+      t.wrong++; l2learn(t.skill, false, 'recipe');
+      var want = Object.keys(Rc.need).map(function (k) { return Rc.need[k] + ' ' + L2ING[k][1]; }).join(' and ');
+      l2msg('🙂 Look at the recipe again. It asks for ' + want + '.', true); if (t.prek) l2speak('Look again. Put ' + Rc.need.logs + ' logs.');
+      return;
+    }
+    var logs = Rc.need.logs || 0;
+    if ((G.inv[WOOD] || 0) < logs) { l2close(); render19('You need ' + logs + ' logs. Chop some trees! 🌳'); return; }
+    l2learn(t.skill, t.wrong === 0, 'recipe');
+    G.inv[WOOD] -= logs;
+    if (t.it === 'arrows') { addInv(ARROW, 10); addXp('fletch', 15); }
+    else { RPG.bow = Math.max(RPG.bow || 0, Rc.tier); addXp('fletch', 20 * Rc.tier); }
+    snd('good'); rpgSave(); renderHotbar(); l2close();
+    render19(t.it === 'arrows' ? '➶ Made 10 arrows!' : '🏹 Made a ' + Rc.name + '! Select the Bow in your hotbar.');
+  }
+
+  /* ----- building with measurement ----- */
+  function l2placed() {
+    var out = [];
+    Object.keys(G.edits || {}).forEach(function (k) {
+      var id = G.edits[k]; if (id === AIR || id == null) return;
+      var p = k.split(',').map(Number); out.push({ x: p[0], y: p[1], z: p[2], id: id });
+    });
+    return out;
+  }
+  function l2measure(req) {
+    var list = l2placed().filter(function (b) { return !req.brick || b.id === BRICK; });
+    if (req.type === 'stack') {
+      var best = 0, cols = {};
+      list.forEach(function (b) { var k = b.x + ',' + b.z; (cols[k] = cols[k] || []).push(b.y); });
+      Object.keys(cols).forEach(function (k) { var ys = cols[k].sort(function (a, b) { return a - b; }), run = 1; best = Math.max(best, 1); for (var i = 1; i < ys.length; i++) { run = ys[i] === ys[i - 1] + 1 ? run + 1 : 1; best = Math.max(best, run); } });
+      return best;
+    }
+    if (req.type === 'wall') {
+      var best2 = 0, rows = {};
+      list.forEach(function (b) { ['x', 'z'].forEach(function (ax) { var k = ax + ',' + b.y + ',' + (ax === 'x' ? b.z : b.x); (rows[k] = rows[k] || []).push(ax === 'x' ? b.x : b.z); }); });
+      Object.keys(rows).forEach(function (k) { var v = rows[k].sort(function (a, b) { return a - b; }), run = 1; best2 = Math.max(best2, 1); for (var i = 1; i < v.length; i++) { if (v[i] === v[i - 1]) continue; run = v[i] === v[i - 1] + 1 ? run + 1 : 1; best2 = Math.max(best2, run); } });
+      return best2;
+    }
+    // area: biggest filled rectangle of blocks on one level
+    var best3 = 0, lv = {};
+    list.forEach(function (b) { (lv[b.y] = lv[b.y] || {})[b.x + ',' + b.z] = 1; });
+    Object.keys(lv).forEach(function (y) {
+      var m = lv[y], ks = Object.keys(m).map(function (k) { return k.split(',').map(Number); });
+      ks.forEach(function (a) { ks.forEach(function (b) {
+        if (b[0] < a[0] || b[1] < a[1]) return;
+        var w = b[0] - a[0] + 1, h = b[1] - a[1] + 1, full = true;
+        for (var x = a[0]; x <= b[0] && full; x++) for (var z = a[1]; z <= b[1]; z++) if (!m[x + ',' + z]) { full = false; break; }
+        if (full) best3 = Math.max(best3, w * h);
+      }); });
+    });
+    return best3;
+  }
+  function l2buildReq() {
+    var g = l2grade(), skill = g === 'prek' ? 'p_count' : g === 'grade2' ? 'g2_skip' : 'g3_area';
+    var lv = l2level(skill), req;
+    if (g === 'prek') { var n = lv === 1 ? 3 : lv === 2 ? 5 : 7; req = { type: 'stack', brick: true, n: n, text: '🧱 Stack ' + n + ' red blocks on top of each other.', say: 'Stack ' + n + ' red blocks. Count them as you build!' }; }
+    else if (g === 'grade2') { var w = lv === 1 ? 4 : lv === 2 ? 6 : 8; req = { type: 'wall', n: w, text: '🧱 Build a wall ' + w + ' blocks long.', say: 'Build a wall ' + w + ' blocks long.' }; }
+    else if (g === 'adult') { req = { type: 'wall', n: 6, text: '🧱 Build a wall 6 blocks long.', say: '' }; }
+    else { var a = l2P(lv === 1 ? [6, 8] : lv === 2 ? [12, 10] : [12, 15, 16]); var f = []; for (var i = 2; i < a; i++) if (a % i === 0) f.push(i + ' by ' + (a / i)); req = { type: 'area', n: a, text: '🌻 Build a garden with area ' + a + '. Try ' + f[0] + '.', say: 'Build a garden with area ' + a + '.' }; }
+    req.skill = skill; return req;
+  }
+  function l2openBuild() {
+    var L = RPG.learn2 = RPG.learn2 || {};
+    if (!L.req || L.req.done) L.req = l2buildReq();
+    var r = L.req;
+    l2open(l2head('🏗️ Builder\'s request') + '<div class="l2-note">' + r.text + ' ' + l2listen(r.say) + '</div><p>Build it with blocks from your hotbar, then come back and tap Check.</p>' +
+      '<div class="l2-msg"></div><button type="button" class="l2-go" data-l2="checkbuild">📏 Check my build</button>', { kind: 'build', say: r.say, req: r });
+  }
+  function l2checkBuild() {
+    var r = L2.task && L2.task.req; if (!r) return;
+    var m = l2measure(r);
+    if (m >= r.n && (r.type !== 'stack' || m >= r.n)) {
+      l2learn(r.skill, true, 'build');
+      r.done = true; RPG.gold += 6; addXp('build', 30); rpgSave(); snd('good');
+      fireworks(G.player.x, G.player.y + 1, G.player.z, 3);
+      l2close(); notify('🏗️ Great build! +6 🪙 and building XP');
+    } else l2msg('📏 I measured ' + m + (r.type === 'area' ? ' square blocks' : ' blocks') + '. The request asks for ' + r.n + '. Keep building!', true);
+  }
+
+  /* ----- quests from reading ----- */
+  var L2NPC = { lumber: 'Woody the Lumberjack', miner: 'Molly the Miner', shop: 'Sam the Shopkeeper', bank: 'Bella the Banker' };
+  function l2quest() {
+    var g = l2grade(), L = RPG.learn2 = RPG.learn2 || {};
+    var who = l2P(['shop', 'bank', 'miner']), n = g === 'prek' ? l2R(2, 4) : l2R(3, 6);
+    var text, say, skill = g === 'prek' ? 'p_words' : g === 'grade2' ? 'g2_read' : 'g3_read';
+    if (g === 'prek') { text = '📜 Bring ' + l2rep('🪵', n) + '<br>(' + n + ' logs) to ' + L2NPC[who] + '.'; say = 'Bring ' + n + ' logs to ' + L2NPC[who] + '.'; }
+    else if (g === 'grade2') { text = '📜 Please bring ' + n + ' logs to ' + L2NPC[who] + ' in the starter town, east of the fort.'; say = text; }
+    else { text = '📜 ' + L2NPC[who] + ' needs wood. Bring ' + n + ' logs to ' + L2NPC[who] + '. Do not bring stone.'; say = text; }
+    L.quest = { who: who, n: n, text: text, say: say, skill: skill, wrong: 0, done: false };
+    rpgSave(); return L.quest;
+  }
+  function l2openNote(giver) {
+    var L = RPG.learn2 = RPG.learn2 || {};
+    if (!L.quest || L.quest.done) l2quest();
+    var q = L.quest;
+    l2open(l2head('📜 Quest note') + '<div class="l2-note l2-questnote">' + q.text + ' ' + l2listen(q.say) + '</div><p>Read the note. Go to the right person with what it asks for, and tap 📜 Deliver there.</p><div class="l2-msg"></div>', { kind: 'note', say: q.say });
+  }
+  function l2deliver(npc) {
+    var L = RPG.learn2 || {}, q = L.quest;
+    if (!q || q.done) { renderRpg(); return; }
+    var have = G.inv[WOOD] || 0;
+    if (npc !== q.who) { q.wrong++; l2learn(q.skill, false, 'note'); rpgSave(); notify('🙂 Read the note again. It names someone else.'); return; }
+    if (have < q.n) { rpgToastMsg('🪵 You have ' + have + ' logs. The note asks for ' + q.n + '.'); return; }
+    l2learn(q.skill, q.wrong === 0, 'note');
+    G.inv[WOOD] -= q.n; RPG.gold += 5 + q.n; q.done = true; rpgSave(); renderHotbar(); snd('good');
+    notify('📜 Quest note done! +' + (5 + q.n) + ' 🪙');
+  }
+
+  /* ----- Pre-K treasure hunt ----- */
+  var L2HUNTS = [
+    { skill: 'p_letters', say: 'Find the letter B!', target: 'B', items: ['B', 'D', 'P', 'R'] },
+    { skill: 'p_letters', say: 'Find the letter M!', target: 'M', items: ['M', 'N', 'W', 'H'] },
+    { skill: 'p_num', say: 'Find the number 3!', target: '3', items: ['3', '5', '8', '2'] },
+    { skill: 'p_shapes', say: 'Find the star!', target: '⭐', items: ['⭐', '🔵', '🔺', '🟥'] },
+    { skill: 'p_shapes', say: 'Find the circle!', target: '🔵', items: ['🔵', '⭐', '🔺', '🟥'] }
+  ];
+  function l2sprite(txt) {
+    var c = document.createElement('canvas'); c.width = c.height = 128; var x = c.getContext('2d');
+    x.fillStyle = 'rgba(255,250,210,0.92)'; x.beginPath(); x.arc(64, 64, 58, 0, Math.PI * 2); x.fill();
+    x.lineWidth = 8; x.strokeStyle = '#f2b632'; x.stroke();
+    x.fillStyle = '#2b2b6b'; x.font = 'bold 72px Trebuchet MS, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(txt, 64, 70);
+    var s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: true }));
+    s.scale.set(1.4, 1.4, 1); return s;
+  }
+  function l2startHunt(force) {
+    if (l2grade() !== 'prek' || !scene || !G) return;
+    if (L2.hunt && !force) return;
+    l2clearHunt();
+    var h = l2P(L2HUNTS), spots = [[5.5, 17.5], [11.5, 17.5], [4.5, 10.5], [12.5, 10.5]];
+    var items = l2S(h.items);
+    L2.hunt = { h: h, list: [], wrong: 0 };
+    items.forEach(function (ch, i) {
+      var s = l2sprite(ch), x = spots[i][0], z = spots[i][1];
+      s.position.set(x, fortY19() + 2.2, z); scene.add(s);
+      L2.hunt.list.push({ s: s, ch: ch, x: x, z: z });
+    });
+    l2huntBanner();
+    l2speak(h.say);
+  }
+  function l2clearHunt() { if (L2.hunt) L2.hunt.list.forEach(function (o) { scene.remove(o.s); }); L2.hunt = null; if (L2.banner) L2.banner.style.display = 'none'; }
+  function l2huntBanner() {
+    if (!L2.banner) { L2.banner = el('div', 'l2-hunt', ''); UI.root.appendChild(L2.banner); L2.banner.addEventListener('click', function () { if (L2.hunt) l2speak(L2.hunt.h.say); }); }
+    L2.banner.style.display = L2.hunt ? 'block' : 'none';
+    if (L2.hunt) L2.banner.innerHTML = '🔎 ' + esc(L2.hunt.h.say) + ' 🔊';
+  }
+  function l2update(dt) {
+    if (!G || !scene) return;
+    if (l2grade() === 'prek' && !L2.hunt && !L2.huntWait) { L2.huntWait = true; setTimeout(function () { l2startHunt(false); }, 1500); }
+    if (L2.hunt) {
+      var p = G.player;
+      L2.hunt.list.forEach(function (o) { o.s.position.y = fortY19() + 2.2 + Math.sin((G.skyT || 0) * 2 + o.x) * 0.2; });
+      for (var i = 0; i < L2.hunt.list.length; i++) {
+        var o = L2.hunt.list[i];
+        if (Math.hypot(o.x - p.x, o.z - p.z) < 1.2 && Math.abs(p.y - (fortY19() + 1)) < 3) {
+          if (o.ch === L2.hunt.h.target) {
+            var skill = L2.hunt.h.skill, wrong = L2.hunt.wrong;
+            fireworks(o.x, o.y || fortY19() + 2, o.z, 5); snd('treasure');
+            l2learn(skill, wrong === 0, 'hunt');
+            l2speak('You found it! Great job!');
+            l2clearHunt();
+            l2spawnChest(o.x, o.z);
+            notify('🎁 Treasure! Open the chest.');
+          } else if (!o.cool || o.cool < performance.now()) { o.cool = performance.now() + 2500; L2.hunt.wrong++; l2speak('That is ' + o.ch + '. ' + L2.hunt.h.say); }
+          break;
+        }
+      }
+    }
+    if (L2.chest) {
+      L2.chest.t = (L2.chest.t || 0) + dt;
+      var pp = G.player;
+      if (Math.hypot(L2.chest.x - pp.x, L2.chest.z - pp.z) < 1.5) {
+        var c = L2.chest; L2.chest = null; scene.remove(c.g);
+        RPG.gold += 5; addInv(RAINBOW, 2); rpgSave(); fireworks(c.x, c.y, c.z, 4); snd('treasure');
+        notify('🎁 Treasure chest! +5 🪙 +2 🌈');
+      }
+    }
+  }
+  function l2spawnChest(x, z) {
+    var g = new THREE.Group();
+    var b = box(0.9, 0.6, 0.7, '#9a6232'); b.position.y = 0.3; g.add(b);
+    var lid = box(0.95, 0.2, 0.75, '#c08a3e'); lid.position.y = 0.7; g.add(lid);
+    g.position.set(x, fortY19() + 1, z); scene.add(g);
+    L2.chest = { g: g, x: x, z: z, y: fortY19() + 1 };
+  }
+
+  /* ----- Wilderness chest puzzle lock (optional) ----- */
+  function l2wildLock(c) {
+    var g = l2grade();
+    if (!l2kid()) { openChest(c); return; }
+    var t = { kind: 'lock', chest: c, wrong: 0 }, text, ans, ch, skill;
+    if (g === 'prek') { var n = l2R(2, 5); skill = 'p_count'; ans = String(n); text = '🔒 ' + l2rep('⭐', n) + '<br>How many stars?'; ch = [String(n), String(n + 1), String(Math.max(1, n - 1))]; }
+    else if (g === 'grade2') { var a = l2R(20, 60), b = l2R(5, 30); skill = 'g2_addsub'; ans = String(a + b); text = '🔒 Chest lock: ' + a + ' + ' + b + ' = ?'; ch = [ans, String(a + b + 1), String(a + b - 2), String(a + b + 10)]; }
+    else { var m1 = l2R(3, 9), m2 = l2R(3, 9); skill = 'g3_mul'; ans = String(m1 * m2); text = '🔒 Chest lock: ' + m1 + ' × ' + m2 + ' = ?'; ch = [ans, String(m1 * m2 + m1), String(m1 * m2 - m2), String(m1 + m2)]; }
+    t.ans = ans; t.skill = skill; t.say = text;
+    ch = l2S(ch.filter(function (v, i, arr) { return arr.indexOf(v) === i; }));
+    l2open(l2head('🎁 Locked chest') + '<div class="l2-note">' + text + ' ' + l2listen(text) + '</div><div class="l2-coins">' + ch.map(function (v) { return '<button type="button" class="l2-coin" data-l2="lock" data-v="' + v + '">' + v + '</button>'; }).join('') + '</div><div class="l2-msg"></div>', t);
+  }
+
+  /* ----- clicks ----- */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-l2]'); if (!b || !L2.ui) return;
+    var a = b.getAttribute('data-l2'), t = L2.task;
+    if (a === 'close') { l2close(); return; }
+    if (a === 'listen') { l2speak(b.getAttribute('data-say')); return; }
+    if (!t) return;
+    if (a === 'coin') { t.paid.push(+b.getAttribute('data-v')); l2drawTray(); }
+    else if (a === 'uncoin') { t.paid.splice(+b.getAttribute('data-i'), 1); l2drawTray(); }
+    else if (a === 'pay') l2pay();
+    else if (a === 'ing') { var k = b.getAttribute('data-k'); t.put[k] = (t.put[k] || 0) + 1; l2drawTable(); }
+    else if (a === 'uning') { var k2 = b.getAttribute('data-k'); t.put[k2] = Math.max(0, (t.put[k2] || 0) - 1); l2drawTable(); }
+    else if (a === 'craft') l2doCraft();
+    else if (a === 'checkbuild') l2checkBuild();
+    else if (a === 'lock') {
+      if (b.getAttribute('data-v') === t.ans) { var c = t.chest; l2learn(t.skill, t.wrong === 0, 'chest'); l2close(); openChest(c); }
+      else { t.wrong++; l2learn(t.skill, false, 'chest'); l2msg('🙂 Not yet. Try another answer!', true); }
+    }
+  }, true);
+  // drag a coin onto the counter
+  document.addEventListener('dragstart', function (e) { var b = e.target.closest && e.target.closest('[data-l2="coin"]'); if (b && e.dataTransfer) e.dataTransfer.setData('text/plain', b.getAttribute('data-v')); });
+  document.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('[data-l2tray]')) e.preventDefault(); });
+  document.addEventListener('drop', function (e) { var tr = e.target.closest && e.target.closest('[data-l2tray]'); if (tr && L2.task && L2.task.kind === 'pay') { e.preventDefault(); L2.task.paid.push(+e.dataTransfer.getData('text/plain') || 1); l2drawTray(); } });
+
   /* ---------- UI ---------- */
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
   var noteT = null;
@@ -2808,11 +3216,9 @@
     raf = requestAnimationFrame(frame);
     var dt = Math.min(0.05, (now - lastT) / 1000 || 0.016); lastT = now;
     if (!G) return;
-    if (!G.paused && !lockShown()) {
-      if (mpShared()) { if (global.PlayClock && PlayClock.isLocked()) { /* shared break owns the quiz in Family World */ } }
-      else if (global.PlayClock && PlayClock.tick(dt)) { showLock(); }
-      else {
-        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt);
+    if (!G.paused) {
+      {
+        updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt); l2update(dt);
       }
     }
     updateParts(dt); updateBolts(dt); updateSky(dt); updateHeld(dt);
@@ -2828,8 +3234,7 @@
     if (G.shake > 0) { G.shake -= dt; camera.position.x += (Math.random() - 0.5) * G.shake * 0.4; camera.position.y += (Math.random() - 0.5) * G.shake * 0.4; }
     var t = G.paused ? null : raycast(6);
     if (t) { G.hl.visible = true; G.hl.position.set(t.x + 0.5, t.y + 0.5, t.z + 0.5); } else G.hl.visible = false;
-    if (mpShared()) { var s2 = Math.ceil(sharedLeft()); UI.clock.textContent = '⏱️ ' + Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0'); }
-    else if (global.PlayClock) { var s = Math.ceil(PlayClock.left()); UI.clock.textContent = '⏱️ ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+    if (UI.clock) UI.clock.style.display = 'none';
     saveT += dt; if (saveT > 5) { saveT = 0; if (G.dirty) saveNow(); }
     renderer.render(scene, camera);
     G.frames = (G.frames || 0) + 1;
@@ -3938,8 +4343,8 @@
     else if (famConnecting) txt = '👥 …';
     if (UI.mpBtn.textContent !== txt) UI.mpBtn.textContent = txt;
     if (UI.teamClock) {
-      var show = !!MP && mpCount() >= 1;
-      UI.teamClock.style.display = MP ? '' : 'none';
+      UI.teamClock.style.display = 'none';
+      var show = false;
       if (MP) {
         var left = MP.role === 'host' ? (MP.team ? MP.team.left : TEAM_TIME) : (MP.teamLeft == null ? TEAM_TIME : MP.teamLeft);
         left = Math.max(0, Math.ceil(left));
@@ -3979,6 +4384,7 @@
     mpBroadcast({ t: 'tq', on: MP.team.quiz ? 1 : 0, left: Math.ceil(MP.team.left), l: teamList().map(function (p) { return [p.id, p.name, p.av, p.n]; }) });
   }
   function teamTick(dt) {
+    return;
     if (!MP || MP.role !== 'host') return;
     if (!MP.team) MP.team = { left: TEAM_TIME, quiz: false, prog: {} };
     var t = MP.team;
@@ -4011,6 +4417,7 @@
     return { q: 'What is 2 + 3?', a: '5', ch: ['4', '5', '6'], hint: 'Count up!' };
   }
   function teamShowQuiz(fresh) {
+    return;
     if (!UI.team) return;
     if (fresh || !teamQ) teamQ = { n: 0, q: quizQ(), wrong: '', done: false };
     G.paused = true;
@@ -5036,7 +5443,6 @@
       document.addEventListener('visibilitychange', onVis);
       global.addEventListener('pageshow', mpHealthCheck); global.addEventListener('online', mpHealthCheck);
       global.addEventListener('pagehide', onLeave);
-      if (locked()) showLock();
       famRunning = true; famSolo = false; famSchedule(500);
       running = true; lastT = performance.now(); raf = requestAnimationFrame(frame);
       if (!sv) notify('🧊 Welcome to Block Quest 3D! Fly up to the Sky Island ☁️');
@@ -5084,9 +5490,17 @@
       look: function (yaw, pitch) { G.player.yaw = yaw; G.player.pitch = pitch; },
       tp: function (x, y, z) { var p = G.player; p.x = x; p.y = y; p.z = z; p.vx = p.vy = p.vz = 0; },
       key: function (k, down) { keys[k] = down; },
-      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
-      tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
+      step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt); l2update(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
+      tickClock: function (s) { return false; },
       openShopLearn: function (id) { open19({ id: id }); },
+      l2: function () { return { hunt: L2.hunt ? { say: L2.hunt.h.say, target: L2.hunt.h.target, items: L2.hunt.list.map(function (o) { return [o.ch, o.x, o.z]; }) } : null, task: L2.task ? { kind: L2.task.kind, price: L2.task.price, it: L2.task.it } : null, quest: RPG && RPG.learn2 && RPG.learn2.quest, req: RPG && RPG.learn2 && RPG.learn2.req, chest: !!L2.chest, grade: l2grade(), gold: RPG && RPG.gold, logs: G.inv[WOOD] || 0, locks: document.querySelectorAll('.b3-lock.show, .b3-team.show').length }; },
+      l2startHunt: function () { l2startHunt(true); },
+      l2touch: function (ch) { if (!L2.hunt) return false; var o = L2.hunt.list.filter(function (q) { return q.ch === ch; })[0]; if (!o) return false; warpTo(o.x, fortY19() + 1, o.z); return true; },
+      l2note: function () { l2openNote('test'); return RPG.learn2 && RPG.learn2.quest; },
+      l2deliver: function (id) { l2deliver(id); },
+      l2build: function () { l2openBuild(); return RPG.learn2.req; },
+      l2check: function () { l2checkBuild(); },
+      l2setReq: function (r) { RPG.learn2 = RPG.learn2 || {}; RPG.learn2.req = r; },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
       toggleView: function (v) { return toggleView(v); },

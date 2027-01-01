@@ -1054,11 +1054,23 @@
 
   SELECTORS += ',[data-pq]';
 
+  function gameResult(g, skill, correct, label) {
+    if (!supported(g)) return null;
+    var c = current(), key = pkey(c, c.active | 0), d = load(), p = getData(d, key, g);
+    if (!findSkill(g, skill)) return null;
+    var st = sk(p, skill), before = st.level;
+    var q = { learn: true, id: 'game-' + (++seq), owner: key, grade: g, skill: skill, level: st.level, q: 'In-game: ' + (label || skill), a: '1', ch: ['1'] };
+    save(d);
+    record(q, !!correct);
+    d = load(); p = getData(d, key, g); st = sk(p, skill);
+    return { name: findSkill(g, skill).name, level: st.level, up: st.level > before, status: status(st) };
+  }
+
   global.KidsLearn = {
     MAP: MAP, KEY: KEY, currentQuestions: function () { return known.slice(); },
     configure: function (h) { hooks = Object.assign(hooks, h || {}); },
     next: function (g, adult) { return register(next(g, adult)); },
-    record: record, endRound: endRound,
+    record: record, endRound: endRound, gameResult: gameResult,
     onReplace: function (attr, fn) { replaceHandlers[attr] = fn; },
     gameDialog: gameDialog, progress: progress, mountHome: mountHome,
     supported: supported, status: status,
