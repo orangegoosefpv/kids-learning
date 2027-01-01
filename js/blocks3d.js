@@ -710,6 +710,11 @@
       '<div class="bq-quiz-ch">' + q.ch.map(function (c, i) { return '<button type="button" class="bq-quiz-btn" data-vq="' + i + '">' + esc(c) + '</button>'; }).join('') + '</div></div>';
   }
 
+  if (global.KidsLearn) {
+    KidsLearn.onReplace('3d:data-lq', function () { if (G && soloQ) { soloQ.q = BlocksGame.quizQuestion(opts.grade, !!opts.adult); soloQ.wrong = ''; renderLock(); } });
+    KidsLearn.onReplace('3d:data-tq', function () { if (G && teamQ && !teamQ.done) { teamQ.q = quizQ(); teamQ.wrong = ''; renderTeam(); } });
+    KidsLearn.onReplace('3d:data-vq', function () { if (G && G.vault) { G.vault.q = quizQ(); renderVault(''); } });
+  }
   /* ---------- PlayClock lock (same 3-question unlock quiz as Block Quest) ---------- */
   var soloQ = null;
   var sharedCarry = null; // remaining shared break time carried across host changes
@@ -893,14 +898,15 @@
       for (var i = 0; i < 28; i++) { var it = items[i]; h += '<div class="b3-slot">' + (it ? '<b>' + esc(itemName(it[0])) + '</b><span>' + it[1] + '</span>' : '') + '</div>'; }
       h += '</div>';
     } else if (tab === 'quests') {
-      h += '<h3>📜 Quest log</h3>' + QUESTS.map(function (q) { var st = RPG.quests[q.id]; return '<div class="b3-qrow">' + esc(q.name) + ' — ' + (!st ? 'not started' : st.done ? '✅ done' : questProg(q) + '/' + q.need) + '</div>'; }).join('');
+      var notes = { logs: 'Cut trees to get logs.', stone: 'Remove stone blocks that you placed.', zomb: 'Zombies live in the Wilderness.', moon: 'Fly up to visit the Moon.' };
+      h += '<h3>📜 Quest log</h3>' + QUESTS.map(function (q) { var st = RPG.quests[q.id]; return '<div class="b3-qrow">' + esc(q.name) + ' — ' + (!st ? 'not started' : st.done ? '✅ done' : questProg(q) + '/' + q.need) + (global.KidsLearn && KidsLearn.supported(opts.grade, !!opts.adult) ? '<br><small>' + esc(notes[q.id] || '') + '</small>' : '') + '</div>'; }).join('');
     } else {
       var npc = NPCS.filter(function (n) { return n.id === tab; })[0];
       h += '<h3>' + esc(npc.name) + '</h3>';
       if (npc.quest) {
         h += QUESTS.filter(function (q) { return q.npc === npc.id; }).map(function (q) {
           var st = RPG.quests[q.id];
-          if (!st) return '<div class="b3-qrow">❗ ' + esc(q.name) + ' <small>(reward ' + q.gold + ' 🪙)</small> <button type="button" data-rx="accept" data-q="' + q.id + '">Accept</button></div>';
+          if (!st) return '<div class="b3-qrow">❗ ' + esc(q.name) + (global.KidsLearn && KidsLearn.supported(opts.grade, !!opts.adult) ? '<br><small>' + esc(({ logs: 'Cut trees to get logs.', stone: 'Remove stone blocks that you placed.', zomb: 'Zombies live in the Wilderness.', moon: 'Fly up to visit the Moon.' })[q.id] || '') + '</small><br>' : '') + ' <small>(reward ' + q.gold + ' 🪙)</small> <button type="button" data-rx="accept" data-q="' + q.id + '">Accept</button></div>';
           if (st.done) return '<div class="b3-qrow">✅ ' + esc(q.name) + '</div>';
           var pr = questProg(q);
           return '<div class="b3-qrow">' + esc(q.name) + ': ' + pr + '/' + q.need + (pr >= q.need ? ' <button type="button" data-rx="claim" data-q="' + q.id + '">Claim reward</button>' : '') + '</div>';
@@ -916,6 +922,8 @@
     h += '</div>'; rpgPanel.innerHTML = h;
   }
   function rpgClick(e) {
+    var ls = e.target.closest('[data-learn-shop]');
+    if (ls) { openLearnShop19(ls.getAttribute('data-learn-shop')); return; }
     var cb21 = e.target.closest('[data-camp21]');
     if (cb21) { closeRpg(); controlWaves21(cb21.getAttribute('data-camp21')); return; }
     var b = e.target.closest('[data-rx]'); if (!b) return;
@@ -1833,6 +1841,7 @@
       h += '<b>Buy</b><div class="b3-shop">' + [['planks', '🟫 5 Planks', 2], ['stone', '⬜ 5 Stone', 2], ['glass', '🪟 5 Glass', 3], ['food', '🍞 Bread (+3 ❤️)', 2], ['arrows', '➶ 10 Arrows', 2], ['bsword', '🗡️ Steel Sword', 25]].map(function (s) { return '<button type="button" data-rx="s19buy" data-it="' + s[0] + '">' + s[1] + ' · ' + s[2] + ' 🪙</button>'; }).join('') + '</div>';
       h += '<b>Sell</b><div class="b3-shop"><button type="button" data-rx="s19sell" data-it="logs">🪵 Sell 1 log → 1 🪙 (' + (G.inv[WOOD] || 0) + ')</button><button type="button" data-rx="s19sell" data-it="logs5">🪵 Sell 5 logs → 6 🪙</button></div>';
       h += '<b>Trade</b><div class="b3-shop"><button type="button" data-rx="s19planks">🪵 1 log → 4 Planks</button></div>';
+      h += learnShop19('store');
     } else {
       var fl = lvl('fletch'), wc = lvl('wood');
       h += '<h3>🏹 Fletcher Fern</h3><p>"Bring me logs and I\'ll make you a bow!"</p><p>Fletching level ' + fl + ' · Woodcutting level ' + wc + ' · 🪵 ' + (G.inv[WOOD] || 0) + ' logs · ➶ ' + (G.inv[ARROW] || 0) + ' arrows · Bow: ' + (RPG.bow ? bowName19(RPG.bow) : 'none') + '</p>';
@@ -1840,8 +1849,40 @@
         '<button type="button" data-rx="f19" data-it="oak"' + (fl < 5 ? ' disabled' : '') + '>🏹 Oak Bow · 4 logs' + (fl < 5 ? ' (Fletching 5)' : '') + '</button>' +
         '<button type="button" data-rx="f19" data-it="willow"' + (fl < 10 ? ' disabled' : '') + '>🏹 Willow Bow · 5 logs' + (fl < 10 ? ' (Fletching 10)' : '') + '</button></div>';
     }
+    if (tab !== 'store19') h += learnShop19('fletcher');
     if (msg) h += '<p>' + esc(msg) + '</p>';
     h += '</div>'; rpgPanel.innerHTML = h;
+  }
+  function learnShop19(kind) {
+    if (!global.KidsLearn || !KidsLearn.supported(opts.grade, !!opts.adult)) return '';
+    return '<div class="learn-shop"><p>' + (kind === 'store' ? '🏪 Bonus challenge: help the shopkeeper with money.' : '🏹 Bonus challenge: answer a question to craft a better bow.') + '</p><button type="button" class="learn-btn" data-learn-shop="' + kind + '">' + (kind === 'store' ? '🪙 Try money challenge' : '🏹 Try bow challenge') + '</button> <small>(optional)</small></div>';
+  }
+  function openLearnShop19(kind) {
+    var store = kind === 'store';
+    KidsLearn.gameDialog({
+      grade: opts.grade, kind: kind,
+      title: store ? '🏪 General Store challenge' : '🏹 Fletcher challenge',
+      intro: store ? 'Help the shopkeeper to earn bonus gold.' : 'Help Fern make a better bow.',
+      onWin: function () {
+        if (!G || !RPG) return '';
+        G.learnWins = G.learnWins || { store: 0, fletcher: 0 };
+        var rewarded = G.learnWins[kind] < (store ? 3 : 1), msg;
+        if (store) {
+          if (rewarded) { RPG.gold += 2; msg = 'You earned 2 bonus gold coins.'; }
+          else msg = 'Great counting! You earned your store bonus for this visit.';
+        } else {
+          if (rewarded) {
+            if ((RPG.bow || 0) < 3) { RPG.bow = (RPG.bow || 0) + 1; msg = 'Fern made you a ' + bowName19(RPG.bow) + '! +30 Fletching XP.'; }
+            else { addInv(ARROW, 5); msg = 'Fern gave you 5 arrows! +30 Fletching XP.'; }
+            addXp('fletch', 30);
+          } else msg = 'Great work! You earned your Fletcher bonus for this visit.';
+        }
+        if (rewarded) G.learnWins[kind]++;
+        rpgSave(); renderHotbar();
+        return msg;
+      },
+      onClose: function () { if (G && rpgPanel && rpgPanel.classList.contains('show')) render19(''); }
+    });
   }
   function bowName19(b) { return b >= 3 ? 'Willow Bow' : b === 2 ? 'Oak Bow' : 'Shortbow'; }
   function click19(a, b) {
@@ -2491,7 +2532,7 @@
       var pick = teamQ.q.ch[+b.getAttribute('data-tq')];
       if (pick === teamQ.q.a) {
         teamQ.n++; teamQ.wrong = ''; snd('good');
-        if (teamQ.n >= TEAM_NEED) teamQ.done = true; else teamQ.q = quizQ();
+        if (teamQ.n >= TEAM_NEED) { teamQ.done = true; if (global.KidsLearn) KidsLearn.endRound(teamQ.q); } else teamQ.q = quizQ();
         if (MP && MP.role === 'host') teamProgress(0, teamQ.n);
         else mpSend({ t: 'tqp', n: teamQ.n });
         if (teamQ) renderTeam();
@@ -5045,6 +5086,7 @@
       key: function (k, down) { keys[k] = down; },
       step: function (dt, n) { for (var i = 0; i < (n || 1); i++) { if (!G.paused) { updatePlayer(dt); updateFuses(dt); updateRings(dt); updateSlimes(dt); updateZombies(dt); updateCombat(dt); updateHearts(dt); updateFun(dt); updateFire8(dt); updateFireLabel(); updateRpg(dt); updateVillagers18(dt); updateWild21(dt); updateWaves19(dt); } updateParts(dt); } camera.rotation.set(G.player.pitch, G.player.yaw, 0); updateCameraView(dt); updateAvatar(dt); mpTick(dt); streamChunks(40); },
       tickClock: function (s) { if (global.PlayClock && PlayClock.tick(s)) showLock(); },
+      openShopLearn: function (id) { open19({ id: id }); },
       select: function (i) { G.sel = i; renderHotbar(); showSlotLabel(); },
       toggleTank: function (v) { return toggleTank(v); },
       toggleView: function (v) { return toggleView(v); },

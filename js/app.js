@@ -14,6 +14,12 @@
   /** Dad (adult profile) unlocks play time by daily reading instead of the 3-correct quiz. */
   function isDadGate() { return !!(KidsStorage.isReadingGate && KidsStorage.isReadingGate(state)); }
 
+  if (window.KidsLearn) KidsLearn.configure({
+    state: function () {
+      return { active: state.activeProfile | 0, prefix: KidsStorage.isHousehold(state) && state.uid ? 'hh' + state.uid : 'guest', profiles: state.profiles || [] };
+    }
+  });
+
   function persist() {
     KidsStorage.save(state);
     if (window.KidsAuth && KidsAuth.isSignedIn && KidsAuth.isSignedIn() && KidsStorage.isHousehold(state)) {
@@ -91,6 +97,10 @@
       unlocked = true;
     }
     p.flight = fp;
+    if (unlocked && window.KidsLearn) {
+      var lk = (KidsStorage.isHousehold(state) && state.uid ? 'hh' + state.uid : 'guest') + '_' + (state.activeProfile | 0);
+      if (KidsLearn.supported(p.grade, p.adult)) KidsLearn.endRound({ learn: true, owner: lk, grade: p.grade });
+    }
     persist();
     updateChrome();
     refreshHubStats();
@@ -215,6 +225,7 @@
         KidsAudio.click();
       });
     });
+    if (window.KidsLearn) KidsLearn.mountHome();
     const edit = $('#btn-edit-name');
     if (edit) {
       edit.addEventListener('click', () => {

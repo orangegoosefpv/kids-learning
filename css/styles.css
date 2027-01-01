@@ -3170,3 +3170,56 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
 .b3-warncard21 h2{margin:0 0 10px;color:#ffb36b;font-size:23px}
 .b3-warncard21 button{margin:10px 6px 0;padding:10px 24px;border-radius:8px;border:2px solid #ffe14a;background:#8e3028;color:#fff;font-weight:800;font-size:16px;cursor:pointer}
 .b3-warncard21 button[data-w21=back]{background:#356d36}
+
+/* ---- adaptive learning ---- */
+#learn-home{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:8px 0 12px}
+#learn-home [hidden]{display:none!important}
+.learn-on .bq-quiz-q,.learn-on .b3-quiz-q,.learn-q{white-space:pre-line;overflow-wrap:anywhere}
+.learn-meta{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;font-size:13px;font-weight:700;color:#cdeff7;margin:4px 0}
+.learn-speak,.learn-btn{font-family:inherit;font-weight:800;font-size:16px;border:0;border-radius:12px;padding:10px 16px;background:#7bed9f;color:#10201a;cursor:pointer;touch-action:manipulation}
+.learn-speak{padding:6px 12px;background:#ffe14a}
+.learn-btn.secondary{background:#dce3f5;color:#17203d}
+.learn-prek .bq-quiz-btn,.learn-prek [data-tq],.learn-prek [data-learn],.learn-prek [data-pq]{white-space:pre-line;font-size:clamp(26px,7vw,42px);line-height:1.15;min-height:88px;font-weight:900}
+.learn-prek:not(.learn-box) .bq-quiz-btn:first-line{font-size:inherit}
+.learn-prek .bq-quiz-ch,.learn-prek .b3-quiz-ch,.learn-prek .learn-choices{grid-template-columns:repeat(3,minmax(0,1fr));display:grid;gap:8px}
+.learn-overlay{position:fixed;inset:0;z-index:100000;background:rgba(3,6,20,.82);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;font-family:Trebuchet MS,Arial,sans-serif}
+.learn-card{box-sizing:border-box;width:min(100%,540px);max-height:100%;overflow:auto;background:#14183a;color:#fff;border:3px solid #ffd93d;border-radius:18px;padding:18px;text-align:center;font-size:16px;line-height:1.4}
+.learn-card h2,.learn-card h3{margin:4px 0 10px}
+.learn-card p{margin:8px 0 14px}
+.learn-big{font-size:36px;line-height:1.1}
+.learn-explain{background:rgba(255,225,74,.12);border-radius:12px;padding:12px;font-size:18px;font-weight:700}
+.learn-q{font-size:21px;font-weight:900;color:#ffe14a;background:rgba(0,0,0,.3);border-radius:12px;padding:12px;margin:8px 0 12px}
+.learn-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.learn-shop{margin:10px 0;padding:10px;border-radius:12px;background:rgba(255,225,74,.1);border:1px solid rgba(255,225,74,.5)}
+.learn-shop p{margin:0 0 8px}
+.learn-progress-card{width:min(100%,1000px);text-align:left}
+.learn-progress-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.learn-progress-head h2,.learn-progress-head h3{margin:0;font-size:22px}
+.learn-kids{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px}
+.learn-kid{background:#20264f;border-radius:14px;padding:14px;min-width:0}
+.learn-kid h3{font-size:20px}
+.learn-kid h3 small{font-size:14px;color:#cdeff7;margin-left:5px}
+.learn-kid h4{margin:12px 0 4px;font-size:15px}
+.learn-kid ol{margin:0;padding-left:24px}
+.learn-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0;text-align:center}
+.learn-stats div{background:#14183a;border-radius:10px;padding:8px 3px}
+.learn-stats b{display:block;font-size:22px;color:#ffe14a}
+.learn-stats span{display:block;font-size:12px;color:#dce3f5}
+.learn-group{margin:9px 0;font-size:14px}
+.learn-group div{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.learn-group span{border-radius:8px;padding:3px 8px;background:#34406f}
+.learn-group.good span{background:#245d43}
+.learn-group.mid span{background:#365080}
+.learn-group.low span{background:#7c3545}
+.learn-group em{color:#b7bdd8;font-style:normal}
+.learn-kid .learn-fresh{font-size:13px;color:#c4cae8;margin:6px 0}
+@media(max-width:500px){
+ .learn-card{padding:14px}
+ .learn-kids{grid-template-columns:1fr}
+ .learn-prek .bq-quiz-btn,.learn-prek [data-tq],.learn-prek [data-learn],.learn-prek [data-pq]{font-size:24px;padding:8px 3px;overflow-wrap:anywhere}
+ .bq-lock-card.learn-on{padding:12px}
+}
+@media(max-height:480px){
+ .learn-prek .bq-quiz-btn,.learn-prek [data-tq],.learn-prek [data-learn],.learn-prek [data-pq]{min-height:60px;font-size:26px;padding:4px}
+ .learn-on .bq-lock-emoji{display:none}
+}

@@ -1212,6 +1212,7 @@
     gainXP(10, true);
   }
   function makeQuizQuestion() {
+    if (global.KidsLearn && opts) { var lq = KidsLearn.next(opts.grade, !!(opts.adult || opts.readingGate)); if (lq) return lq; }
     var gr = (opts && (opts.adult || opts.readingGate)) ? 'adult' : ((opts && opts.grade) || 'grade2');
     function shuf(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = (Math.random() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
     function pick(arr) { return arr[(Math.random() * arr.length) | 0]; }
@@ -4204,5 +4205,10 @@
     rings: function () { return G.rings; }
   };
 
+  if (global.KidsLearn) {
+    KidsLearn.onReplace('2d:data-sq', function () { if (soloQ && G) { soloQ.q = makeQuizQuestion(); soloQ.wrong = ''; renderLock(); } });
+    KidsLearn.onReplace('2d:data-tq', function () { if (teamQ && G) { teamQ.q = makeQuizQuestion(); teamQ.wrong = ''; renderTeam(); } });
+    KidsLearn.onReplace('2d:data-qa', function () { if (UI && UI.quiz && G) { UI.quiz.q = makeQuizQuestion(); UI.quiz.wrong = ''; renderPanel(); } });
+  }
   global.BlocksGame = { refreshLockUi: refreshLockUi, start: start, stop: stop, exit: exitGame, isActive: function () { return !!G; }, _test: TEST, quizQuestion: function (g, adult) { var o = opts; opts = { grade: g || 'grade2', adult: !!adult }; try { return makeQuizQuestion(); } finally { opts = o; } }, GOALS: GOALS, RECIPES: RECIPES, PETS: PETS, SKINS: SKINS };
 })(window);

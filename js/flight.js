@@ -438,6 +438,10 @@
       if (!isLocked()) { renderMenu(); }
     }));
   }
+  if (global.KidsLearn) KidsLearn.onReplace('flight:data-fq', function () {
+    fq = null; fqWrong = '';
+    Array.prototype.forEach.call(document.querySelectorAll('.flight-lock-links[data-quiz="1"]'), function (links) { if (links.querySelector('.flight-quiz')) renderFlightQuiz(links); });
+  });
   function applyReadingGateLinks(links) {
     if (!links) return;
     if (isLocked() && global.BlocksGame && BlocksGame.quizQuestion) { renderFlightQuiz(links); return; }
