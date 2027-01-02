@@ -3255,3 +3255,11 @@ body.blocks-playing.blocks-touch { overflow: hidden; overscroll-behavior: none; 
  .l2-go{padding:5px 18px;font-size:16px}
  .l2-paid{margin:2px 0}
 }
+
+/* BQ3D-22 bow draw */
+.b3-draw22 { position:absolute; left:50%; top:calc(50% + 24px); transform:translateX(-50%); width:100px; text-align:center; color:#fff; font:700 12px/1.2 sans-serif; text-shadow:0 1px 3px #000; pointer-events:none; z-index:4; }
+.b3-draw22-track { height:8px; background:rgba(0,0,0,.55); border:1px solid rgba(255,255,255,.8); border-radius:6px; overflow:hidden; margin-bottom:3px; }
+.b3-draw22-track i { display:block; height:100%; width:0; background:#ffd85a; }
+.b3-draw22.full { color:#fff7a0; }
+.b3-draw22.full .b3-draw22-track { border-color:#fff7a0; box-shadow:0 0 12px 3px #ffe066; }
+.b3-draw22.full .b3-draw22-track i { background:#fff59d; }

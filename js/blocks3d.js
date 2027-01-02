@@ -577,8 +577,9 @@
     if (!G || G.paused) return;
     fire8.id = e.pointerId; fire8.x = e.clientX; fire8.y = e.clientY; fire8.t = 0;
     try { e.target.setPointerCapture && e.target.setPointerCapture(e.pointerId); } catch (err) {}
-    breakBlock();
-    G.shots8 = (G.shots8 || 0) + 1;
+    fire8.bow = isBow22();
+    if (fire8.bow) beginBow22('button', e.pointerId);
+    else { breakBlock(); G.shots8 = (G.shots8 || 0) + 1; }
     if (UI.btns) UI.btns.querySelector('.b3-break').classList.add('held');
   }
   function moveFire(e) {
@@ -588,10 +589,12 @@
   function endFire(e) {
     if (fire8.id == null || (e && e.pointerId !== fire8.id)) return;
     fire8.id = null;
+    if (bowDraw22 && bowDraw22.kind === 'button') finishBow22(!!e && e.type !== 'pointercancel');
     if (UI && UI.btns) UI.btns.querySelector('.b3-break').classList.remove('held');
   }
   function updateFire8(dt) {
     if (fire8.id == null || !G || G.paused) return;
+    if (isBow22() || fire8.bow) return;
     fire8.t += dt;
     var c = fireCadence();
     while (fire8.t >= c) { fire8.t -= c; breakBlock(); G.shots8 = (G.shots8 || 0) + 1; }
@@ -1919,35 +1922,153 @@
     rpgSave(); renderHotbar(); render19(msg);
   }
   /* ----- combat: bow + foes ----- */
-  function shootBow19() {
+  /* ---------- BQ3D-22: charged bow and recoverable local arrows ---------- */
+  var bowDraw22 = null;
+  function isBow22() { return !!G && !G.tank && HOTBAR[G.sel] === BOW; }
+  function bowTone22(full) {
+    try {
+      if (!G || G.muted) return;
+      AC = AC || new (global.AudioContext || global.webkitAudioContext)();
+      var t = AC.currentTime, o = AC.createOscillator(), g = AC.createGain();
+      o.type = full ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(full ? 440 : 650, t);
+      o.frequency.exponentialRampToValueAtTime(full ? 990 : 900, t + 0.12);
+      g.gain.setValueAtTime(full ? 0.18 : 0.08, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + (full ? 0.25 : 0.12));
+      o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.28);
+    } catch (err) {}
+  }
+  function beginBow22(kind, id) {
+    if (!G || G.paused) return;
+    if (!RPG || !RPG.bow) { notify('🏹 Make a bow at the Fletcher in the fort!'); return; }
+    if (!(G.inv[ARROW] > 0)) { notify('➶ No arrows! Make some at the Fletcher.'); return; }
+    cancelBow22();
+    bowDraw22 = { kind: kind, id: id, start: performance.now(), full: false, game: G };
+    updateBowDraw22();
+  }
+  function cancelBow22() {
+    bowDraw22 = null;
+    if (UI && UI.draw22) UI.draw22.style.display = 'none';
+  }
+  function updateBowDraw22() {
+    if (!bowDraw22) return;
+    var B = bowDraw22;
+    if (!G || B.game !== G || G.paused || !isBow22()) { cancelBow22(); return; }
+    var elapsed = (performance.now() - B.start) / 1000, f = Math.min(1, elapsed);
+    if (!UI.draw22) {
+      UI.draw22 = el('div', 'b3-draw22', '<div class="b3-draw22-track"><i></i></div><span></span>');
+      UI.root.appendChild(UI.draw22);
+    }
+    var m = UI.draw22;
+    m.style.display = 'block';
+    m.querySelector('i').style.width = Math.round(f * 100) + '%';
+    var label = f >= 1 ? 'Full draw!' : 'Drawing…';
+    if (m.querySelector('span').textContent !== label) m.querySelector('span').textContent = label;
+    m.classList.toggle('full', f >= 1);
+    if (f >= 1 && !B.full) { B.full = true; bowTone22(true); }
+  }
+  function finishBow22(fire) {
+    var B = bowDraw22;
+    if (!B) return;
+    cancelBow22();
+    if (fire && G && B.game === G && !G.paused && isBow22()) {
+      shootBow19(performance.now() - B.start >= 1000);
+      G.shots8 = (G.shots8 || 0) + 1;
+    }
+  }
+  function bowFraction22() { return bowDraw22 ? Math.min(1, (performance.now() - bowDraw22.start) / 1000) : 0; }
+  function mouseUp22(e) {
+    if (e.button === 0 && bowDraw22 && bowDraw22.kind === 'mouse') finishBow22(e.type !== 'pointercancel');
+  }
+  function blur22() { cancelBow22(); lastDown22 = 0; }
+
+  function shootBow19(charged) {
     var R = rs19();
     if (!RPG || !RPG.bow) { notify('🏹 Make a bow at the Fletcher in the fort!'); return; }
     if (!(G.inv[ARROW] > 0)) { notify('➶ No arrows! Make some at the Fletcher.'); return; }
+    charged = charged === true;
     G.inv[ARROW]--; renderHotbar();
     var p = G.player, d = lookVec();
-    var m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.8), new THREE.MeshLambertMaterial({ color: '#c8a060' }));
+    var mat = new THREE.MeshLambertMaterial({ color: charged ? '#ffe066' : '#c8a060' });
+    var m = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.07, 0.9), mat);
+    var feathers = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.2), new THREE.MeshLambertMaterial({ color: '#e84b3c' }));
+    feathers.position.z = 0.35; m.add(feathers);
+    if (charged) mat.emissive.set('#665500');
     scene.add(m);
-    var sp = 26;
-    R.arrows.push({ m: m, x: p.x + d[0], y: p.y + 1.4 + d[1], z: p.z + d[2], vx: d[0] * sp, vy: d[1] * sp + 1.5, vz: d[2] * sp, t: 0, dmg: 3 + RPG.bow * 2 });
+    var sp = charged ? 26 * 1.8 : 26;
+    R.arrows.push({ m: m, x: p.x + d[0], y: p.y + 1.4 + d[1], z: p.z + d[2], vx: d[0] * sp, vy: d[1] * sp + (charged ? 0.5 : 1.5), vz: d[2] * sp, t: 0, dmg: 3 + RPG.bow * 2 + (charged ? 3 : 0), charged: charged, sx: p.x, sz: p.z });
     snd('swoosh'); swing();
+  }
+  function removeArrow22(a) {
+    if (scene) scene.remove(a.m);
+    a.m.traverse(function (o) { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+  function restArrow22(a, hit, timedOut) {
+    var R = rs19(); R.resting = R.resting || [];
+    var x = a.x, y = a.y, z = a.z, ground = groundAt19(x, z);
+    if (hit || timedOut) {
+      if (y < -5) { removeArrow22(a); return; }
+      if (hit && a.hitY != null) { y = a.hitY; }
+      else {
+        var floor = ground;
+        for (var yy = Math.floor(y); yy >= Math.floor(ground); yy--) {
+          var id = getB(Math.floor(x), yy, Math.floor(z));
+          if (solid(id)) { floor = Math.max(floor, yy + 1); break; }
+        }
+        y = floor;
+      }
+      y += 0.15;
+      a.m.rotation.set(0, Math.atan2(a.vx, a.vz), 0);
+    } else if (a.y < ground - 0.1) {
+      y = ground + 0.15;
+    } else {
+      // Keep the shaft visible outside the block or tree it struck.
+      x = a.px; y = a.py; z = a.pz;
+    }
+    a.x = x; a.y = y; a.z = z; a.age = 0;
+    a.m.position.set(x, y, z);
+    R.resting.push(a);
+    R.lastRest22 = { x: x, y: y, z: z, dist: Math.hypot(x - a.sx, z - a.sz), charged: a.charged, dmg: a.dmg };
+    while (R.resting.length > 60) removeArrow22(R.resting.shift());
+  }
+  function updateResting22(dt) {
+    var R = rs19(); if (!R.resting || !G || G.paused) return;
+    var p = G.player;
+    for (var i = R.resting.length - 1; i >= 0; i--) {
+      var a = R.resting[i]; a.age += dt;
+      if (a.age >= 30) { removeArrow22(a); R.resting.splice(i, 1); continue; }
+      if (Math.hypot(p.x - a.x, p.z - a.z) <= 1.5 && a.y >= p.y - 1.5 && a.y <= p.y + 2.5) {
+        removeArrow22(a); R.resting.splice(i, 1);
+        addInv(ARROW, 1); bowTone22(false);
+        popup(p.x, p.y + 2.2, p.z, '+1 arrow', '#fff3a0');
+        notify('➶ +1 arrow');
+        continue;
+      }
+      if (a.age >= 25) {
+        var opacity = Math.max(0, (30 - a.age) / 5);
+        a.m.traverse(function (o) { if (o.material) { o.material.transparent = true; o.material.opacity = opacity; } });
+      }
+    }
   }
   function updateArrows19(dt) {
     var R = rs19();
     for (var i = R.arrows.length - 1; i >= 0; i--) {
       var a = R.arrows[i];
-      var nsub = Math.max(1, Math.ceil(dt / 0.02)), sdt = dt / nsub, gone = false;
+      var nsub = Math.max(1, Math.ceil(dt / (a.charged ? 0.01 : 0.02))), sdt = dt / nsub, gone = false, hit = false, timedOut = false;
       for (var ss = 0; ss < nsub && !gone; ss++) {
-      a.t += sdt; a.vy -= 12 * sdt;
+      a.px = a.x; a.py = a.y; a.pz = a.z;
+      a.t += sdt; a.vy -= (a.charged ? 4 : 12) * sdt;
       a.x += a.vx * sdt; a.y += a.vy * sdt; a.z += a.vz * sdt;
       a.m.position.set(a.x, a.y, a.z); a.m.lookAt(a.x + a.vx, a.y + a.vy, a.z + a.vz);
-      var hit = false;
-      for (var j = 0; j < R.foes.length; j++) { var f = R.foes[j]; if (f.hp > 0 && Math.hypot(f.x - a.x, f.z - a.z) < 0.9 + (f.boss ? 0.6 : 0) && a.y > f.y - 0.2 && a.y < f.y + (f.boss ? 3 : 2)) { hurtFoe19(f, a.dmg); hit = true; break; } }
-      if (!hit) { var mob = allMobs().filter(function (m) { return m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) < 0.9 + m.size * 0.4 && Math.abs(m.y + m.size * 0.4 - a.y) < 1.2 + m.size * 0.4; })[0]; if (mob) { hitMob(mob, a.dmg); hit = true; } }
+      for (var j = 0; j < R.foes.length; j++) { var f = R.foes[j]; if (f.hp > 0 && Math.hypot(f.x - a.x, f.z - a.z) < 0.9 + (f.boss ? 0.6 : 0) && a.y > f.y - 0.2 && a.y < f.y + (f.boss ? 3 : 2)) { hurtFoe19(f, a.dmg); hit = true; a.hitY = f.y; break; } }
+      if (!hit) { var mob = allMobs().filter(function (m) { return m.hp > 0 && Math.hypot(m.x - a.x, m.z - a.z) < 0.9 + m.size * 0.4 && Math.abs(m.y + m.size * 0.4 - a.y) < 1.2 + m.size * 0.4; })[0]; if (mob) { hitMob(mob, a.dmg); hit = true; a.hitY = mob.y; } }
       var gb = getB(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z)); R.lastArrow = [+a.x.toFixed(2), +a.y.toFixed(2), +a.z.toFixed(2), hit, a.t.toFixed(2), gb, +groundAt19(a.x, a.z).toFixed(2)];
-      if (hit || a.t > 4 || a.y < groundAt19(a.x, a.z) - 0.1 || (solid(gb) && !isGround19(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z), gb))) gone = true;
+      var blocked = a.y < groundAt19(a.x, a.z) - 0.1 || (solid(gb) && !isGround19(Math.floor(a.x), Math.floor(a.y), Math.floor(a.z), gb));
+      if (hit || a.t > 4 || blocked) { gone = true; timedOut = !hit && !blocked && a.t > 4; }
       }
-      if (gone) { scene.remove(a.m); R.arrows.splice(i, 1); }
+      if (gone) { R.arrows.splice(i, 1); restArrow22(a, hit, timedOut); }
     }
+    updateResting22(dt);
   }
   function mkFoe19(boss) {
     var g = new THREE.Group();
@@ -2979,7 +3100,7 @@
         G.btnUp = true;
         var now = performance.now();
         if (now - lastJumpTap < 320) { toggleFly(); lastJumpTap = 0; } else lastJumpTap = now;
-      } else if (a === 'down') G.btnDown = true;
+      } else if (a === 'down') { G.btnDown = true; tapDown22(); }
     });
     var release = function (e) {
       if (G) {
@@ -3056,11 +3177,24 @@
       var now = performance.now();
       if (now - lastSpace < 300) { toggleFly(); lastSpace = 0; } else lastSpace = now;
     }
+    if ((k === 'shift' || k === 'c') && !e.repeat && !keys[k]) tapDown22();
     keys[k] = true;
   }
   function onKeyUp(e) { keys[e.key.toLowerCase()] = false; }
+  var lastDown22 = 0;
+  function tapDown22() {
+    if (!G || G.paused || !G.player.fly) { lastDown22 = 0; return; }
+    var now = performance.now();
+    if (lastDown22 && now - lastDown22 <= 350) {
+      lastDown22 = 0;
+      toggleFly(false);
+      G.btnDown = false; keys.shift = false; keys.c = false;
+      notify('Flying off');
+    } else lastDown22 = now;
+  }
   function toggleFly(v) {
     if (!G || G.paused) return G && G.player.fly;
+    lastDown22 = 0;
     var p = G.player; p.fly = v == null ? !p.fly : !!v; p.vy = 0;
     UI.flyTag.classList.toggle('show', p.fly); UI.root.classList.toggle('b3-flying', p.fly);
     UI.btns.querySelector('.b3-fly').classList.toggle('on', p.fly);
@@ -3068,6 +3202,9 @@
     return p.fly;
   }
   function bindPointer(cv) {
+    document.addEventListener('pointerup', mouseUp22);
+    document.addEventListener('pointercancel', mouseUp22);
+    global.addEventListener('blur', blur22);
     cv.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     UI.root.addEventListener('pointerdown', unlockAudio, true);
     UI.root.addEventListener('keydown', unlockAudio, true);
@@ -3084,8 +3221,9 @@
           try { e.preventDefault(); } catch (err) {}
         }
       } else {
+        if (e.button === 0 && e.target === cv && isBow22()) beginBow22('mouse', e.pointerId);
         if (document.pointerLockElement !== cv && !drag) { try { var pr = cv.requestPointerLock && cv.requestPointerLock(); if (pr && pr.catch) pr.catch(function () {}); } catch (err) {} }
-        drag = { x: e.clientX, y: e.clientY, moved: 0, btn: e.button };
+        drag = { x: e.clientX, y: e.clientY, moved: 0, btn: e.button, bow22: isBow22() };
       }
     });
     global.addEventListener('pointermove', onPointerMove);
@@ -3097,7 +3235,7 @@
     });
     cv.addEventListener('mousedown', function (e) {
       if (!G || G.paused || document.pointerLockElement !== cv) return;
-      if (e.button === 0) breakBlock(); else if (e.button === 2) placeBlock();
+      if (e.button === 0) { if (!isBow22() && !(bowDraw22 && bowDraw22.kind === 'mouse')) breakBlock(); } else if (e.button === 2) placeBlock();
     });
     cv.addEventListener('wheel', function (e) { if (!G || G.paused) return; e.preventDefault(); if (G.third && !e.shiftKey) { zoom15(e.deltaY > 0 ? 1 : e.deltaY < 0 ? -1 : 0); return; } var wt21 = tabOf21(HOTBAR[G.sel]).items, wi21 = wt21.indexOf(HOTBAR[G.sel]); G.sel = HOTBAR.indexOf(wt21[(wi21 + (e.deltaY > 0 ? 1 : wt21.length - 1)) % wt21.length]); renderHotbar(); showSlotLabel(); }, { passive: false });
     UI.hotbar.addEventListener('pointerdown', function (e) { var b = e.target.closest('[data-slot]'); if (b && G) { G.sel = +b.getAttribute('data-slot'); renderHotbar(); showSlotLabel(); } });
@@ -3159,7 +3297,7 @@
     }
     if (e.pointerId === look.id) { look.id = null; }
     if (drag) {
-      if (G && !G.paused && document.pointerLockElement !== renderer.domElement && drag.moved < 6 && e.target === renderer.domElement) { if (drag.btn === 2) placeBlock(); else breakBlock(); }
+      if (G && !G.paused && document.pointerLockElement !== renderer.domElement && drag.moved < 6 && e.target === renderer.domElement) { if (drag.btn === 2) placeBlock(); else if (!(drag.bow22 || isBow22())) breakBlock(); }
       drag = null;
     }
   }
@@ -3460,6 +3598,14 @@
     var sw = 0; if (G.swingT > 0) { G.swingT -= dt; sw = Math.sin((1 - G.swingT / 0.25) * Math.PI); }
     G.held.position.set(0.42 - sw * 0.12 + Math.sin(G.bob) * 0.015, -0.36 + Math.abs(Math.cos(G.bob)) * 0.02 - sw * 0.1, -0.8 - sw * 0.15);
     G.held.rotation.set(0.2 - sw * 0.9, -0.5 + sw * 0.3, 0.1);
+    updateBowDraw22();
+    var draw22 = bowFraction22();
+    if (bowDraw22) {
+      G.held.position.x -= 0.12 * draw22;
+      G.held.position.y += 0.06 * draw22;
+      G.held.position.z += 0.25 * draw22;
+      G.held.rotation.x += 0.25 * draw22;
+    }
   }
 
 
@@ -3725,6 +3871,7 @@
       a.armL.rotation.x = -Math.sin(G.walkT) * amp;
       a.armR.rotation.x = Math.sin(G.walkT) * amp * 0.5 - sw * 1.6;
       a.armR.rotation.x -= 0.6; // hold item forward a bit
+      if (bowDraw22) { var pull22 = bowFraction22(); a.armR.rotation.x = -1.5 + 0.45 * pull22; a.armL.rotation.x = -1.5; }
       a.wings.visible = !!p.fly;
       if (p.fly) a.wings.children.forEach(function (w) { w.rotation.y = Math.sin(G.time2 = (G.time2 || 0) + dt * 0.5) * 0.4 * w.userData.sd; });
       var id = HOTBAR[G.sel];
@@ -5454,6 +5601,10 @@
     mpShutdown();
     start.token = null;
     if (G) saveNow();
+    cancelBow22(); lastDown22 = 0;
+    document.removeEventListener('pointerup', mouseUp22);
+    document.removeEventListener('pointercancel', mouseUp22);
+    global.removeEventListener('blur', blur22);
     running = false; if (raf) cancelAnimationFrame(raf); raf = 0;
     document.removeEventListener('keydown', onKeyDown, true);
     document.removeEventListener('keyup', onKeyUp, true);
@@ -5479,6 +5630,20 @@
     start: start, stop: stop, isActive: function () { return !!G; },
     _test: {
       state: function () { return G; },
+      bq22: {
+        setup: function () { RPG.bow = RPG.bow || 1; G.inv[ARROW] = 10; G.sel = HOTBAR.indexOf(BOW); renderHotbar(); updateFireLabel(); },
+        info: function () { var R = rs19(); return { count: G.inv[ARROW] || 0, drawing: !!bowDraw22, meter: !!(UI.draw22 && UI.draw22.style.display !== 'none'), flying: !!G.player.fly, arrows: R.arrows.map(function (a) { return { x:a.x, y:a.y, z:a.z, vx:a.vx, vy:a.vy, vz:a.vz, dmg:a.dmg, charged:a.charged }; }), resting: (R.resting || []).map(function (a) { return { x:a.x, y:a.y, z:a.z, age:a.age, visible: !!a.m.parent && a.m.visible, opacity:a.m.material.opacity }; }), last:R.lastRest22 || null }; },
+        advance: function (dt) { updateArrows19(dt); },
+        land: function () { for (var i = 0; i < 500 && rs19().arrows.length; i++) updateArrows19(0.02); },
+        clear: function () { var R=rs19(); R.arrows.concat(R.resting||[]).forEach(removeArrow22); R.arrows=[]; R.resting=[]; },
+        area: function () {
+          // A clear, flat test lane for repeatable bow shots.
+          var p=G.player, x=Math.floor(p.x), z=Math.floor(p.z), y=Math.max(Math.ceil(groundAt19(x,z))+12, 45);
+          for(var dz=-1;dz<=1;dz++) for(var dx=-1;dx<=1;dx++) setB(x+dx,y-1,z+dz,STONE,false);
+          p.x=x+0.5; p.y=y; p.z=z+0.5; p.vx=p.vy=p.vz=0; p.yaw=0; p.pitch=0;
+          return {x:p.x,y:y,z:p.z};
+        }
+      },
       remote13: function () { if (!MP) return null; var q = Object.values(MP.players)[0]; return q && q.mesh ? { x: q.mesh.position.x, y: q.mesh.position.y, z: q.mesh.position.z, visible: q.mesh.visible } : null; },
       sun13: function () { return scene.getObjectByProperty("type", "Mesh") && { r: sunBallRef ? sunBallRef.geometry.parameters.radius : null }; },
       world12: function () { return { SY: SY, space: G.space || 0, caves: caveSystems(), planets: SPAWN_PLANETS, caveFloor: CAVE_FLOOR, loc: locationLabel12(), fogFar: scene.fog.far, stars: G.stars ? G.stars.material.opacity : null, bg: scene.background.getHexString() }; },
